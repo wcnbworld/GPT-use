@@ -149,7 +149,7 @@ final class CloudArchive extends SQLiteOpenHelper {
     private JSONObject wireRow(Cursor c,boolean complete)throws Exception{
         JSONObject row=new JSONObject();for(String name:new String[]{"sync_id","role","content","time","origin_device"})row.put(name,c.getString(c.getColumnIndexOrThrow(name)));row.put("origin_order",c.getLong(c.getColumnIndexOrThrow("origin_order")));if(c.getInt(c.getColumnIndexOrThrow("parts_count"))>0)row.put("content",complete?fullContent(c):row.getString("content")+"…（完整消息保留在同步档案）");return row;
     }
-    JSONObject export(JSONObject settings,JSONArray localPins)throws Exception{
+    synchronized JSONObject export(JSONObject settings,JSONArray localPins)throws Exception{
         JSONArray messages=new JSONArray();try(Cursor c=getReadableDatabase().rawQuery("SELECT * FROM messages ORDER BY time,origin_device,origin_order,sync_id",null)){while(c.moveToNext())messages.put(wireRow(c));}
         java.util.LinkedHashSet<String> pins=new java.util.LinkedHashSet<>();JSONArray stored=new JSONArray(meta("pins","[]"));for(int i=0;i<stored.length();i++)pins.add(stored.getString(i));for(int i=0;i<localPins.length();i++)pins.add(localPins.getString(i));
         if(pins.size()>30)throw new IllegalArgumentException("本地与跨端置顶记忆合计超过30条，请先整理；未上传数据");

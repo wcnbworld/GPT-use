@@ -24,8 +24,8 @@ final class PersonaObservations {
         long now=System.currentTimeMillis();
         if(persona.root.optBoolean("useUsage")&&usageAllowed(context))try{
             UsageStatsManager manager=context.getSystemService(UsageStatsManager.class);
-            Map<String,UsageStats> all=manager.queryAndAggregateUsageStats(now-24*3600000L,now);
-            List<UsageStats> rows=new ArrayList<>(all.values());
+            Map<String,UsageStats> all=manager==null?null:manager.queryAndAggregateUsageStats(now-24*3600000L,now);
+            List<UsageStats> rows=all==null?new ArrayList<>():new ArrayList<>(all.values());
             rows.sort(Comparator.comparingLong(UsageStats::getTotalTimeInForeground).reversed());
             JSONArray top=new JSONArray();
             for(UsageStats row:rows){

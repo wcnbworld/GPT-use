@@ -64,14 +64,19 @@ public final class PetView extends View {
         if(x<0||y<0||x>=getWidth()||y>=getHeight())return false;
         float[] logical=PetRotation.logicalPoint(x+windowCrop.left,y+windowCrop.top,viewportWidth,viewportHeight,cameraAngle);x=logical[0];y=logical[1];
         if(tabHit)return true;
-        if(hitBitmap==null||hitBitmap.isRecycled())return vectorHit.contains((int)x,(int)y);
+        Bitmap bitmap=hitBitmap;
+        if(bitmap==null||bitmap.isRecycled())return vectorHit.contains((int)x,(int)y);
         float padding=2*getResources().getDisplayMetrics().density;
-        for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++) {
-            hitPoint[0]=x+dx*padding;hitPoint[1]=y+dy*padding;hitInverse.mapPoints(hitPoint);
-            int px=(int)Math.floor(hitPoint[0]),py=(int)Math.floor(hitPoint[1]);
-            if(hitSource.contains(px,py)&&Color.alpha(hitBitmap.getPixel(px,py))>=32)return true;
+        try{
+            for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++) {
+                hitPoint[0]=x+dx*padding;hitPoint[1]=y+dy*padding;hitInverse.mapPoints(hitPoint);
+                int px=(int)Math.floor(hitPoint[0]),py=(int)Math.floor(hitPoint[1]);
+                if(hitSource.contains(px,py)&&Color.alpha(bitmap.getPixel(px,py))>=32)return true;
+            }
+            return false;
+        }catch(IllegalStateException recycled){
+            return vectorHit.contains((int)x,(int)y);
         }
-        return false;
     }
     private void bitmapHit(Bitmap frame,Rect source,RectF destination,float angle,float x,float y) {
         hitBitmap=frame;
@@ -179,7 +184,7 @@ public final class PetView extends View {
     private Clip activeClip;private String cacheIdentity="";private long cacheHits,cacheMisses,lastFullLoadMs;
     void clearWarmCache(){warmClips.clear();}
     org.json.JSONObject frameLoadDiagnostics(){return JsonData.object("hits",cacheHits,"misses",cacheMisses,"cachedBytes",warmClips.bytes(),"cachedClips",warmClips.size(),"activeBytes",activeClip==null?0:activeClip.bytes,"lastFullLoadMs",lastFullLoadMs,"loading",!framesInstalled||loadingFrames);}
-    private void retireFrames(){if(activeClip!=null){Clip old=activeClip;activeClip=null;if(old.cacheable&&old.key.startsWith(cacheIdentity+":"))warmClips.put(old.key,old,old.bytes);else old.discard();}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
+    private void retireFrames(){hitBitmap=null;if(activeClip!=null){Clip old=activeClip;activeClip=null;if(old.cacheable&&old.key.startsWith(cacheIdentity+":"))warmClips.put(old.key,old,old.bytes);else old.discard();}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
     private void installClip(Clip clip,boolean partial){
         OverlayTrace.record("installClip","source",clip.source,"frames",clip.images.size(),
             "partial",partial,"edge",clip.specific,"anchorLeft",clip.anchor[0],"anchorRight",clip.anchor[1],
@@ -576,7 +581,7 @@ public final class PetView extends View {
     }
     public boolean authoredReady(String pack,String action,long sequence){return framesInstalled&&pack.equals(loadedPack)&&action.equals(loadedAction)&&action.equals(renderedSourceAction)&&!frames.isEmpty()&&loadedSequence==sequence;}
     public boolean resolvedFallback(String pack,String action){return framesInstalled&&pack.equals(loadedPack)&&action.equals(loadedAction)&&(!action.equals(renderedSourceAction)||frames.isEmpty());}
-    public void release(){warmClips.clear();if(activeClip!=null){activeClip.discard();activeClip=null;}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
+    public void release(){hitBitmap=null;warmClips.clear();if(activeClip!=null){activeClip.discard();activeClip=null;}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
     @Override public boolean performClick() { super.performClick(); return true; }
     void releaseWindowResources(){removeCallbacks(animationFrame);repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();loadedAction="";}
     @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();releaseWindowResources();}

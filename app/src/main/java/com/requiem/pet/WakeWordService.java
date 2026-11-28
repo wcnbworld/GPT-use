@@ -69,9 +69,17 @@ public final class WakeWordService extends Service {
         PendingIntent stop=PendingIntent.getService(this,83,new Intent(this,WakeWordService.class).setAction("stop-wake"),PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this,"wake-word").setSmallIcon(com.requiem.pet.R.drawable.ic_pet).setContentTitle("桌宠语音唤醒 · "+getSharedPreferences("voice",0).getString("wakeWord",WakeWords.DEFAULT)).setContentText(status).setStyle(new Notification.BigTextStyle().bigText(status)).setContentIntent(settings).setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null,"直接说话",speak).build()).addAction(new Notification.Action.Builder(null,"关闭唤醒",stop).build()).build();
     }
+    private void ensureForegroundBeforeStop(){
+        if(foreground)return;
+        try{
+            if(Build.VERSION.SDK_INT>=29)startForeground(18,notice(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            else startForeground(18,notice());
+            foreground=true;
+        }catch(RuntimeException ignored){}
+    }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(intent==null||"stop-wake".equals(intent.getAction())){stop(this);return START_NOT_STICKY;}
-        if(Build.VERSION.SDK_INT<29||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!getSharedPreferences("voice",0).getBoolean("wakeEnabled",false)){status="未开启唤醒，请在设置检查麦克风权限";lastStatus=status;stopSelf();return START_NOT_STICKY;}
+        if(intent==null||"stop-wake".equals(intent.getAction())){ensureForegroundBeforeStop();stop(this);return START_NOT_STICKY;}
+        if(Build.VERSION.SDK_INT<29||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||!getSharedPreferences("voice",0).getBoolean("wakeEnabled",false)){status="未开启唤醒，请在设置检查麦克风权限";lastStatus=status;ensureForegroundBeforeStop();stopSelf();return START_NOT_STICKY;}
         try{startForeground(18,notice(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);foreground=true;}catch(RuntimeException unavailable){status="系统未允许启动麦克风服务，请回到软件设置重新开启";lastStatus=status;stopSelf();return START_NOT_STICKY;}
         final long ticket=++revision;launchBlocked=false;loaded=false;audioToken=-1;gate.stop();status="正在加载本地唤醒模型…";
         final String word=getSharedPreferences("voice",0).getString("wakeWord",WakeWords.DEFAULT);

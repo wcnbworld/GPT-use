@@ -7,9 +7,10 @@ import android.content.*;
 public final class MemoryAutomationJob extends JobService {
     private final java.util.Set<JobParameters> activeJobs=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     static void schedule(Context context,org.json.JSONObject config){
+        schedule(context,config,AiController.get(context).storyActive());
+    }
+    static void schedule(Context context,org.json.JSONObject config,boolean storyActive){
         JobScheduler scheduler=context.getSystemService(JobScheduler.class);
-        boolean storyActive=false;
-        try(CloudArchive archive=new CloudArchive(context)){storyActive=new StoryBook(archive.storyState()).active();}catch(RuntimeException ignored){}
         if(!storyActive&&!config.optBoolean("memory")&&!config.optBoolean("search")&&!config.optBoolean("briefing")&&!config.optBoolean("persona")){
             scheduler.cancel(22901);scheduler.cancel(22902);return;
         }
@@ -29,18 +30,26 @@ public final class MemoryAutomationJob extends JobService {
         scheduler.schedule(job);
     }
     @Override public boolean onStartJob(JobParameters params){
-        activeJobs.add(params);
+        synchronized(activeJobs){activeJobs.add(params);}
+        final boolean[] returning={true};
+        final boolean[] completedSync={false};
         AiController.get(this).runMemoryAutomation(()->{
-            if(!activeJobs.remove(params))return;
-            try(CloudArchive archive=new CloudArchive(this)){
-                schedule(this,new AutomationState(archive.automationState()).config());
+            synchronized(activeJobs){if(!activeJobs.remove(params))return;}
+            try{
+                AiController.get(this).rescheduleAutomation();
+            }catch(RuntimeException ignored){
+            }finally{
+                if(returning[0])completedSync[0]=true;
+                else jobFinished(params,false);
             }
-            jobFinished(params,false);
-        });return true;
+        });
+        returning[0]=false;
+        return !completedSync[0];
     }
     @Override public boolean onStopJob(JobParameters params){
-        activeJobs.remove(params);
-        if(activeJobs.isEmpty())AiController.get(this).stopMemoryAutomation();
+        boolean empty;
+        synchronized(activeJobs){activeJobs.remove(params);empty=activeJobs.isEmpty();}
+        if(empty)AiController.get(this).stopMemoryAutomation();
         return true;
     }
 }

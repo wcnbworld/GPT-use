@@ -88,7 +88,7 @@ final class FullBackupArchive {
             }
             while(decrypted.read(bytes)!=-1){} // Authenticate the final record, including truncated ZIP tails.
             File meta=new File(target,"manifest.json");if(!meta.isFile())throw new IOException("备份清单缺失");manifest=new JSONObject(new String(java.nio.file.Files.readAllBytes(meta.toPath()),StandardCharsets.UTF_8));
-            if(manifest.optLong("createdAt")!=decrypted.info.optLong("createdAt")||manifest.optInt("versionCode")!=decrypted.info.optInt("versionCode"))throw new IOException("备份日期或版本校验失败");
+            if(manifest.optLong("createdAt")!=decrypted.info.optLong("createdAt")||manifest.optLong("versionCode")!=decrypted.info.optLong("versionCode"))throw new IOException("备份日期或版本校验失败");
         }
         JSONArray entries=manifest.getJSONArray("entries");if(entries.length()!=actual.size()-1)throw new IOException("备份清单数量不符");Set<String> seen=new HashSet<>();
         for(int i=0;i<entries.length();i++){JSONObject expected=entries.getJSONObject(i);String path=expected.getString("path");JSONObject got=actual.get(path);if(!seen.add(path)||got==null||(got.optLong("size",-1)!=expected.getLong("size")||!got.optString("sha256").equals(expected.getString("sha256"))))throw new IOException("备份完整性校验失败");}

@@ -89,22 +89,24 @@ public final class AiController {
         try{return automation==null?JsonData.object("error","聊天档案暂不可用"):automation.snapshot();}
         catch(RuntimeException failure){return JsonData.object("error","自动记忆状态读取失败，原始数据保留");}
     }
-    public void configureAutomation(JSONObject command){
+    boolean storyActive(){try{return story!=null&&story.read().active();}catch(RuntimeException ignored){return false;}}
+    void rescheduleAutomation(){if(automation!=null)MemoryAutomationJob.schedule(context,automation.read().config(),storyActive());}
+    public synchronized void configureAutomation(JSONObject command){
+        if(cloudRestoring)throw new IllegalArgumentException("正在恢复，请稍后再修改自动记忆设置");
         if(automation==null)throw new IllegalArgumentException("聊天档案暂不可用");
         automation.command(command);
         if("configure".equals(command.optString("operation"))&&command.has("memory")){
-            synchronized(this){
-                memories.configure(memories.enabled(),command.optBoolean("memory"));
-                prefs.edit().putString("memories",memories.serialize()).commit();
-            }
+            memories.configure(memories.enabled(),command.optBoolean("memory"));
+            if(!memories.corrupted())prefs.edit().putString("memories",memories.serialize()).commit();
         }
         if("configure".equals(command.optString("operation"))&&automation.enabledMemory()){
-            synchronized(this){memoryReview.nextAt=Math.min(memoryReview.nextAt,System.currentTimeMillis()+1000);}
+            memoryReview.nextAt=Math.min(memoryReview.nextAt,System.currentTimeMillis()+1000);
         }
         main.post(()->runMemoryAutomation(()->{}));
     }
+    private final AtomicInteger pendingReviews=new AtomicInteger();
     private void finishAutomationWhenIdle(Runnable complete){
-        if(memoryReviewRunning||personaReviewRunning||storyRunning){main.postDelayed(()->finishAutomationWhenIdle(complete),1000);return;}
+        if(memoryReviewRunning||personaReviewRunning||storyRunning||pendingReviews.get()>0){main.postDelayed(()->finishAutomationWhenIdle(complete),1000);return;}
         automationJobRunning=false;complete.run();
     }
     private boolean automationJobRunning;
@@ -120,7 +122,7 @@ public final class AiController {
                     long target;MemoryBook book;JSONArray rememberedTopics;
                     synchronized(this){
                         memories.validity(automation.read().config(),System.currentTimeMillis());
-                        prefs.edit().putString("memories",memories.serialize()).commit();
+                        if(!memories.corrupted())prefs.edit().putString("memories",memories.serialize()).commit();
                         target=memoryReview.cursor;book=new MemoryBook(memories.serialize());rememberedTopics=JsonData.copy(memoryReview.topics);}
                     for(int i=0;i<50&&ticket==generation.get();i++){
                         long cursor=automation.read().root.optLong("reviewCursor");
@@ -302,8 +304,8 @@ public final class AiController {
         pet = PetRepository.get(context);pet.aiFlavorEnabled(prefs.getBoolean("aiFlavor",true));
         gameQuiet=new GameQuietGuard(context,gameNews);
         requestLog=new AiRequestLog(prefs.getString("requestLog","[]"));
-        memories = new MemoryBook(prefs.getString("memories", "{}"));purchases=new PurchaseBook(prefs.getString("purchases","{}"));purchases.consolidate(memories);
-        prefs.edit().putString("memories",memories.serialize()).putString("purchases",purchases.serialize()).apply();
+        memories = new MemoryBook(prefs.getString("memories", "{}"));purchases=new PurchaseBook(prefs.getString("purchases","{}"));
+        if(!memories.corrupted()){purchases.consolidate(memories);prefs.edit().putString("memories",memories.serialize()).putString("purchases",purchases.serialize()).apply();}
         memoryReview=new MemoryReview(prefs.getString("memoryReview","{}"));
         if(!prefs.contains("memoryReview")){memoryReview.nextAt=System.currentTimeMillis()+MemoryReview.INTERVAL;prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();}
         topics = new ConversationTopics(prefs.getString("topics", "{}"), System.currentTimeMillis());
@@ -333,7 +335,7 @@ public final class AiController {
             settings.savePersonaBook(persona);
             automation.mutate(state->AutomationState.put(state.config(),"persona",persona.enabled()));
             automation.mutate(state->state.calendar(System.currentTimeMillis()));
-            MemoryAutomationJob.schedule(context,automation.read().config());
+            MemoryAutomationJob.schedule(context,automation.read().config(),storyActive());
             main.postDelayed(()->runMemoryAutomation(()->{}),2000);
         }catch(RuntimeException failure){automation=null;}
         main.postDelayed(memoryReviewTick,30000);
@@ -457,6 +459,7 @@ public final class AiController {
     private void saveTopics() { prefs.edit().putString("topics", topics.serialize()).apply(); }
     public synchronized void editMemory(JSONObject change) {
         if(cloudRestoring)throw new IllegalArgumentException("正在恢复，请稍后再编辑记忆");
+        if(memories.corrupted())throw new IllegalArgumentException("长期记忆记录无法读取，原数据保留");
         switch (change.optString("operation")) {
             case "save": memories.save(change.optString("id"), change.optString("text"), change.optString("category"), "manual", System.currentTimeMillis());purchases.forget(change.optString("id")); break;
             case "complete": memories.complete(change.optString("id"), change.optBoolean("completed"), System.currentTimeMillis()); break;
@@ -474,6 +477,7 @@ public final class AiController {
     }
     public synchronized void editMemoryDocument(String text,String revision){
         if(cloudRestoring)throw new IllegalArgumentException("正在恢复，请稍后再编辑记忆");
+        if(memories.corrupted())throw new IllegalArgumentException("长期记忆记录无法读取，原数据保留");
         long expected;
         try{expected=Long.parseLong(revision);}catch(NumberFormatException invalid){throw new IllegalArgumentException("请先重新打开记忆文档");}
         MemoryBook next=new MemoryBook(memories.serialize());
@@ -874,7 +878,7 @@ public final class AiController {
                 synchronized(AiController.this){append("user","[主动陪伴] [新闻简讯] 获取真实新闻","proactive");append("assistant",reply,"proactive");latestReply=reply;latestAt=System.currentTimeMillis();latestAutomaticNewsAt=automatic?latestAt:0;latestAutomaticContentAt=automatic?latestAt:0;latestWatchContentAt=0;lastError="";lastNotice="";prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);}
                 newsFetching.set(false);released=true;
                 listener.complete(reply,"");
-                } finally {if(!released)newsFetching.set(false);}
+                } finally {automaticWork=false;drainingAutomatic=false;if(!released)newsFetching.set(false);}
             });
         });
     }
@@ -896,7 +900,7 @@ public final class AiController {
     private void startMemoryReview(){
         final int ticket;final long revision;final MemoryBook base;final MemoryReview ledger;final String endpoint,key,model;
         synchronized(this){
-            if(memoryReviewRunning||cloudArchive==null||!memories.automatic())return;
+            if(memoryReviewRunning||cloudArchive==null||!memories.automatic()||memories.corrupted())return;
             if(!memoryReview.due(System.currentTimeMillis(),memoryReviewLatest,memoryReviewRequested)){if(memoryReviewRequested){memoryReview.status="记录已全部整理，等待新聊天";memoryReviewRequested=false;}return;}
             if(!memoryReviewAllowed()||busy()||!settings.ready())return;
             endpoint=settings.endpoint();model=settings.model();try{key=settings.key();}catch(Exception unavailable){memoryReview.status="日常接口密钥暂不可读，记录保留，请检查接口设置";memoryReview.nextAt=System.currentTimeMillis()+MemoryReview.INTERVAL;return;}
@@ -940,7 +944,7 @@ public final class AiController {
                             memoryReview.nextAt=System.currentTimeMillis()+24*AutomationState.HOUR;
                     }
 prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
-                }else if(completed!=null){
+                }else if(completed!=null&&!memories.corrupted()){
                     if(prefs.edit().putString("memories",completed.book.serialize()).putString("memoryReview",ledger.serialize()).commit()){
                         memories.replaceWith(completed.book);memoryReview=ledger;
                         if(automation!=null&&automation.enabledMemory()){
@@ -953,7 +957,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         if(ledger.cycleTarget>ledger.cursor){main.removeCallbacks(memoryReviewTick);main.postDelayed(memoryReviewTick,5000);}
                     }else{memoryReview.status="归纳保存失败，原记录和记忆保留";memoryReview.nextAt=System.currentTimeMillis()+MemoryReview.INTERVAL;}
                 }
-            }finally{memoryReviewRunning=false;automaticWork=false;drainingAutomatic=false;busy.set(false);main.post(()->{startPersonaReview(false);startStoryReview(false);});}}});
+            }finally{pendingReviews.incrementAndGet();memoryReviewRunning=false;automaticWork=false;drainingAutomatic=false;busy.set(false);main.post(()->{try{startPersonaReview(false);startStoryReview(false);}finally{pendingReviews.decrementAndGet();}});}}});
         });
     }
     private volatile boolean personaReviewRunning;
@@ -1005,7 +1009,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
         settings.savePersonaBook(book);
         if(automation!=null){
             automation.mutate(state->AutomationState.put(state.config(),"persona",book.enabled()));
-            MemoryAutomationJob.schedule(context,automation.read().config());
+            MemoryAutomationJob.schedule(context,automation.read().config(),storyActive());
         }
         pet.clearAiFlavors();
     }
@@ -1013,7 +1017,8 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
         final PersonaBook assessment;
         final MemoryBook memory;
         final long memoryRevision,latest,baseRevision;
-        final String assessmentEndpoint,assessmentModel;
+        final String assessmentEndpoint,assessmentModel,assessmentKey;
+        final boolean assessmentVision;
         final boolean forced;
         final int ticket;
         synchronized(this){
@@ -1028,17 +1033,21 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                 settings.savePersonaBook(assessment);return;
             }
             if(!assessment.due(now,memoryReviewLatest,memories.revision(),force))return;
+            synchronized(settings){
+                if(!settings.ready())return;
+                assessmentEndpoint=settings.endpoint();assessmentModel=settings.model();assessmentVision=settings.vision();
+                try{assessmentKey=settings.key();}catch(Exception unavailable){assessment.failure("日常接口密钥暂不可读，现有人设保留，请检查接口设置",now);settings.savePersonaBook(assessment);return;}
+            }
             if(!busy.compareAndSet(false,true))return;
             personaReviewRequested=false;personaReviewRunning=true;automaticWork=true;
             ticket=generation.get();memoryRevision=memories.revision();memory=new MemoryBook(memories.serialize());latest=memoryReviewLatest;baseRevision=assessment.revision();forced=force;
-            assessmentEndpoint=settings.endpoint();assessmentModel=settings.model();
         }
         worker.execute(()->{
             PersonaBook result=null;String failure="";
             try{
                 JSONArray batch=PersonaBook.prepare(forced?cloudArchive.personaRecent(latest):cloudArchive.memoryBatch(assessment.root.optLong("cursor"),latest),forced);
                 JSONArray sources=PersonaBook.sources(memory,batch);
-                String image=PersonaObservations.collect(context,assessment,sources,settings.vision());
+                String image=PersonaObservations.collect(context,assessment,sources,assessmentVision);
                 long cursor=forced?assessment.root.optLong("cursor"):(batch.length()==0?latest:batch.optJSONObject(batch.length()-1).optLong("local_id"));
                 String observationHash=PersonaObservations.fingerprint(sources,image);
                 boolean freshObservation=!observationHash.equals(assessment.root.optString("observationHash"));
@@ -1052,16 +1061,16 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                     }
                     JSONObject input=JsonData.object("current",assessment.sections(),"sources",sources,
                         "recentConversation",conversation,"time",MemoryTime.context("",System.currentTimeMillis(),automation.read().zone()));
-                    JSONObject request=AiProtocol.request(settings.model(),"人设定期评估",new JSONArray(),input.toString(),image,false,"",false,settings.vision());
+                    JSONObject request=AiProtocol.request(assessmentModel,"人设定期评估",new JSONArray(),input.toString(),image,false,"",false,assessmentVision);
                     request.getJSONArray("messages").getJSONObject(0).put("content",PersonaBook.INSTRUCTIONS);
                     request.put(request.has("max_completion_tokens")?"max_completion_tokens":"max_tokens",3000);
-                    if(settings.model().startsWith("deepseek-"))request.put("response_format",JsonData.object("type","json_object"));
-                    if(AiProvider.identify(settings.endpoint()).equals("doubao"))AiThinking.apply(request,settings.endpoint(),"disabled");
+                    if(assessmentModel.startsWith("deepseek-"))request.put("response_format",JsonData.object("type","json_object"));
+                    if(AiProvider.identify(assessmentEndpoint).equals("doubao"))AiThinking.apply(request,assessmentEndpoint,"disabled");
                     settings.assertNoKeysIn(request.toString());watchSettings.assertNoKeysIn(request.toString());searchSettings.assertNoKeyIn(request.toString());
                     JSONObject budgetRequest=PersonaObservations.budgetRequest(request);
                     automation.recordModel(budgetRequest,image==null?3000:7096,System.currentTimeMillis());
                     String answer;
-                    try{answer=trackedSend("人设定期评估","日常接口",settings.endpoint(),settings.key(),request);}
+                    try{answer=trackedSend("人设定期评估","日常接口",assessmentEndpoint,assessmentKey,request);}
                     finally{automation.accountUsage(client.usage());}
                     if(ticket!=generation.get())throw new CancellationException();
                     assessment.apply(MemoryAutomation.parse(answer),sources,cursor,memoryRevision,System.currentTimeMillis());
@@ -1083,26 +1092,32 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
     JSONObject storySnapshot(long before){if(story==null)return JsonData.object("error","故事存储暂不可用");JSONObject value=story.snapshot(before);AutomationState.put(value,"running",storyRunning);if(!settings.ready()&&!value.optString("seed").isBlank())AutomationState.put(value,"status","请先配置日常沟通接口，才能续写故事");return value;}
     void exportStory(java.io.OutputStream output)throws java.io.IOException{if(story==null)throw new IllegalArgumentException("故事存储暂不可用");story.exportMarkdown(output);}
     synchronized void storyCommand(JSONObject command){
+        if(cloudRestoring)throw new IllegalArgumentException("正在恢复，请稍后再修改故事");
         if(story==null||automation==null)throw new IllegalArgumentException("故事存储暂不可用");
         if(command.optString("operation").equals("write")){
             if(!settings.ready())throw new IllegalArgumentException("请先配置日常沟通接口");
             if(story.read().root.optString("seed").isBlank())throw new IllegalArgumentException("请先填写并保存故事底稿");
             if(storyRunning)throw new IllegalArgumentException("正在续写，请稍候");
             StoryBook queued=story.read();queued.queue();story.save(queued);
-            MemoryAutomationJob.schedule(context,automation.read().config());main.post(()->startStoryReview(false));return;
+            MemoryAutomationJob.schedule(context,automation.read().config(),storyActive());main.post(()->startStoryReview(false));return;
         }
-        if(command.optString("operation").equals("cancelQueued")){StoryBook queued=story.read();queued.cancelQueued();story.save(queued);MemoryAutomationJob.schedule(context,automation.read().config());return;}
+        if(command.optString("operation").equals("cancelQueued")){StoryBook queued=story.read();queued.cancelQueued();story.save(queued);MemoryAutomationJob.schedule(context,automation.read().config(),storyActive());return;}
         if(!command.optString("operation").equals("save"))throw new IllegalArgumentException("故事操作无效");
         StoryBook book=story.read();book.save(command,System.currentTimeMillis());story.save(book);
-        MemoryAutomationJob.schedule(context,automation.read().config());
+        MemoryAutomationJob.schedule(context,automation.read().config(),storyActive());
     }
     private void startStoryReview(boolean force){
-        final StoryBook book;final long revision;final String endpoint,model,persona;final int ticket;
+        final StoryBook book;final long revision;final String endpoint,model,persona,key;final int ticket;final boolean wasQueued;
         synchronized(this){
             if(story==null||automation==null||storyRunning||!settings.ready()||busy()||cloudRestoring||cloudAuthUi||inputBlocked()||together||gameQuiet.active())return;
             try{book=story.read();}catch(RuntimeException unavailable){return;}if(!book.due(System.currentTimeMillis(),force))return;
+            synchronized(settings){
+                if(!settings.ready())return;
+                endpoint=settings.endpoint();model=settings.model();persona=settings.persona();
+                try{key=settings.key();}catch(Exception unavailable){try{book.failure(System.currentTimeMillis());story.save(book);}catch(RuntimeException ignored){}return;}
+            }
             if(!busy.compareAndSet(false,true))return;
-            revision=book.revision();ticket=generation.get();endpoint=settings.endpoint();model=settings.model();persona=settings.persona();
+            revision=book.revision();ticket=generation.get();wasQueued=book.root.optBoolean("queued");
             try{book.reserve(System.currentTimeMillis());story.save(book);}catch(RuntimeException failed){busy.set(false);return;}
             storyRunning=true;automaticWork=true;
         }
@@ -1118,7 +1133,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                 settings.assertNoKeysIn(request.toString());watchSettings.assertNoKeysIn(request.toString());searchSettings.assertNoKeyIn(request.toString());
                 if(ticket!=generation.get())throw new CancellationException();
                 automation.recordModel(request,3072,System.currentTimeMillis());String answer;
-                try{answer=trackedSend("角色故事续写","日常接口",endpoint,settings.key(),request);}finally{automation.accountUsage(client.usage());}
+                try{answer=trackedSend("角色故事续写","日常接口",endpoint,key,request);}finally{automation.accountUsage(client.usage());}
                 settings.assertNoKeysIn(answer);watchSettings.assertNoKeysIn(answer);searchSettings.assertNoKeyIn(answer);
                 response=MemoryAutomation.parse(answer);
             }catch(Exception failed){/* Preserve all existing chapters and retry with backoff. */}
@@ -1126,7 +1141,13 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
             main.post(()->{synchronized(AiController.this){try{
                 StoryBook current=story.read();
                 if(current.revision()!=revision)return;
-                if(completed!=null&&ticket==generation.get()&&endpoint.equals(settings.endpoint())&&model.equals(settings.model())&&persona.equals(settings.persona())){
+                if(ticket!=generation.get()){
+                    current.put("inFlight",false);
+                    if(wasQueued)current.put("queued",true);
+                    current.put("nextAt",System.currentTimeMillis()+60000L);
+                    current.put("status",current.root.optBoolean("queued")?"已排队，等待空闲时续写":"续写已让位给当前操作，稍后继续");
+                    story.save(current);
+                }else if(completed!=null&&endpoint.equals(settings.endpoint())&&model.equals(settings.model())&&persona.equals(settings.persona())){
                     try{story.apply(book,completed,revision,System.currentTimeMillis());}catch(Exception failed){current.failure(System.currentTimeMillis());story.save(current);}
                 }else{current.failure(System.currentTimeMillis());story.save(current);}
             }catch(RuntimeException storageFailure){/* Leave persistent story intact if storage is unavailable. */}finally{storyRunning=false;automaticWork=false;drainingAutomatic=false;busy.set(false);}}});
@@ -1245,7 +1266,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
         final AiSettings selected=(memo||oldScene!=null)&&watchSettings.ready()&&watchSettings.vision()?watchSettings:quickProfile!=null?quickProfile:shared!=null?(SharedAsk.watchProfile(image!=null,watchSettings.ready(),watchSettings.vision())?watchSettings:settings):outside?(OutsidePolicy.watchProfile(watchSettings.ready(),watchSettings.vision())?watchSettings:settings):manualPurchase&&watchSettings.ready()&&watchSettings.vision()?watchSettings:AiRoutePolicy.watch(together,image!=null)?watchSettings:settings;
         if (!selected.ready()) { listener.complete("", "请先在 AI 设置中保存 API Key"); return; }
         if((outside||shared!=null&&image!=null)&&!selected.vision()){listener.complete("","请在一起看接口或日常接口配置支持图片输入的模型");return;}
-        synchronized(this){if (cloudRestoring || !busy.compareAndSet(false, true)) { listener.complete("", "桌宠正在回复或恢复，请稍等"); return; }}
+        synchronized(this){if (cloudRestoring || preparing.get() || newsFetching.get() || !busy.compareAndSet(false, true)) { listener.complete("", "桌宠正在回复或恢复，请稍等"); return; }}
         if(proactive&&gameQuiet.active()&&(watchFrame==null||gameQuietBlocksWatch())){busy.set(false);listener.complete("","游戏免打扰中，暂停主动内容");return;}
         automaticWork=proactive;drainingAutomatic=false;
         final int requestGeneration = generation.get();
@@ -1400,8 +1421,8 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         if(memories.automatic()&&memories.revision()==memoryRevision&&prefs.getBoolean("purchaseLearning",true)){
                             PurchaseObservation confirmed=purchaseTrail.accept(completedTurn.purchaseData,app.packageName,memoryRevision,SystemClock.elapsedRealtime(),PurchaseTrail.reference(checkoutContext));
                             if(confirmed!=null){
-                                purchases.observe(confirmed,memories,memoryRevision,System.currentTimeMillis());purchaseTrail.recorded(purchases.lastResult());
-                                prefs.edit().putString("memories",memories.serialize()).putString("purchases",purchases.serialize()).apply();
+                                if(!memories.corrupted()){purchases.observe(confirmed,memories,memoryRevision,System.currentTimeMillis());purchaseTrail.recorded(purchases.lastResult());
+                                prefs.edit().putString("memories",memories.serialize()).putString("purchases",purchases.serialize()).apply();}
                             }else if(watchFrame!=null&&purchaseTrail.recheck(completedTurn.purchaseData,app.packageName,memoryRevision,SystemClock.elapsedRealtime()))purchaseRetryFrame=watchFrame;
                         }
                     }
@@ -1421,8 +1442,8 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         if(memories.revision()!=memoryRevision)visibleResponse="识别期间记忆设置或内容发生变化，未写入，请重新发送记录指令。";
                         else if(chosen==null)visibleResponse="当前页未能明确识别本单店家和商品，未写入记忆。请打开对应订单详情后再说：记录当前页购买的东西。";
                         else {
-                            int written=purchases.confirmedByUser(chosen,memories,memoryRevision,System.currentTimeMillis());purchaseTrail.clear();
-                            prefs.edit().putString("memories",memories.serialize()).putString("purchases",purchases.serialize()).apply();
+                            int written=memories.corrupted()?0:purchases.confirmedByUser(chosen,memories,memoryRevision,System.currentTimeMillis());purchaseTrail.clear();
+                            if(!memories.corrupted())prefs.edit().putString("memories",memories.serialize()).putString("purchases",purchases.serialize()).apply();
                             visibleResponse=written>0?"已按你的确认记录购买：店家「"+chosen.merchant+"」，新增或更新"+written+"项商品记忆。可刷新长期记忆查看。":purchases.lastResult();
                         }
                     }
@@ -1430,7 +1451,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                 boolean speak = manualPurchase||currentFrame&&ReplyVariety.shouldSpeak(visibleResponse, prior, proactive);
                 synchronized (this) {
                     lastError = failure == null ? "请求失败" : failure; lastNotice = lastError.isEmpty() ? responseNotice : "";
-                    if (lastError.isEmpty() && completedTurn != null && remember) {
+                    if (lastError.isEmpty() && completedTurn != null && remember && !memories.corrupted()) {
                         if(MemoryCorrectionPolicy.requested(prompt)){visibleResponse=memories.correct(completedTurn,prompt,memoryRevision,System.currentTimeMillis());purchaseTrail.clear();resetMemoryReview("记忆已纠正，从后续新记录继续归纳");}
                         else memories.learn(completedTurn, prompt, memoryRevision, System.currentTimeMillis());
                         purchases.prune(memories);if(memories.revision()!=memoryRevision)pet.clearAiFlavors();

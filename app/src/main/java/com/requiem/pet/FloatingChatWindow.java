@@ -177,7 +177,12 @@ final class FloatingChatWindow {
         try {
             // A real Window/DecorView hosts Android's floating text-selection ActionMode.
             // A bare LinearLayout attached directly to WindowManager has no such host.
-            dialog=new Dialog(context,R.style.PetGreenTheme);
+            dialog=new Dialog(context,R.style.PetGreenTheme){
+                @Override public void cancel(){
+                    if(root==shown){closeAndContinueReading();return;}
+                    super.cancel();
+                }
+            };
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             dialog.setCanceledOnTouchOutside(false);
             dialog.setContentView(shown);

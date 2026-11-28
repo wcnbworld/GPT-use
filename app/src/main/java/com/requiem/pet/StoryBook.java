@@ -7,7 +7,7 @@ final class StoryBook {
     final JSONObject root;
     StoryBook(String encoded){try{root=new JSONObject(encoded);}catch(JSONException bad){throw new IllegalArgumentException("角色故事无法读取，原记录保留",bad);}
         defaults("revision",1,"enabled",true,"intervalHours",24,"seed","","current","","summary","","nextAt",0L,"lastAt",0L,"failures",0,"queued",false,"inFlight",false,"sequence",0L,"status","先填写故事底稿，再开始续写");
-        if(!root.has("recent"))put("recent",new JSONArray());
+        if(root.optJSONArray("recent")==null)put("recent",new JSONArray());
     }
     private void defaults(Object... pairs){for(int i=0;i<pairs.length;i+=2)if(!root.has(pairs[i].toString()))put(pairs[i].toString(),pairs[i+1]);}
     void put(String key,Object value){AutomationState.put(root,key,value);}
@@ -41,7 +41,7 @@ final class StoryBook {
     private void finish(long now){put("queued",false);put("inFlight",false);put("nextAt",now+root.optInt("intervalHours",24)*HOUR);put("failures",0);put("revision",revision()+1);}
     void failure(long now){put("queued",false);put("inFlight",false);int n=root.optInt("failures")+1;put("failures",n);put("nextAt",now+Math.min(24*HOUR,5*60000L*(1L<<Math.min(8,n-1))));put("status",root.optBoolean("enabled")?"续写未完成，原故事保留，将稍后重试":"本次续写未完成，原故事保留；自动续写已暂停，可手动重试");}
     JSONObject input(String persona){
-        JSONArray recent=new JSONArray();JSONArray saved=root.optJSONArray("recent");for(int i=0;i<saved.length();i++){JSONObject c=saved.optJSONObject(i);recent.put(JsonData.object("title",c.optString("title"),"content",LifeMemory.cut(c.optString("content"),1200)));}
+        JSONArray recent=new JSONArray();JSONArray saved=root.optJSONArray("recent");for(int i=0;saved!=null&&i<saved.length();i++){JSONObject c=saved.optJSONObject(i);if(c==null)continue;recent.put(JsonData.object("title",c.optString("title"),"content",LifeMemory.cut(c.optString("content"),1200)));}
         return JsonData.object("persona",LifeMemory.cut(persona,4000),"lockedStorySeed",root.optString("seed"),"current",root.optString("current"),"storySummary",root.optString("summary"),"recentChapters",recent);
     }
     String context(){if(root.optString("seed").isBlank())return "";return "\n【角色虚构故事，与用户现实记忆和真实手机操作分开】\n底稿："+LifeMemory.cut(root.optString("seed"),700)+"\n当前剧情："+LifeMemory.cut(root.optString("current"),600)+"\n故事梗概："+LifeMemory.cut(root.optString("summary"),600)+"\n只在话题相关时自然引用，不把故事当成用户真实经历、手机操作或已核实事实；聊天临时编出的情节不代表已写入故事。";}

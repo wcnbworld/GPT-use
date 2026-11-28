@@ -163,7 +163,7 @@ function setNoteMode(){
   window.fitNoteDocument();
 }
 for(const button of document.querySelectorAll('[data-note-insert]'))button.addEventListener('click',()=>{setNoteMode(false);const input=$('task-text'),start=input.selectionStart,end=input.selectionEnd;input.setRangeText(button.dataset.noteInsert,start,end,'end');input.focus();saveNoteDraft();window.fitNoteDocument();});
-$('notes-google-login').addEventListener('click',()=>{if(state?.cloud?.email){tab('settings');const panel=$('cloud-login').closest('details');if(panel)panel.open=true;$('cloud-login').scrollIntoView({block:'center'});}else cloudCall('cloudLogin');});
+$('notes-google-login').addEventListener('click',()=>{if(state?.cloud?.email){tab('settings');for(let node=$('cloud-login');node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;$('cloud-login').scrollIntoView({block:'center'});}else cloudCall('cloudLogin');});
 $('notes-sync').addEventListener('click',()=>{if(!state?.cloud?.email){showToast('请先登录 Google');return;}if(!$('tasks-form').hidden){showToast('先返回笔记列表再同步');return;}if(confirm('同步到 Google 账号：'+state.cloud.email+'\n同步位置：'+(state.cloud.notesFolder?.connected?state.cloud.notesFolder.name:'原隐藏应用数据区')+'\n上传已保存的笔记正文、文件夹、标签和置顶，合并云端修改及删除记录。连接文件夹时会自动导入目录及子目录的 .md，不改动原文件；首次需额外 Drive 只读授权。并发冲突保留副本；不上传待办、闹钟、草稿或密钥。'))cloudCall('cloudAction','notes','');});
 $('note-import').addEventListener('click',()=>{if(nativeMode&&typeof Native.noteImport==='function')Native.noteImport();else showToast('请在安卓安装版导入 UTF-8 Markdown 文件');});
 $('notes-sync-cancel').addEventListener('click',()=>cloudCall('cloudCancel'));

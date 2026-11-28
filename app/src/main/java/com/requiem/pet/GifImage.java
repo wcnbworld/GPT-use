@@ -6,7 +6,7 @@ final class GifImage {
  static final int MAX_BYTES=32*1024*1024,MAX_FRAMES=512,MAX_PIXELS=4*1024*1024;
  interface Frame {void accept(int width,int height,int[] argb,int delay)throws IOException;}
  private final byte[] data;private int p,width,height,bg;private int[] global;
- GifImage(byte[] bytes)throws IOException{data=bytes;if(bytes.length>MAX_BYTES||!isGif(bytes))throw new IOException("不是可读取的 GIF，或文件超过32MB");p=6;width=u16();height=u16();if(width<1||height<1||(long)width*height>MAX_PIXELS)throw new IOException("GIF画布过大，最多约400万像素");int flags=u8(),index=u8();u8();if((flags&128)!=0){global=table(2<<(flags&7));bg=global[index];}}
+ GifImage(byte[] bytes)throws IOException{data=bytes;if(bytes.length>MAX_BYTES||!isGif(bytes))throw new IOException("不是可读取的 GIF，或文件超过32MB");p=6;width=u16();height=u16();if(width<1||height<1||(long)width*height>MAX_PIXELS)throw new IOException("GIF画布过大，最多约400万像素");int flags=u8(),index=u8();u8();if((flags&128)!=0){global=table(2<<(flags&7));bg=index>=0&&index<global.length?global[index]:0;}}
  static boolean isGif(byte[] b){return b.length>=6&&b[0]=='G'&&b[1]=='I'&&b[2]=='F'&&b[3]=='8'&&(b[4]=='7'||b[4]=='9')&&b[5]=='a';}
  int width(){return width;}int height(){return height;}
  private int u8()throws IOException{if(p>=data.length)throw new IOException("GIF文件不完整");return data[p++]&255;}

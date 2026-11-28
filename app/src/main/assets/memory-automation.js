@@ -163,7 +163,15 @@
         for (const [action, label] of [['check', '立即检查'], [event.status === 'active' ? 'pause' : 'resume', event.status === 'active' ? '暂停' : '恢复'], ['delete', '删除']]) {
           if (event.status === 'candidate' && action !== 'delete') continue;
           button(label, () => {
-            try { command({operation: action, id: event.id}); refreshLists(); } catch (error) { showError(error); }
+            try {
+              command({operation: action, id: event.id});
+              if (action === 'delete' && editingEvent && editingEvent.id === event.id) {
+                editingEvent = null;
+                query.value = '';
+                add.textContent = '开始联网追踪';
+              }
+              refreshLists();
+            } catch (error) { showError(error); }
           }, row);
         }
         if (event.timeline?.length) {
@@ -206,7 +214,13 @@
   }
   button('刷新记录', refreshLists);
   button('导出自动记忆与追踪记录', () => {
-    try { native.memoryAutomationExport(); } catch (error) { showError(error); }
+    try {
+      if (!native || !native.memoryAutomationExport) {
+        status.textContent = '请在安卓版本中导出';
+        return;
+      }
+      native.memoryAutomationExport();
+    } catch (error) { showError(error); }
   });
   memoryPanel.addEventListener('toggle', () => {
     if (!memoryPanel.open) return;

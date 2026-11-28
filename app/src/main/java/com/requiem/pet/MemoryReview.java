@@ -41,19 +41,20 @@ final class MemoryReview {
             for(int n=0;n<existing.length();n++){JSONObject old=existing.getJSONObject(n);if(id.equals(old.optString("id"))&&(old.optLong("updatedAt")>row.optLong("time")||old.optBoolean("completed")||old.optString("source").equals("purchase")))protectedItem=true;}
             if(protectedItem){rejected++;continue;}
             long before=book.revision();AiTurn turn=AiTurn.parse(JsonData.object("reply","归纳","memories",new JSONArray().put(fact)).toString(),true);book.learn(turn,row.getString("content"),before,Math.max(1,row.optLong("time")));
+            String factText=fact.optString("text").trim();
             if(fact.optString("category").equals("plan")&&fact.optString("evidence").matches("(?s).*(已完成|已经完成|做完了|已做完|完成了|已取消).*")
                 &&!fact.optString("evidence").matches("(?s).*(未完成|没完成|还没|尚未).*")){
                 JSONArray updated=book.snapshot().optJSONArray("items");
                 for(int n=0;n<updated.length();n++){
                     JSONObject task=updated.optJSONObject(n);
-                    if(task.optString("text").equals(fact.optString("text"))&&task.optString("category").equals("plan")
+                    if(task.optString("text").trim().equals(factText)&&task.optString("category").equals("plan")
                         &&!task.optBoolean("completed"))book.complete(task.optString("id"),true,row.optLong("time"));
                 }
             }
-            if(book.revision()!=before){book.evidence(fact.optString("text"),row.optString("message_id"),fact.optString("evidence"),
+            if(book.revision()!=before){book.evidence(factText,row.optString("message_id"),fact.optString("evidence"),
                 row.optLong("time"),row.optString("content"),row.optString("zone"));written++;}else rejected++;
         }
-        JSONArray topics=new JSONArray();for(int i=0;i<rawTopics.length();i++){JSONObject topic=rawTopics.optJSONObject(i),row=topic==null?null:source.get(topic.optString("message_id"));if(row==null||!anchor(topic,row)||!(topic.opt("title") instanceof String))continue;String title=topic.getString("title").trim();if(title.isEmpty()||title.length()>80||MemoryCorrectionPolicy.sensitive(title))continue;topics.put(JsonData.object("title",title,"message_id",topic.getString("message_id"),"role",row.getString("role"),"evidence",topic.getString("evidence")));}
+        JSONArray topics=new JSONArray();for(int i=0;i<rawTopics.length();i++){JSONObject topic=rawTopics.optJSONObject(i);String messageId=topic==null?"":topic.optString("message_id").trim();JSONObject row=messageId.isEmpty()?null:source.get(messageId);if(row==null||!anchor(topic,row)||!(topic.opt("title") instanceof String))continue;String title=topic.getString("title").trim();if(title.isEmpty()||title.length()>80||MemoryCorrectionPolicy.sensitive(title))continue;topics.put(JsonData.object("title",title,"message_id",messageId,"role",row.getString("role"),"evidence",topic.getString("evidence")));}
         return new Result(book,topics,written,rejected);
     }
     private static boolean anchor(JSONObject candidate,JSONObject row){Object raw=candidate.opt("evidence");if(!(raw instanceof String))return false;String quote=((String)raw).trim();return quote.length()>=2&&quote.length()<=200&&!MemoryCorrectionPolicy.sensitive(quote)&&row.optString("content").contains(quote);}

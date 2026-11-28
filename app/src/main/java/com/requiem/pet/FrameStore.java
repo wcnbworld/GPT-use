@@ -13,6 +13,7 @@ import java.util.*;
 /** Original files are retained; large images/sheet regions are sampled only for display. */
 public final class FrameStore {
     public static final Set<String> ACTIONS=Collections.unmodifiableSet(new HashSet<>(Arrays.asList(ActionRules.IDS)));
+    private static final Object LOCK = new Object();
     private final Context context;
     private final SharedPreferences prefs;
     private final File directory;
@@ -21,14 +22,14 @@ public final class FrameStore {
         this.context=context.getApplicationContext();prefs=context.getSharedPreferences("frames",Context.MODE_PRIVATE);
         directory=new File(context.getFilesDir(),"frames");directory.mkdirs();catalog=new ActionCatalog(context);
     }
-    public long revision(){return prefs.getLong("revision",0);}
+    public long revision(){synchronized(LOCK){return prefs.getLong("revision",0);}}
     private JSONArray paths(String pack,String action){try{return new JSONArray(prefs.getString(Appearance.key(pack,action),"[]"));}catch(Exception ignored){return new JSONArray();}}
     private JSONArray displayPaths(String pack,String action){
         if(("edge_left".equals(action)||"edge_right".equals(action))&&!prefs.contains(Appearance.key(pack,action))&&catalog.contains(pack,action))return paths(pack,"edge_idle");
         return paths(pack,action);
     }
     private int count(JSONArray paths){int n=0;for(int i=0;i<paths.length();i++){JSONObject o=paths.optJSONObject(i);n+=o==null?1:o.optInt("count",1);}return n;}
-    public synchronized JSONObject counts(String pack){JSONObject result=new JSONObject();JSONArray items=catalog.items(pack);for(int i=0;i<items.length();i++)try{String id=items.getJSONObject(i).getString("id");result.put(id,count(displayPaths(pack,id)));}catch(Exception ignored){}return result;}
+    public JSONObject counts(String pack){synchronized(LOCK){JSONObject result=new JSONObject();JSONArray items=catalog.items(pack);for(int i=0;i<items.length();i++)try{String id=items.getJSONObject(i).getString("id");result.put(id,count(displayPaths(pack,id)));}catch(Exception ignored){}return result;}}
     public static final class Candidate {
         final File file; final int width,height; final int[] guess;final boolean gif;
         Candidate(File file,int width,int height,int[] guess){this.file=file;this.width=width;this.height=height;this.guess=guess;this.gif=false;}
@@ -87,13 +88,25 @@ public final class FrameStore {
             commit(pack,action,next);
         }catch(Exception|OutOfMemoryError e){c.discard();if(e instanceof IOException)throw(IOException)e;throw new IOException(e.getMessage(),e);}
     }
-    private synchronized void commit(String pack,String action,JSONArray next)throws IOException {
-        if(!catalog.contains(pack,action))throw new IOException("动作已删除，未导入素材");
-        JSONArray previous=paths(pack,action);
-        if(!prefs.edit().putString(Appearance.key(pack,action),next.toString()).putLong("revision",revision()+1).commit())throw new IOException("素材保存失败");
-        deleteFiles(previous);PetWidgetProvider.refresh(context);
+    private void commit(String pack,String action,JSONArray next)throws IOException {
+        synchronized(LOCK){
+            if(!catalog.contains(pack,action))throw new IOException("动作已删除，未导入素材");
+            JSONArray previous=paths(pack,action);
+            if(!prefs.edit().putString(Appearance.key(pack,action),next.toString()).putLong("revision",revision()+1).commit())throw new IOException("素材保存失败");
+            deleteFiles(previous);
+        }
+        PetWidgetProvider.refresh(context);
     }
-    public synchronized void reset(String pack,String action){if(!Appearance.valid(pack)||!ActionRules.validId(action))return;JSONArray previous=paths(pack,action);if(prefs.edit().putString(Appearance.key(pack,action),"[]").putLong("revision",revision()+1).commit()){deleteFiles(previous);PetWidgetProvider.refresh(context);}}
+    public void reset(String pack,String action){
+        if(!Appearance.valid(pack)||!ActionRules.validId(action))return;
+        boolean updated;
+        synchronized(LOCK){
+            JSONArray previous=paths(pack,action);
+            updated=prefs.edit().putString(Appearance.key(pack,action),"[]").putLong("revision",revision()+1).commit();
+            if(updated)deleteFiles(previous);
+        }
+        if(updated)PetWidgetProvider.refresh(context);
+    }
     private void deleteFiles(JSONArray paths){for(int i=0;i<paths.length();i++){JSONObject o=paths.optJSONObject(i);String name=o==null?paths.optString(i):o.optString("file");if(name.matches("[a-f0-9-]+\\.frame"))new File(directory,name).delete();}}
     private Bitmap decode(String path,int edge){BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(path,o);int sample=1;while(sample<(1<<28)&&Math.max(o.outWidth,o.outHeight)/(sample*2.0)>=edge*2.0)sample*=2;o.inJustDecodeBounds=false;o.inSampleSize=sample;return BitmapFactory.decodeFile(path,o);}
     private Bitmap decodeEntry(Object entry,int index,int edge)throws IOException {
@@ -115,33 +128,41 @@ public final class FrameStore {
     }
     public List<Bitmap> load(String pack,String action){return load(pack,action,true);}
     List<Bitmap> load(String pack,String action,boolean fallback){
-        List<Bitmap> result=loadPaths(displayPaths(pack,action),Integer.MAX_VALUE,pack);
-        if(fallback&&result.isEmpty()&&!"idle".equals(action)&&!Thread.currentThread().isInterrupted())result=loadPaths(paths(pack,"idle"),Integer.MAX_VALUE,pack);
-        return result;
+        synchronized(LOCK){
+            List<Bitmap> result=loadPaths(displayPaths(pack,action),Integer.MAX_VALUE,pack);
+            if(fallback&&result.isEmpty()&&!"idle".equals(action)&&!Thread.currentThread().isInterrupted())result=loadPaths(paths(pack,"idle"),Integer.MAX_VALUE,pack);
+            return result;
+        }
     }
     int[] frameDurations(String pack,String action){
-        JSONArray entries=displayPaths(pack,action);if(entries.length()==0)return new int[0];int[] delays=new int[entries.length()];
-        for(int i=0;i<delays.length;i++){JSONObject row=entries.optJSONObject(i);if(row==null||row.optInt("count",1)!=1||row.optInt("delayMs")<20)return new int[0];delays[i]=row.optInt("delayMs");}return delays;
+        synchronized(LOCK){
+            JSONArray entries=displayPaths(pack,action);if(entries.length()==0)return new int[0];int[] delays=new int[entries.length()];
+            for(int i=0;i<delays.length;i++){JSONObject row=entries.optJSONObject(i);if(row==null||row.optInt("count",1)!=1||row.optInt("delayMs")<20)return new int[0];delays[i]=row.optInt("delayMs");}return delays;
+        }
     }
     long actionDuration(String pack,String action,String name,long configured,int fps,int count){int[] delays=frameDurations(pack,action);JSONObject rule=catalog.item(pack,action);if(count>0&&delays.length>0&&(rule==null||GifPlayback.original(rule.optString("gifTiming","original")))){long duration=FrameTiming.duration(delays,delays.length);return delays.length>1&&ActionPlayback.headPat(action,name)?duration:Math.max(configured,duration);}return ActionPlayback.actionDuration(action,name,configured,fps,count);}
-    boolean largeSheet(String pack,String action){JSONArray entries=displayPaths(pack,action);for(int i=0;i<entries.length();i++){JSONObject row=entries.optJSONObject(i);if(row!=null&&row.optInt("count",1)>8&&FrameLoadPolicy.largeSheet(new File(directory,row.optString("file")).length(),row.optInt("count",1)))return true;}return false;}
-    int frameCount(String pack,String action){return count(displayPaths(pack,action));}
+    boolean largeSheet(String pack,String action){synchronized(LOCK){JSONArray entries=displayPaths(pack,action);for(int i=0;i<entries.length();i++){JSONObject row=entries.optJSONObject(i);if(row!=null&&row.optInt("count",1)>8&&FrameLoadPolicy.largeSheet(new File(directory,row.optString("file")).length(),row.optInt("count",1)))return true;}return false;}}
+    int frameCount(String pack,String action){synchronized(LOCK){return count(displayPaths(pack,action));}}
     List<Bitmap> loadInitial(String pack,String action,boolean fallback){
-        List<Bitmap> result=loadPaths(displayPaths(pack,action),FrameLoadPolicy.initialLimit(frameDurations(pack,action).length>0),pack);
-        if(fallback&&result.isEmpty()&&!"idle".equals(action)&&!Thread.currentThread().isInterrupted())result=loadPaths(paths(pack,"idle"),FrameLoadPolicy.initialLimit(frameDurations(pack,"idle").length>0),pack);
-        return result;
+        synchronized(LOCK){
+            List<Bitmap> result=loadPaths(displayPaths(pack,action),FrameLoadPolicy.initialLimit(frameDurations(pack,action).length>0),pack);
+            if(fallback&&result.isEmpty()&&!"idle".equals(action)&&!Thread.currentThread().isInterrupted())result=loadPaths(paths(pack,"idle"),FrameLoadPolicy.initialLimit(frameDurations(pack,"idle").length>0),pack);
+            return result;
+        }
     }
     private List<Bitmap> loadPaths(JSONArray paths,int limit,String pack){
-        int size=context.getSharedPreferences("requiem",Context.MODE_PRIVATE).getInt("size",128);
-        int pixels=SheetDecodePlan.displayPixels(size,pack,context.getResources().getDisplayMetrics().density);
-        int edge=Math.max(32,(pixels+1)/2);
-        List<Bitmap> out=loadPathsAttempt(paths,limit,edge);
-        // A full action can exceed the available heap while the previous role is still visible.
-        // Retry the entire clip at lower decode resolution; never substitute its first 8 frames.
-        while(out.isEmpty()&&paths.length()>0&&edge>32&&!Thread.currentThread().isInterrupted()){
-            edge=Math.max(32,edge/2);out=loadPathsAttempt(paths,limit,edge);
+        synchronized(LOCK){
+            int size=context.getSharedPreferences("requiem",Context.MODE_PRIVATE).getInt("size",128);
+            int pixels=SheetDecodePlan.displayPixels(size,pack,context.getResources().getDisplayMetrics().density);
+            int edge=Math.max(32,(pixels+1)/2);
+            List<Bitmap> out=loadPathsAttempt(paths,limit,edge);
+            // A full action can exceed the available heap while the previous role is still visible.
+            // Retry the entire clip at lower decode resolution; never substitute its first 8 frames.
+            while(out.isEmpty()&&paths.length()>0&&edge>32&&!Thread.currentThread().isInterrupted()){
+                edge=Math.max(32,edge/2);out=loadPathsAttempt(paths,limit,edge);
+            }
+            return out;
         }
-        return out;
     }
     private List<Bitmap> loadPathsAttempt(JSONArray paths,int limit,int edge){
         List<Bitmap> out=new ArrayList<>();
@@ -182,14 +203,16 @@ public final class FrameStore {
     }
     public String thumbnail(String pack,String action){return previewFrame(pack,action,0);}
     public String previewFrame(String pack,String action,int index){
-        JSONArray paths=displayPaths(pack,action);if(paths.length()==0)return "";int target=Math.floorMod(index,Math.max(1,count(paths)));
-        try{
-            for(int i=0;i<paths.length();i++){Object entry=paths.get(i);int n=entry instanceof JSONObject?((JSONObject)entry).optInt("count",1):1;if(target>=n){target-=n;continue;}
-                Bitmap source=decodeEntry(entry,target,128);if(source==null)return "";
-                float scale=Math.min(1,256f/Math.max(source.getWidth(),source.getHeight()));Bitmap small=Bitmap.createScaledBitmap(source,Math.max(1,Math.round(source.getWidth()*scale)),Math.max(1,Math.round(source.getHeight()*scale)),true);
-                ByteArrayOutputStream out=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.PNG,100,out);if(small!=source)small.recycle();source.recycle();return "data:image/png;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
-            }
-        }catch(Exception|OutOfMemoryError ignored){}return "";
+        synchronized(LOCK){
+            JSONArray paths=displayPaths(pack,action);if(paths.length()==0)return "";int target=Math.floorMod(index,Math.max(1,count(paths)));
+            try{
+                for(int i=0;i<paths.length();i++){Object entry=paths.get(i);int n=entry instanceof JSONObject?((JSONObject)entry).optInt("count",1):1;if(target>=n){target-=n;continue;}
+                    Bitmap source=decodeEntry(entry,target,128);if(source==null)return "";
+                    float scale=Math.min(1,256f/Math.max(source.getWidth(),source.getHeight()));Bitmap small=Bitmap.createScaledBitmap(source,Math.max(1,Math.round(source.getWidth()*scale)),Math.max(1,Math.round(source.getHeight()*scale)),true);
+                    ByteArrayOutputStream out=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.PNG,100,out);if(small!=source)small.recycle();source.recycle();return "data:image/png;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+                }
+            }catch(Exception|OutOfMemoryError ignored){}return "";
+        }
     }
     Bitmap preview(Candidate c,int columns,int rows,int frames,int first)throws IOException{
         try {return decodeEntry(new JSONObject().put("file",c.file.getName()).put("columns",columns).put("rows",rows).put("count",frames).put("first",first),0,256);}catch(JSONException e){throw new IOException(e);}

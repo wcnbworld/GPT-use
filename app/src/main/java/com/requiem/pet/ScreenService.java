@@ -96,6 +96,7 @@ public final class ScreenService extends Service {
     private AiController ai;
     private static volatile boolean unlocked = true;
     private volatile boolean running;
+    private boolean foregroundStarted;
     private boolean togetherOwned;
     private static final java.util.concurrent.atomic.AtomicLong quickOwners=new java.util.concurrent.atomic.AtomicLong();
     private final long quickOwner=quickOwners.incrementAndGet();
@@ -136,15 +137,31 @@ public final class ScreenService extends Service {
         if(ai.togetherActive())builder.addAction(new Notification.Action.Builder(null,"停止一起看",stopTogether).build());
         return builder.addAction(new Notification.Action.Builder(null,"停止共享",stop).build()).build();
     }
+    private void ensureForegroundBeforeStop() {
+        if (foregroundStarted) return;
+        try {
+            Notification notification = captureNotification();
+            if (Build.VERSION.SDK_INT >= 29) startForeground(9, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            else startForeground(9, notification);
+            foregroundStarted = true;
+        } catch (RuntimeException ignored) {}
+    }
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if(intent!=null&&STOP_TOGETHER.equals(intent.getAction())){ai.stopTogether();return START_NOT_STICKY;}
-        if (intent == null || STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        if (intent == null || STOP.equals(intent.getAction())) { ensureForegroundBeforeStop(); stopSelf(); return START_NOT_STICKY; }
         if (projection != null) {if(intent.getBooleanExtra("together",false))ai.startTogether();return START_NOT_STICKY;}
         Intent result = Build.VERSION.SDK_INT >= 33 ? intent.getParcelableExtra("permission", Intent.class) : intent.getParcelableExtra("permission");
-        if (result == null) { stopSelf(); return START_NOT_STICKY; }
+        if (result == null) { ensureForegroundBeforeStop(); stopSelf(); return START_NOT_STICKY; }
         Notification notification=captureNotification();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(9, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-        else startForeground(9, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(9, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            else startForeground(9, notification);
+            foregroundStarted = true;
+        } catch (RuntimeException failure) {
+            status = "画面共享启动失败，请重新授权";
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         try {
             thread = new HandlerThread("screen-capture"); thread.start(); capture = new Handler(thread.getLooper());
             projection = ((MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE)).getMediaProjection(Activity.RESULT_OK, result);
@@ -351,7 +368,7 @@ public final class ScreenService extends Service {
         if (capture == null) releaseCaptureResources();
         if (projection != null) {android.media.projection.MediaProjection old=projection;projection=null;try{old.stop();}catch(RuntimeException ignored){}}
         if (thread != null) thread.quitSafely();
-        stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
+        foregroundStarted = false; stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return null; }
 }

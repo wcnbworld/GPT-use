@@ -95,26 +95,30 @@ public final class AiSettings {
         SharedPreferences.Editor editor = prefs.edit().putString("endpoint", endpoint).putString("model", model)
             .remove("cloudPersonaRaw").putBoolean("imageSupport",imageSupport).putString("thinking",thinking).putString("persona", persona.trim()).putBoolean("proactive", proactive).putInt("intervalSeconds", intervalSeconds)
             .putBoolean("casual", casual).putInt("casualIntervalSeconds", casualIntervalSeconds);
-        if (!apiKey.isEmpty()) {
+        if (apiKey != null && !apiKey.trim().isEmpty()) {
             if (apiKey.length() > 512 || apiKey.matches(".*[\\r\\n].*")) throw new IllegalArgumentException("API Key 格式无效");
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, encryptionKey());
             editor.putString("secret:"+AiProvider.scope(endpoint), Base64.encodeToString(cipher.doFinal(apiKey.trim().getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP))
                 .putString("iv:"+AiProvider.scope(endpoint), Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP));
         }
-        if (proactive && !prefs.contains("secret:"+AiProvider.scope(endpoint)) && apiKey.trim().isEmpty()) throw new IllegalArgumentException("先保存 API Key 再开启主动对话");
+        if (proactive && !prefs.contains("secret:"+AiProvider.scope(endpoint)) && (apiKey == null || apiKey.trim().isEmpty())) throw new IllegalArgumentException("先保存 API Key 再开启主动对话");
         JSONObject profiles=AiProfiles.parse(prefs.getString("profiles","{}"));
         editor.putString("profiles",AiProfiles.remember(profiles,endpoint,model,imageSupport,thinking).toString());
         if(!persona.trim().equals(persona())){
             PersonaBook book=personaBook();book.replaceText(persona.trim(),"用户通过接口设置修改人设",System.currentTimeMillis());
-            editor.putString("personaState",book.serialize());
+            editor.putString("personaState",book.serialize()).putString("persona",book.effective());
         }
         if(!editor.commit())throw new java.io.IOException("接口设置保存失败，请检查存储空间");
     }
     public synchronized void assertNoKeysIn(String payload)throws Exception{
         for(String name:prefs.getAll().keySet())if(name.startsWith("secret:")){
             String scope=name.substring("secret:".length()),encrypted=prefs.getString(name,"");if(encrypted.isEmpty())continue;
-            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,encryptionKey(),new GCMParameterSpec(128,Base64.decode(prefs.getString("iv:"+scope,""),Base64.NO_WRAP)));
-            String secret=new String(cipher.doFinal(Base64.decode(encrypted,Base64.NO_WRAP)),StandardCharsets.UTF_8);
+            String secret;
+            try{
+                String iv=prefs.getString("iv:"+scope,"");if(iv.isEmpty())continue;
+                Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,encryptionKey(),new GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)));
+                secret=new String(cipher.doFinal(Base64.decode(encrypted,Base64.NO_WRAP)),StandardCharsets.UTF_8);
+            }catch(Exception unreadable){continue;}
             if(!secret.isEmpty()&&payload.contains(secret))throw new IllegalArgumentException("备份文本中含已配置的模型API Key，未上传；请先移除聊天或记忆中的密钥");
         }
     }

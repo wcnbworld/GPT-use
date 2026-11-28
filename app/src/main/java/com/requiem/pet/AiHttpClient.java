@@ -24,6 +24,7 @@ public final class AiHttpClient {
         return network(endpoint,key,body,false,null);
     }
     public String sendStreaming(String endpoint,String key,JSONObject body,boolean structured,java.util.function.Consumer<String> progress)throws IOException{
+        lastUsage=new JSONObject();
         if(key==null||key.trim().isEmpty())throw new IOException("请先在 AI 设置中保存 API Key");
         try{body.put("stream",true);}catch(org.json.JSONException invalid){throw new IOException("请求格式无效");}
         if(!networkTransport)return transport.send(AiProtocol.endpoint(endpoint),key,body);

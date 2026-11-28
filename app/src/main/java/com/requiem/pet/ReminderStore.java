@@ -36,8 +36,8 @@ final class ReminderStore {
         }
         return result;
     }
-    static synchronized JSONObject saveTodo(Context c,String id,String text,String tags,long due,String mode){
-        TaskBook.validMode(mode);TaskBook book=load(c);JSONObject row;long now=System.currentTimeMillis();
+    static synchronized JSONObject saveTodo(Context context,String id,String text,String tags,long due,String mode){
+        Context c=context.getApplicationContext();TaskBook.validMode(mode);TaskBook book=load(c);JSONObject row;long now=System.currentTimeMillis();
         if(id==null||id.isEmpty()){if(due<0||due>0&&due<=now)throw new IllegalArgumentException("请选择未来的提醒时间");row=book.add(new TaskCommand(text,due,"todo",tags),now);try{row.put("reminderMode",mode);}catch(JSONException e){throw new IllegalStateException(e);}}
         else{book.updateTodo(id,text,tags,due,mode,now);row=book.find(id);}
         save(c,book);String key=row.optString("id");c.getSystemService(AlarmManager.class).cancel(alarm(c,key));c.getSystemService(NotificationManager.class).cancel(key,730);ReminderSoundService.silence(c,key);schedule(c,row);startChecks(c);return NoteProtocol.copy(row);
@@ -45,8 +45,8 @@ final class ReminderStore {
     static synchronized void completeTodo(Context c,String id){if(id==null||id.isEmpty())return;JSONObject row=load(c).find(id);if(row==null||!"todo".equals(row.optString("kind")))return;change(c,id,"done");}
     static synchronized void snoozeTodo(Context c,String id){if(id==null||id.isEmpty())throw new IllegalArgumentException("待办不存在");TaskBook book=load(c);JSONObject row=book.find(id);if(row==null||!"todo".equals(row.optString("kind"))||row.optBoolean("done"))throw new IllegalArgumentException("待办已完成或不存在");StringBuilder tags=new StringBuilder();JSONArray labels=row.optJSONArray("tags");if(labels!=null)for(int i=0;i<labels.length();i++){if(i>0)tags.append(',');tags.append(labels.optString(i));}saveTodo(c,id,row.optString("text"),tags.toString(),System.currentTimeMillis()+600000,TaskBook.reminderMode(row));}
     static synchronized void edit(Context c,String id,String text,String tags){TaskBook book=load(c);book.edit(id,text,tags);save(c,book);}
-    static synchronized void change(Context c,String id,String operation){
-        TaskBook book=load(c);JSONObject old=book.find(id);JSONArray deleted=null;
+    static synchronized void change(Context context,String id,String operation){
+        Context c=context.getApplicationContext();TaskBook book=load(c);JSONObject old=book.find(id);JSONArray deleted=null;
         if(operation.equals("delete")&&old!=null&&"note".equals(old.optString("kind"))){
             try{deleted=new JSONArray(prefs(c).getString("noteTombstones","[]"));JSONObject row=NoteProtocol.copy(old);row.put("deleted",true).put("text","");NoteProtocol.touch(row,noteDevice(c),System.currentTimeMillis());deleted.put(row);if(deleted.length()>NoteProtocol.MAX_RECORDS)throw new IllegalArgumentException("笔记删除记录已满，请先导出归档");}catch(JSONException e){throw new IllegalArgumentException("删除记录保存失败");}
         }
@@ -104,7 +104,8 @@ final class ReminderStore {
         Context c=context.getApplicationContext();TaskBook book=load(c);JSONArray rows=book.items();prefs(c).edit().putBoolean("scheduleFailed",false).apply();
         for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null)schedule(c,row);}startChecks(c);
     }
-    private static void startChecks(Context c){
+    private static void startChecks(Context context){
+        Context c=context.getApplicationContext();
         if(check!=null)main.removeCallbacks(check);
         check=()->{try{synchronized(ReminderStore.class){
             JSONArray rows=load(c).items();long now=System.currentTimeMillis(),next=Long.MAX_VALUE;
@@ -137,12 +138,12 @@ final class ReminderStore {
         TaskBook book=load(c);JSONObject item=book.claim(id,System.currentTimeMillis());if(item==null)return;
         boolean todo="todo".equals(item.optString("kind")),silent=todo&&"silent".equals(TaskBook.reminderMode(item));
         NotificationManager notifications=c.getSystemService(NotificationManager.class);
-        if(silent&&!notifications.areNotificationsEnabled()){prefs(c).edit().putBoolean("notificationBlocked",true).apply();return;}
+        if(silent&&!notifications.areNotificationsEnabled()){c.getSystemService(AlarmManager.class).cancel(alarm(c,id));prefs(c).edit().putBoolean("notificationBlocked",true).apply();save(c,book);return;}
         c.getSystemService(AlarmManager.class).cancel(alarm(c,id));
         String text=item.optString("text");NotificationManager nm=c.getSystemService(NotificationManager.class);
         String channelId=silent?"pet_todos_silent_v1":"pet_reminders_audible_v2";
         NotificationChannel channel=new NotificationChannel(channelId,silent?"待办静音通知":"桌宠提醒",silent?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_HIGH);channel.setSound(null,null);if(silent)channel.enableVibration(false);nm.createNotificationChannel(channel);
-        if(silent&&nm.getNotificationChannel(channelId).getImportance()==NotificationManager.IMPORTANCE_NONE){prefs(c).edit().putBoolean("notificationBlocked",true).apply();return;}
+        if(silent&&nm.getNotificationChannel(channelId).getImportance()==NotificationManager.IMPORTANCE_NONE){prefs(c).edit().putBoolean("notificationBlocked",true).apply();save(c,book);return;}
         Intent intent=new Intent(c,MainActivity.class).setData(Uri.parse("pet-task:"+id)).putExtra(todo?"openTodos":item.optString("kind","todo").equals("alarm")?"openClock":"openNotes",true).putExtra("taskId",id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(c,731,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getBroadcast(c,732,new Intent(c,ReminderReceiver.class).setAction("com.requiem.pet.STOP_REMINDER_SOUND").setData(Uri.parse("pet-reminder-stop:"+id)).putExtra("id",id),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
@@ -154,7 +155,7 @@ final class ReminderStore {
         }
         if(!silent)notification.addAction(new Notification.Action.Builder(null,"停止铃声",stop).build());
         try{nm.notify(id,730,notification.build());prefs(c).edit().putBoolean("notificationBlocked",false).apply();}
-        catch(SecurityException denied){if(silent){prefs(c).edit().putBoolean("notificationBlocked",true).apply();return;}}
+        catch(SecurityException denied){if(silent){prefs(c).edit().putBoolean("notificationBlocked",true).apply();save(c,book);return;}}
         save(c,book);
         if(!silent){ReminderSoundService.ring(c,id,text,item.optString("kind").equals("alarm"));PetService.alarmNotice("提醒时间到了："+text,"reminder:"+id);}
         else PetService.alarmNotice("待办提醒："+text,"");

@@ -20,6 +20,7 @@ public final class MemoryBook {
     private String document="";
     private long deletedBefore;
     private JSONObject deletedHashes=new JSONObject();
+    private boolean corrupted;
     public MemoryBook(String saved) {
         try {
             JSONObject root = new JSONObject(saved);
@@ -45,8 +46,9 @@ public final class MemoryBook {
                         items.put(copy);
                     }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { if (saved != null && !saved.trim().isEmpty()) corrupted = true; }
     }
+    public boolean corrupted() { return corrupted; }
     public boolean enabled() { return enabled; }
     public boolean automatic() { return enabled && automatic; }
     public long revision() { return revision; }
@@ -60,7 +62,7 @@ public final class MemoryBook {
         return text;
     }
     public String serialize() { return snapshot().toString(); }
-    void replaceWith(MemoryBook other){items=JsonData.copy(other.items);enabled=other.enabled;automatic=other.automatic;revision=other.revision;document=other.document;documentRevision=other.documentRevision;deletedBefore=other.deletedBefore;deletedHashes=AutomationState.copy(other.deletedHashes);}
+    void replaceWith(MemoryBook other){items=JsonData.copy(other.items);enabled=other.enabled;automatic=other.automatic;revision=other.revision;document=other.document;documentRevision=other.documentRevision;deletedBefore=other.deletedBefore;deletedHashes=AutomationState.copy(other.deletedHashes);corrupted=other.corrupted;}
     void saveDocument(String text,long expectedRevision){
         if(documentRevision!=expectedRevision)throw new IllegalArgumentException("文档已在别处更新，请载入最新内容后再保存");
         if(text==null||text.length()>DOCUMENT_LIMIT)throw new IllegalArgumentException("记忆文档最多 "+DOCUMENT_LIMIT+" 个字符");
@@ -138,7 +140,7 @@ public final class MemoryBook {
         for(int i=0;i<items.length();i++)AutomationState.put(deletedHashes,AutomationState.hash(normalized(items.optJSONObject(i).optString("text"))),true);
         deletedBefore=Math.max(deletedBefore,System.currentTimeMillis());items = new JSONArray(); document=""; documentRevision++; revision++; }
     public void complete(String id, boolean completed, long now) {
-        int index = find(id);
+        int index = find(id == null ? "" : id.trim());
         if (index < 0 || !"plan".equals(items.optJSONObject(index).optString("category"))) throw new IllegalArgumentException("请选择一条近期计划");
         try { items.optJSONObject(index).put("completed", completed).put("updatedAt", now)
             .put("validity",completed?"archived":"valid").put("memoryKind",completed?"archive":"task"); }
@@ -327,8 +329,9 @@ public final class MemoryBook {
         }
     }
     void evidence(String text,String messageId,String quote,long sourceAt,String original,String zone){
+        String target=text==null?"":text.trim();
         for(int i=0;i<items.length();i++){
-            JSONObject row=items.optJSONObject(i);if(!row.optString("text").equals(text))continue;
+            JSONObject row=items.optJSONObject(i);if(!row.optString("text").trim().equals(target))continue;
             AutomationState.put(row,"messageId",messageId);AutomationState.put(row,"evidence",quote);
             AutomationState.put(row,"sourceAt",sourceAt);
             if(original.matches("(?s).*(今天|昨天|前天|明天|后天|上周|上个月|本周|本月).*")){

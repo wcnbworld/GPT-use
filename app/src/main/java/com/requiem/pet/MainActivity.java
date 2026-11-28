@@ -26,22 +26,24 @@ public final class MainActivity extends Activity {
     static boolean isForeground(){return resumed!=null;}
     static void replyActionChanged(){
         MainActivity activity=resumed;
-        if(activity!=null&&activity.web!=null)activity.web.post(()->{if(resumed==activity)activity.push();});
+        WebView currentWeb=activity!=null?activity.web:null;
+        if(currentWeb!=null)currentWeb.post(()->{if(resumed==activity)activity.push();});
     }
     private static final String ORIGIN = "appassets.androidplatform.net";
-    private WebView web;
+    private volatile WebView web;
     private PetRepository repository;
     private FrameStore frames;
     private AiController ai;
-    private VoiceAssistant voice;
-    private WakeGreeting greetingPreview;
-    private CloudController cloud;
+    private volatile VoiceAssistant voice;
+    private volatile WakeGreeting greetingPreview;
+    private volatile CloudController cloud;
     private String pendingNoteExport="",pendingWakeWord="";
     private final ExecutorService wakePreparation=Executors.newSingleThreadExecutor();
     private int wakePrepareTicket;
-    private String wakeConfigureStatus="";
-    private JSONObject assistantRoleStatus=JsonData.object("verified",false,"selected",false,"status","正在检测系统默认助理…");
-    private String pendingDeparture="",departureStatus="";
+    private volatile String wakeConfigureStatus="";
+    private volatile JSONObject assistantRoleStatus=JsonData.object("verified",false,"selected",false,"status","正在检测系统默认助理…");
+    private String pendingDeparture="";
+    private volatile String departureStatus="";
     private String pendingChatLocation;
     private boolean pendingChatLocationScreen;
     private android.app.AlertDialog clipDialog;
@@ -50,14 +52,14 @@ public final class MainActivity extends Activity {
     private boolean startAfterPermission, pendingSprite;
     private android.app.AlertDialog spriteDialog, confirmationDialog;
     private JsResult confirmationResult;
-    private String calendarTestResult="尚未测试读取";
-    private boolean calendarTesting;
+    private volatile String calendarTestResult="尚未测试读取";
+    private volatile boolean calendarTesting;
     private int calendarProbeTicket;
     private final ExecutorService capabilityReader=Executors.newSingleThreadExecutor();
     private final AiHttpClient capabilityClient=new AiHttpClient();
     private final JSONObject capabilityTests=new JSONObject();
-    private int capabilityTicket;
-    private boolean capabilityTesting;
+    private volatile int capabilityTicket;
+    private volatile boolean capabilityTesting;
     private final ExecutorService calendarReader=Executors.newSingleThreadExecutor();
     private final ExecutorService importer = Executors.newSingleThreadExecutor();
     private final ExecutorService previewLoader = Executors.newSingleThreadExecutor();
@@ -186,14 +188,14 @@ public final class MainActivity extends Activity {
         snapshotPart(value,"batteryReminders",()->BatteryReminders.snapshot(this));
         snapshotPart(value,"phoneControl",()->PhoneOperations.snapshot(this));
         snapshotPart(value,"calendarAccess",()->CalendarSchedule.settings(this).put("testResult",calendarTestResult).put("testing",calendarTesting));
-        snapshotPart(value,"voice",()->voice==null?new JSONObject():voice.snapshot());
+        snapshotPart(value,"voice",()->{VoiceAssistant currentVoice=voice;return currentVoice==null?new JSONObject():currentVoice.snapshot();});
         snapshotPart(value,"customActions",()->frames.counts(repository.appearance()));
         snapshotPart(value,"customActionsByPack",()->new JSONObject().put("q",frames.counts("q")).put("normal",frames.counts("normal")));
         snapshotPart(value,"actionCatalog",()->repository.catalog().snapshot());
         snapshotPart(value,"frameRevision",()->frames.revision());
         snapshotPart(value,"ai",()->ai.snapshot());
-        snapshotPart(value,"cloud",()->cloud==null?new JSONObject():cloud.snapshot());
-        snapshotPart(value,"capabilities",()->CapabilityCheck.rows(value,capabilityTests));
+        snapshotPart(value,"cloud",()->{CloudController currentCloud=cloud;return currentCloud==null?new JSONObject():currentCloud.snapshot();});
+        snapshotPart(value,"capabilities",()->{JSONObject testsCopy;synchronized(capabilityTests){testsCopy=new JSONObject(capabilityTests.toString());}return CapabilityCheck.rows(value,testsCopy);});
         snapshotPart(value,"capabilityTesting",()->capabilityTesting);
         return value;
     }
@@ -208,12 +210,13 @@ public final class MainActivity extends Activity {
         if(ai.busy()){report("请先完成或停止当前回复");return;}
         if(!java.util.Arrays.asList("device","screen","daily","watch").contains(kind))return;
         capabilityTesting=true;final int ticket=++capabilityTicket;
-        try{capabilityTests.put(kind,"检测中…");}catch(Exception ignored){}push();
+        synchronized(capabilityTests){try{capabilityTests.put(kind,"检测中…");}catch(Exception ignored){}}push();
         if(kind.equals("screen")){
             if(!ScreenService.active){finishCapability(ticket,kind,"尚未开启画面读取，请先在桌宠页开启");return;}
             ScreenService.freshFrame(frame->finishCapability(ticket,kind,frame!=null&&!frame.blank?"已成功读取本机画面；本次未上传模型":"本次未取得可用画面，请检查共享是否被系统停止"));return;
         }
-        capabilityReader.execute(()->{
+        if(capabilityReader.isShutdown()){capabilityTesting=false;return;}
+        try{capabilityReader.execute(()->{
             if(ticket!=capabilityTicket)return;
             String result;
             try{
@@ -234,15 +237,15 @@ public final class MainActivity extends Activity {
                 }
             }catch(Exception failure){String reason=failure.getMessage();result=reason!=null&&reason.matches("(?s).*[\\u4e00-\\u9fff].*")?reason:"网络连接失败，请检查接口地址和网络";}
             final String message=result;runOnUiThread(()->finishCapability(ticket,kind,message));
-        });
+        });}catch(RejectedExecutionException ignored){capabilityTesting=false;}
     }
     private void finishCapability(int ticket,String kind,String message){
         if(isDestroyed()||ticket!=capabilityTicket)return;
-        capabilityTesting=false;try{capabilityTests.put(kind,"最近检测："+message);}catch(Exception ignored){}push();
+        capabilityTesting=false;synchronized(capabilityTests){try{capabilityTests.put(kind,"最近检测："+message);}catch(Exception ignored){}}push();
     }
     private void resetCapabilityTests(){
         capabilityTicket++;capabilityClient.cancel();capabilityTesting=false;
-        for(String kind:new String[]{"daily","watch","device","screen"})capabilityTests.remove(kind);
+        synchronized(capabilityTests){for(String kind:new String[]{"daily","watch","device","screen"})capabilityTests.remove(kind);}
     }
     private void restoreSavedServices(){
         new Handler(Looper.getMainLooper()).postDelayed(()->{
@@ -302,7 +305,7 @@ public final class MainActivity extends Activity {
         if(PhoneControlService.busy()){report("上一个手机操作尚未结束，请稍后重试");return;}
         final PhoneOperations.Plan plan;
         try{plan=PhoneOperations.prepare(this,raw);}catch(IllegalArgumentException failure){report(failure.getMessage());return;}
-        voice.stop();
+        if(voice!=null)voice.stop();
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
             .setTitle("确认手机操作").setMessage(plan.description)
             .setNegativeButton("取消",(d,w)->{})
@@ -323,7 +326,8 @@ public final class MainActivity extends Activity {
         if(!android.speech.SpeechRecognizer.isRecognitionAvailable(this)){wakeConfigureStatus="未找到手机语音识别服务，请先确认长按语音可用";push();return;}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingWakeWord=word;wakeConfigureStatus="请允许麦克风以开启本地唤醒";push();requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},75);return;}
         wakeConfigureStatus="正在检查唤醒词…";push();
-        wakePreparation.execute(()->{
+        if(wakePreparation.isShutdown())return;
+        try{wakePreparation.execute(()->{
             String error="";try{WakeModel.compile(this,word);}catch(Exception failure){error=failure instanceof IllegalArgumentException?failure.getMessage():"唤醒词转换失败，请检查唤醒词的读音";}
             final String failure=error;
             runOnUiThread(()->{
@@ -335,7 +339,7 @@ public final class MainActivity extends Activity {
                 catch(RuntimeException blocked){wakeConfigureStatus="系统未允许后台麦克风服务，请保持软件前台再开启";}
                 push();
             });
-        });
+        });}catch(RejectedExecutionException ignored){}
     }
     private void configureDeparture(String action,int meters){configureDeparture(action,meters,"");}
     private void configureDeparture(String action,int meters,String requestedName){
@@ -361,7 +365,7 @@ public final class MainActivity extends Activity {
     private void startVoice(){
         if(ai.busy()){report("请等桌宠回复完成后再说话");return;}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},51);return;}
-        voice.startInput();
+        if(voice!=null)voice.startInput();
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
@@ -426,14 +430,14 @@ public final class MainActivity extends Activity {
         if(request==85){assistantRoleStatus=SystemAssistant.snapshot(this);push();return;}
         if(cloud!=null&&cloud.activityResult(request,result,data))return;
         if(request==44){
-            if(result==RESULT_OK&&data!=null&&data.getData()!=null){Uri source=data.getData();capabilityReader.execute(()->{try(InputStream input=getContentResolver().openInputStream(source)){if(input==null)throw new IOException();ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] block=new byte[4096];int count;while((count=input.read(block))!=-1){if(bytes.size()+count>100000)throw new IllegalArgumentException("Markdown 文件过大，最多20000字");bytes.write(block,0,count);}String text=java.nio.charset.StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString().replaceFirst("^\\uFEFF", "");ReminderStore.saveNote(MainActivity.this,"",text,"","");runOnUiThread(()->{push();report("Markdown 已导入笔记库");});}catch(Exception failure){runOnUiThread(()->report(failure instanceof IllegalArgumentException?failure.getMessage():"笔记导入失败，请使用 UTF-8 文本；原笔记保留"));}});}return;
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&!capabilityReader.isShutdown()){Uri source=data.getData();try{capabilityReader.execute(()->{try(InputStream input=getContentResolver().openInputStream(source)){if(input==null)throw new IOException();ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] block=new byte[4096];int count;while((count=input.read(block))!=-1){if(bytes.size()+count>100000)throw new IllegalArgumentException("Markdown 文件过大，最多20000字");bytes.write(block,0,count);}String text=java.nio.charset.StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString().replaceFirst("^\\uFEFF", "");ReminderStore.saveNote(MainActivity.this,"",text,"","");runOnUiThread(()->{push();report("Markdown 已导入笔记库");});}catch(Exception failure){runOnUiThread(()->report(failure instanceof IllegalArgumentException?failure.getMessage():"笔记导入失败，请使用 UTF-8 文本；原笔记保留"));}});}catch(RejectedExecutionException ignored){}}return;
         }
         if(request==43){
             String content=pendingNoteExport;pendingNoteExport="";
-            if(result==RESULT_OK&&data!=null&&data.getData()!=null){Uri destination=data.getData();capabilityReader.execute(()->{try(OutputStream output=getContentResolver().openOutputStream(destination)){if(output==null)throw new IOException();output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));runOnUiThread(()->report("Markdown 笔记已导出"));}catch(Exception failure){runOnUiThread(()->report("笔记导出失败，本机笔记保留"));}});}return;
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&!capabilityReader.isShutdown()){Uri destination=data.getData();try{capabilityReader.execute(()->{try(OutputStream output=getContentResolver().openOutputStream(destination)){if(output==null)throw new IOException();output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));runOnUiThread(()->report("Markdown 笔记已导出"));}catch(Exception failure){runOnUiThread(()->report("笔记导出失败，本机笔记保留"));}});}catch(RejectedExecutionException ignored){}}return;
         }
         if(request==49){
-            if(result==RESULT_OK&&data!=null&&data.getData()!=null){Uri target=data.getData();capabilityReader.execute(()->{try(OutputStream output=getContentResolver().openOutputStream(target)){if(output==null)throw new IOException();ai.exportStory(output);runOnUiThread(()->report("角色故事已导出"));}catch(Exception failed){runOnUiThread(()->report("故事导出失败，原章节保留"));}});}return;
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&!capabilityReader.isShutdown()){Uri target=data.getData();try{capabilityReader.execute(()->{try(OutputStream output=getContentResolver().openOutputStream(target)){if(output==null)throw new IOException();ai.exportStory(output);runOnUiThread(()->report("角色故事已导出"));}catch(Exception failed){runOnUiThread(()->report("故事导出失败，原章节保留"));}});}catch(RejectedExecutionException ignored){}}return;
         }
         if(request==47){
             if(result==RESULT_OK&&data!=null&&data.getData()!=null)try(OutputStream output=getContentResolver().openOutputStream(data.getData())){
@@ -477,17 +481,21 @@ public final class MainActivity extends Activity {
         } else if (data.getData() != null) uris.add(data.getData());
         String action = pendingAction, pack = pendingPack; boolean sprite=pendingSprite;
         report("正在读取动作图片…");
-        importer.execute(() -> {
+        if(importer.isShutdown())return;
+        try{importer.execute(() -> {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             try {
                 if(uris.size()==1) {
                     FrameStore.Candidate candidate=frames.prepare(uris.get(0));
                     if(!candidate.gif&&(sprite || (long)candidate.guess[0]*candidate.guess[1]>1)) {
                         runOnUiThread(()->{if(isDestroyed()){candidate.discard();return;}
-                            spriteDialog=SpriteImportDialog.show(this,frames,candidate,(columns,rows,count,first)->importer.execute(()->{
-                                try{frames.commitCandidate(pack,action,candidate,columns,rows,count,first);importResult(Appearance.name(pack)+"已导入 "+count+" 帧");}
-                                catch(Exception e){importResult(e.getMessage());}
-                            }));
+                            spriteDialog=SpriteImportDialog.show(this,frames,candidate,(columns,rows,count,first)->{
+                                if(importer.isShutdown()){candidate.discard();return;}
+                                try{importer.execute(()->{
+                                    try{frames.commitCandidate(pack,action,candidate,columns,rows,count,first);importResult(Appearance.name(pack)+"已导入 "+count+" 帧");}
+                                    catch(Exception e){importResult(e.getMessage());}
+                                });}catch(RejectedExecutionException ignored){candidate.discard();}
+                            });
                         }); return;
                     }
                     frames.commitCandidate(pack,action,candidate,1,1,1,0);
@@ -495,7 +503,7 @@ public final class MainActivity extends Activity {
                 } else frames.importImages(pack,action,uris);
                 importResult(Appearance.name(pack)+"已导入 "+uris.size()+" 帧动作图片");
             } catch(Exception e){importResult(e.getMessage()==null?"图片导入失败，原有素材未改变":e.getMessage());}
-        });
+        });}catch(RejectedExecutionException ignored){}
     }
     private void importResult(String message) {runOnUiThread(()->{if(!isDestroyed()){push();report(message==null?"导入失败":message);}});}
     private void selectImages(String pack,String action,boolean sprite) {
@@ -514,13 +522,14 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public void calendarTest(){runOnUiThread(()->{
             if(calendarTesting)return;
+            if(calendarReader.isShutdown())return;
             calendarTesting=true;calendarTestResult="正在从手机日历读取，不调用模型…";int ticket=++calendarProbeTicket;push();
-            calendarReader.execute(()->{
+            try{calendarReader.execute(()->{
                 JSONObject data=CalendarSchedule.read(MainActivity.this,java.time.ZonedDateTime.now(),null);
                 String status=data.optString("status");org.json.JSONArray rows=data.optJSONArray("events");
                 String result=status.equals("ready")?"本机读取成功：今天起7天内"+(rows==null?0:rows.length())+"条日程"+(data.optBoolean("truncated")?"（仅前20条）":"")+"。普通手动聊天通过同一读取模块提供日程。":CalendarSchedule.answer(data);
                 runOnUiThread(()->{if(isDestroyed()||ticket!=calendarProbeTicket)return;calendarTesting=false;calendarTestResult=CalendarSchedule.enabled(MainActivity.this)&&CalendarSchedule.permitted(MainActivity.this)?result:CalendarSchedule.answer(JsonData.object("status","disabled_or_revoked"));push();});
-            });
+            });}catch(RejectedExecutionException ignored){calendarTesting=false;}
         });}
         @JavascriptInterface public String snapshot() { return MainActivity.this.snapshot().toString(); }
         @JavascriptInterface public String thumbnail(String pack, String action) { return repository.catalog().contains(pack,action) ? frames.thumbnail(pack, action) : ""; }
@@ -630,7 +639,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void noteOpenLink(String url){runOnUiThread(()->{try{if(url==null||url.length()>2048)throw new IllegalArgumentException();Uri uri=Uri.parse(url);if(!("https".equals(uri.getScheme())||"http".equals(uri.getScheme()))||uri.getHost()==null)throw new IllegalArgumentException();startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(RuntimeException failure){report("无法打开此链接");}});}
         @JavascriptInterface public void noteExport(String title,String text){runOnUiThread(()->{
             if(text==null||text.length()>NoteProtocol.MAX_TEXT){report("导出内容过长");return;}
-            pendingNoteExport=text;try{Intent file=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/markdown").putExtra(Intent.EXTRA_TITLE,title.replaceAll("[\\\\/:*?\"<>|]","_").substring(0,Math.min(title.length(),60))+".md");startActivityForResult(file,43);}catch(RuntimeException failure){pendingNoteExport="";report("无法打开文件保存页面");}
+            String safeTitle=(title==null?"":title).replaceAll("[\\\\/:*?\"<>|]","_");
+            pendingNoteExport=text;try{Intent file=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/markdown").putExtra(Intent.EXTRA_TITLE,safeTitle.substring(0,Math.min(safeTitle.length(),60))+".md");startActivityForResult(file,43);}catch(RuntimeException failure){pendingNoteExport="";report("无法打开文件保存页面");}
         });}
         @JavascriptInterface public String noteSave(String id,String text,String tags,String folder){
             try{JSONObject row=ReminderStore.saveNote(MainActivity.this,id,text,tags,folder);runOnUiThread(MainActivity.this::push);return JsonData.object("id",row.optString("id"),"updated",row.optLong("updated")).toString();}
@@ -705,7 +715,7 @@ public final class MainActivity extends Activity {
             if("click4".equals(event)){OutsideCameraActivity.launch(MainActivity.this);push();return;}
             if("click1".equals(event)){repository.tapAction();ai.flavorInteraction();}
             else if(!repository.trigger(event,duration)) {
-                if("click2".equals(event)||"hold".equals(event))web.evaluateJavascript("tab('chat')",null);
+                if(("click2".equals(event)||"hold".equals(event))&&web!=null)web.evaluateJavascript("tab('chat')",null);
             }
             push();
         });}
@@ -798,12 +808,13 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void departureConfigure(String action,int meters){runOnUiThread(()->configureDeparture(action,meters));}
         @JavascriptInterface public void continuityConfigure(boolean enabled){runOnUiThread(()->{ai.configureContinuity(enabled);push();});}
         @JavascriptInterface public void noteScreenshot(String id){
-            wakePreparation.execute(()->{java.io.File file=QuickClips.image(MainActivity.this,id);android.graphics.Bitmap loaded=null;
+            if(wakePreparation.isShutdown())return;
+            try{wakePreparation.execute(()->{java.io.File file=QuickClips.image(MainActivity.this,id);android.graphics.Bitmap loaded=null;
             try{if(file!=null){android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();bounds.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),bounds);if(bounds.outWidth>0&&bounds.outHeight>0&&bounds.outWidth<=4096&&bounds.outHeight<=4096){android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();opts.inSampleSize=Math.max(1,Math.max(bounds.outWidth,bounds.outHeight)/1600);loaded=android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(),opts);}}}catch(RuntimeException|OutOfMemoryError failure){}final android.graphics.Bitmap bitmap=loaded;runOnUiThread(()->{
                 if(isFinishing()||isDestroyed()){if(bitmap!=null)bitmap.recycle();return;}if(bitmap==null){report("本机没有这篇笔记的截图；云端只同步文字");return;}
                 android.widget.ImageView image=new android.widget.ImageView(MainActivity.this);image.setImageBitmap(bitmap);image.setAdjustViewBounds(true);image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                 android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(MainActivity.this).setTitle("保存时的原始截图 · 仅本机").setView(image).setPositiveButton("关闭",null).create();if(clipDialog!=null)clipDialog.dismiss();clipDialog=dialog;dialog.setOnDismissListener(d->{if(clipDialog==dialog)clipDialog=null;image.setImageDrawable(null);bitmap.recycle();});dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),(int)(getResources().getDisplayMetrics().heightPixels*.85));
-            });});
+            });});}catch(RejectedExecutionException ignored){}
         }
         @JavascriptInterface public void wakeGreetingTest(){runOnUiThread(()->testWakeGreeting());}
         @JavascriptInterface public void wakeSpeechSettings(){runOnUiThread(()->{closeGreetingPreview();try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(RuntimeException unavailable){report("未找到系统语音设置，请在手机设置搜索‘文字转语音’或‘TTS’");}push();});}
@@ -828,10 +839,10 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void widgetPin(){runOnUiThread(()->{try{WidgetSupport.invalidate();JSONObject status=WidgetSupport.snapshot(MainActivity.this);if(!status.optBoolean("registered")||!status.optBoolean("pinSupported")){report(status.optString("status"));push();return;}boolean requested=PetWidgetProvider.pin(MainActivity.this);report(requested?"已向系统桌面发送添加请求；如未弹窗，请查看小部件检测信息":"系统桌面未接受添加请求，请查看小部件检测信息");push();}catch(RuntimeException failure){report("系统桌面没有接受添加请求，请点重新检测小部件");}});}
         @JavascriptInterface public void widgetCheck(){runOnUiThread(()->{try{WidgetSupport.recheck(MainActivity.this);push();report("已重新启用小部件组件，正在等待系统刷新列表");new Handler(Looper.getMainLooper()).postDelayed(()->{if(!isDestroyed()){WidgetSupport.invalidate();push();}},1500);}catch(RuntimeException failure){report("无法重新检测，请查看手机系统的小部件设置");}});}
         @JavascriptInterface public void voiceStart(){runOnUiThread(MainActivity.this::startVoice);}
-        @JavascriptInterface public void voiceCancel(){runOnUiThread(()->{voice.cancel();push();});}
-        @JavascriptInterface public void voiceStop(){runOnUiThread(()->{voice.stop();push();});}
-        @JavascriptInterface public void voiceConfigure(boolean automatic){runOnUiThread(()->{voice.configure(automatic);push();});}
-        @JavascriptInterface public void voiceRead(){runOnUiThread(()->{String reply=ai.latestReply();if(reply.isEmpty())report("还没有可以朗读的回复");else voice.speak(reply);});}
+        @JavascriptInterface public void voiceCancel(){runOnUiThread(()->{if(voice!=null)voice.cancel();push();});}
+        @JavascriptInterface public void voiceStop(){runOnUiThread(()->{if(voice!=null)voice.stop();push();});}
+        @JavascriptInterface public void voiceConfigure(boolean automatic){runOnUiThread(()->{if(voice!=null)voice.configure(automatic);push();});}
+        @JavascriptInterface public void voiceRead(){runOnUiThread(()->{String reply=ai.latestReply();if(reply.isEmpty())report("还没有可以朗读的回复");else if(voice!=null)voice.speak(reply);});}
         @JavascriptInterface public void voiceSettings(){runOnUiThread(()->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(RuntimeException failure){report("请在系统设置搜索文字转语音，安装或启用中文语音包");}});}
         @JavascriptInterface public void togetherWatch(boolean enabled){runOnUiThread(()->{
             if(!enabled){ai.stopTogether();push();return;}
@@ -876,7 +887,7 @@ public final class MainActivity extends Activity {
                     boolean streamed=speech.finish(reply,error);
                     if (!isDestroyed()) {
                         push();
-                        try { web.evaluateJavascript("window.aiResult && window.aiResult(" + new JSONObject().put("prompt", prompt).put("reply", reply).put("error", error) + ")", null); }
+                        if (web != null) try { web.evaluateJavascript("window.aiResult && window.aiResult(" + new JSONObject().put("prompt", prompt).put("reply", reply).put("error", error) + ")", null); }
                         catch (Exception ignored) { }
                         if (!error.isEmpty()) report(error);
                         else if(!streamed&&!reply.isEmpty()){
@@ -891,7 +902,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void aiCancel(){runOnUiThread(()->{ai.cancel();push();});}
         @JavascriptInterface public void aiStreaming(boolean enabled){ai.streaming(enabled);runOnUiThread(MainActivity.this::push);}
         @JavascriptInterface public void capabilityTest(String kind){runOnUiThread(()->MainActivity.this.capabilityTest(kind));}
-        @JavascriptInterface public void capabilityCancel(){runOnUiThread(()->{capabilityTicket++;capabilityClient.cancel();capabilityTesting=false;capabilityTests.remove("daily");capabilityTests.remove("watch");capabilityTests.remove("device");capabilityTests.remove("screen");push();report("检测已取消");});}
+        @JavascriptInterface public void capabilityCancel(){runOnUiThread(()->{capabilityTicket++;capabilityClient.cancel();capabilityTesting=false;synchronized(capabilityTests){capabilityTests.remove("daily");capabilityTests.remove("watch");capabilityTests.remove("device");capabilityTests.remove("screen");}push();report("检测已取消");});}
         @JavascriptInterface public void olderChatHistory(String before,long version,int request){runOnUiThread(()->{
             ai.olderChat(before,version,(page,error)->{
                 if(web!=null)web.evaluateJavascript("window.chatOlderResult && window.chatOlderResult("+request+","+version+","+(page==null?"null":page.toString())+","+JSONObject.quote(error)+")",null);

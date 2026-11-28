@@ -37,20 +37,33 @@ public final class DepartureService extends Service implements LocationListener 
     }
     static void stop(Context c){prefs(c).edit().putBoolean("enabled",false).remove("captureToken").apply();c.stopService(new Intent(c,DepartureService.class));lastStatus="出门提醒已关闭";}
     @Override public void onCreate(){super.onCreate();current=this;locations=getSystemService(LocationManager.class);}
+    private Notification foregroundNotification(boolean adding){
+        NotificationManager nm=getSystemService(NotificationManager.class);NotificationChannel channel=new NotificationChannel("departure-location","出门位置提醒",NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);nm.createNotificationChannel(channel);
+        PendingIntent open=PendingIntent.getActivity(this,81,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(this,"departure-location").setSmallIcon(com.requiem.pet.R.drawable.ic_pet).setContentTitle("桌宠出门提醒").setContentText(adding?"正在获取当前位置以新增常驻地点":"低频检测离开常驻地点；可在软件设置中关闭").setContentIntent(open).setOngoing(true).setSound(null).build();
+    }
+    private void ensureForegroundBeforeStop(boolean adding){
+        if(foregroundStarted)return;
+        try{
+            Notification notification=foregroundNotification(adding);
+            if(Build.VERSION.SDK_INT>=29)startForeground(19,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(19,notification);
+            foregroundStarted=true;
+        }catch(RuntimeException ignored){}
+    }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(intent==null||!permitted(this)||!PetRepository.get(this).overlayActive){lastStatus="请先开启悬浮桌宠，并允许精确定位";stopSelf();return START_NOT_STICKY;}
-        if("home".equals(intent.getAction())){String incoming=intent.getStringExtra("captureToken");if(incoming==null||!incoming.equals(prefs(this).getString("captureToken",""))){if(!foregroundStarted)stopSelf();return START_NOT_STICKY;}}
+        boolean addingIntent=intent!=null&&"home".equals(intent.getAction());
+        if(intent==null||!permitted(this)||!PetRepository.get(this).overlayActive){lastStatus="请先开启悬浮桌宠，并允许精确定位";ensureForegroundBeforeStop(addingIntent);stopSelf();return START_NOT_STICKY;}
+        if(addingIntent){String incoming=intent.getStringExtra("captureToken");if(incoming==null||!incoming.equals(prefs(this).getString("captureToken",""))){if(!foregroundStarted){ensureForegroundBeforeStop(true);stopSelf();}return START_NOT_STICKY;}}
         if("check".equals(intent.getAction())&&settingHome){probeStatus="正在新增地点，请完成或取消后再检查";return START_NOT_STICKY;}
         cancelProbe();
-        boolean wasSettingHome=settingHome;int previousRadius=radius;settingHome="home".equals(intent.getAction());captureToken=settingHome?intent.getStringExtra("captureToken"):"";radius=radius(this);
-        if(!settingHome&&!prefs(this).getBoolean("enabled",false)){stopSelf();return START_NOT_STICKY;}
+        boolean wasSettingHome=settingHome;int previousRadius=radius;settingHome=addingIntent;captureToken=settingHome?intent.getStringExtra("captureToken"):"";radius=radius(this);
+        if(!settingHome&&!prefs(this).getBoolean("enabled",false)){ensureForegroundBeforeStop(false);stopSelf();return START_NOT_STICKY;}
         try{
             PlaceBook book=PlaceStore.load(this);boolean preservePolicy=!settingHome&&!wasSettingHome&&policy!=null&&previousRadius==radius&&placeRevision==book.revision();placeRevision=book.revision();if(!preservePolicy){pending="";deliveryStatus="";lastObservedStamp=-1;lastGood=-1;lastFixWall=0;lastDistance=-1;lastAccuracy=-1;fixStatus="等待定位";}
             if(settingHome){if(intent.getLongExtra("placeRevision",-1)!=book.revision())throw new IllegalArgumentException("地点列表已变化，旧的定位请求已取消，请重试");placeName=book.prepareName(intent.getStringExtra("placeName"));collectionRevision=book.revision();placeResult="正在定位以新增“"+placeName+"”…";}
-            else if(book.size()==0){lastStatus="请先添加常驻地点，原开关设置已保留";stopSelf();return START_NOT_STICKY;}
-            NotificationManager nm=getSystemService(NotificationManager.class);NotificationChannel channel=new NotificationChannel("departure-location","出门位置提醒",NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);nm.createNotificationChannel(channel);
-            PendingIntent open=PendingIntent.getActivity(this,81,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification notification=new Notification.Builder(this,"departure-location").setSmallIcon(com.requiem.pet.R.drawable.ic_pet).setContentTitle("桌宠出门提醒").setContentText(settingHome?"正在获取当前位置以新增常驻地点":"低频检测离开常驻地点；可在软件设置中关闭").setContentIntent(open).setOngoing(true).setSound(null).build();
+            else if(book.size()==0){lastStatus="请先添加常驻地点，原开关设置已保留";ensureForegroundBeforeStop(false);stopSelf();return START_NOT_STICKY;}
+            Notification notification=foregroundNotification(settingHome);
             if(Build.VERSION.SDK_INT>=29)startForeground(19,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);else startForeground(19,notification);foregroundStarted=true;
             locations.removeUpdates(this);gpsSubscribed=false;trackingSince=SystemClock.elapsedRealtime();boolean registered=false;
             for(String provider:new String[]{LocationManager.NETWORK_PROVIDER,LocationManager.GPS_PROVIDER})if(locations.isProviderEnabled(provider)){locations.requestLocationUpdates(provider,settingHome?5000:60000,0,this,Looper.getMainLooper());registered=true;if(provider.equals(LocationManager.GPS_PROVIDER))gpsSubscribed=true;if(provider.equals(LocationManager.NETWORK_PROVIDER)&&!settingHome)break;}
@@ -59,7 +72,7 @@ public final class DepartureService extends Service implements LocationListener 
             main.removeCallbacks(timeout);if(settingHome)main.postDelayed(timeout,90000);main.removeCallbacks(deliver);main.postDelayed(deliver,15000);
             if(!settingHome)seedFreshLocation();
             if("check".equals(intent.getAction()))requestProbe();
-        }catch(IllegalArgumentException invalid){lastStatus=invalid.getMessage();placeResult=lastStatus;stopSelf();}catch(SecurityException denied){lastStatus="定位权限不可用，请重新允许精确定位";placeResult=lastStatus;settingHome=false;stopSelf();}catch(RuntimeException failure){lastStatus="系统未允许启动定位，请保持软件前台并检查位置服务";placeResult=lastStatus;settingHome=false;stopSelf();}
+        }catch(IllegalArgumentException invalid){lastStatus=invalid.getMessage();placeResult=lastStatus;ensureForegroundBeforeStop(settingHome);stopSelf();}catch(SecurityException denied){lastStatus="定位权限不可用，请重新允许精确定位";placeResult=lastStatus;settingHome=false;ensureForegroundBeforeStop(false);stopSelf();}catch(RuntimeException failure){lastStatus="系统未允许启动定位，请保持软件前台并检查位置服务";placeResult=lastStatus;settingHome=false;ensureForegroundBeforeStop(false);stopSelf();}
         return START_NOT_STICKY;
     }
     private void finishAddingFailure(String reason){if(captureToken.equals(prefs(this).getString("captureToken","")))prefs(this).edit().remove("captureToken").apply();settingHome=false;main.removeCallbacks(timeout);if(prefs(this).getBoolean("enabled",false))onStartCommand(new Intent(this,DepartureService.class).setAction("on"),0,0);else stopSelf();placeResult=reason;}
@@ -136,6 +149,6 @@ public final class DepartureService extends Service implements LocationListener 
     @Override public void onProviderDisabled(String provider){lastStatus="定位来源不可用，请检查系统位置服务";}
     @Override public void onProviderEnabled(String provider){}
     @Override public void onStatusChanged(String provider,int status,Bundle extras){}
-    @Override public void onDestroy(){cancelProbe();try{if(locations!=null)locations.removeUpdates(this);}catch(RuntimeException ignored){}main.removeCallbacksAndMessages(null);if(current==this)current=null;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){cancelProbe();try{if(locations!=null)locations.removeUpdates(this);}catch(RuntimeException ignored){}main.removeCallbacksAndMessages(null);if(current==this)current=null;foregroundStarted=false;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
     @Override public IBinder onBind(Intent i){return null;}
 }

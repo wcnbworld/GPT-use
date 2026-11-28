@@ -733,7 +733,7 @@ public final class PetService extends Service {
         removeBubble();
         bubbleSoundOwner=soundOwner;
         bubbleTapSequence=tapSequence;
-        if (text.isEmpty() || !Settings.canDrawOverlays(this)) { return; }
+        if (current != this || params == null || text.isEmpty() || !Settings.canDrawOverlays(this)) { return; }
         if(docked){
             String current="head".equals(repository.edgeMode())?dockStage:repository.edgeMode();
             String needed=EdgeDock.bubbleStage(current,keepDockStage);
@@ -883,18 +883,20 @@ public final class PetService extends Service {
         service.captureHidden=true;service.stopWander();
         View petView=service.pet,bubbleView=service.bubbleWindow;
         int bubbleVisibility=bubbleView==null?View.GONE:bubbleView.getVisibility();
-        Runnable restoreChat,restorePhotos;
+        Runnable restoreChat=null,restorePhotos;
         try{
             if(hideCharacter&&petView!=null)petView.setVisibility(View.INVISIBLE);
             if(bubbleView!=null)bubbleView.setVisibility(View.INVISIBLE);
             restoreChat=service.chatWindow.hideForCapture();
             restorePhotos=PhotoResultsWindow.hideForCapture();
         }catch(RuntimeException failure){
+            if(restoreChat!=null)try{restoreChat.run();}catch(RuntimeException ignored){}
             service.captureHidden=false;
             service.updateCharacterVisibility();
             if(bubbleView!=null)bubbleView.setVisibility(bubbleVisibility);
             throw failure;
         }
+        final Runnable chatRestore=restoreChat,photosRestore=restorePhotos;
         service.updateCaptureMasks();
         return ()->{
             service.captureHidden=false;
@@ -904,7 +906,7 @@ public final class PetService extends Service {
             boolean allowed=service.screenOn&&permission
                 &&!((KeyguardManager)service.getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked();
             if(allowed){
-                restoreChat.run();restorePhotos.run();
+                chatRestore.run();photosRestore.run();
                 if(service.bubbleWindow==bubbleView&&bubbleView!=null){
                     bubbleView.setVisibility(bubbleVisibility);
                 }
@@ -938,7 +940,7 @@ public final class PetService extends Service {
         ai.stopTogether();removeBubble();
         if (screenReceiver != null) unregisterReceiver(screenReceiver);
         if(petWindow!=null)petWindow.dispose();petWindow=null;
-        pet = null; captureMasks = new int[0]; repository.overlayActive = false; repository.save();
+        pet = null; params = null; captureMasks = new int[0]; repository.overlayActive = false; repository.save();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

@@ -47,7 +47,9 @@ final class MemoryAutomation {
             }
             AutomationState.put(s.root,"revision",s.root.optLong("revision")+1);
         });
-        MemoryAutomationJob.schedule(context,read().config());
+        boolean storyActive=false;
+        try{storyActive=new StoryBook(archive.storyState()).active();}catch(RuntimeException ignored){}
+        MemoryAutomationJob.schedule(context,read().config(),storyActive);
     }
     boolean enabledMemory(){return read().config().optBoolean("memory");}
     void reviewFailed(){
@@ -98,10 +100,11 @@ final class MemoryAutomation {
             List<String> group=new ArrayList<>();
             for(JSONObject other:read().due(now))if(AutomationState.queryKey(query).equals(AutomationState.queryKey(other.optString("query"))))group.add(other.optString("id"));
             boolean reused=now-event.optLong("observedAt")<5*60000&&event.optJSONArray("observedSources")!=null;
-            String lease=UUID.randomUUID().toString();final boolean[] reserved={false};
+            String lease=UUID.randomUUID().toString();final boolean[] reserved={false};final boolean[] searchEnabled={true};
             mutate(s->{
+                searchEnabled[0]=s.config().optBoolean("search");
                 JSONObject current=s.events().optJSONObject(id);
-                if(!s.config().optBoolean("search")||current==null||!current.optBoolean("authorized")
+                if(!searchEnabled[0]||current==null||!current.optBoolean("authorized")
                     ||!current.optString("status").equals("active")||!current.optString("query").equals(query))return;
                 s.recordUsage(reused?0:1,reused?0:network.searchModelCalls(),reused||network.searchModelCalls()==0?0:12000,now);
                 reserved[0]=true;
@@ -111,7 +114,7 @@ final class MemoryAutomation {
                     AutomationState.put(e,"requestId",lease);AutomationState.put(e,"nextAt",now+10*60000);
                 }
             });
-            if(!reserved[0])break;
+            if(!reserved[0]){if(!searchEnabled[0])break;continue;}
             try{
                 JSONArray sources=reused?event.optJSONArray("observedSources"):network.search(query);
                 if(!network.allowed())throw new java.util.concurrent.CancellationException();
