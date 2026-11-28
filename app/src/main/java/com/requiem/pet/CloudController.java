@@ -28,14 +28,14 @@ final class CloudController {
     private String pendingFolder="";
     private volatile String status="尚未登录 Google；本地功能不受影响",operation="";private String previewFingerprint="",previewId="";
     private volatile JSONArray files=new JSONArray();private JSONObject remote;private volatile JSONObject preview;private volatile JSONObject archiveOverview=new JSONObject();
-    private final Object notesLock=new Object();private volatile String notesStatus="笔记仅保存在本机；点击同步才读写云端",notesLast="";
+    private final Object notesLock=new Object();private volatile String notesStatus="笔记仅保存在本机；点击同步才读写云端",notesLast="",storyStatus="";
     private CancellationSignal cancellation;private volatile int generation;private int pendingResolution=-1;private String pendingAction="";
     private volatile boolean busy,closed,restoring;private Runnable timeout;
     CloudController(Activity activity,AiController ai,Runnable changed){this.activity=activity;this.ai=ai;this.changed=changed;prefs=activity.getSharedPreferences("google-account",Context.MODE_PRIVATE);session=new CloudSession(prefs.getString("email",""));CredentialManager manager=null;try{manager=CredentialManager.create(activity);}catch(RuntimeException ignored){}credentials=manager;if(!email().isEmpty())status="已保存账号；Drive权限尚未确认，手动操作时重新授权";refreshOverview();}
     private void refreshOverview(){worker.execute(()->{try{JSONObject overview=ai.cloudOverview();main.post(()->{if(!closed){archiveOverview=overview;changed.run();}});}catch(Exception ignored){}});}
     private String email(){return session.account();}
     private String client(){return prefs.getString("webClientId",activity.getString(R.string.google_web_client_id));}
-    JSONObject snapshot(){JSONObject currentPreview=preview;return JsonData.object("email",email(),"signedIn",!email().isEmpty(),"driveAuthorized",session.authorized(),"busy",busy,"restoring",restoring,"status",status,"operation",operation,"files",files,"preview",currentPreview==null?JSONObject.NULL:currentPreview,"webClientId",client(),"project",PROJECT,"archive",archiveOverview,"notesStatus",notesStatus,"notesLast",notesLast,"notesFolder",noteFolder(),"notesDriveAuthorized",session.authorized(NoteFolder.SCOPE));}
+    JSONObject snapshot(){JSONObject currentPreview=preview;return JsonData.object("email",email(),"signedIn",!email().isEmpty(),"driveAuthorized",session.authorized(),"busy",busy,"restoring",restoring,"status",status,"operation",operation,"files",files,"preview",currentPreview==null?JSONObject.NULL:currentPreview,"webClientId",client(),"project",PROJECT,"archive",archiveOverview,"notesStatus",notesStatus,"notesLast",notesLast,"storyStatus",storyStatus,"notesFolder",noteFolder(),"notesDriveAuthorized",session.authorized(NoteFolder.SCOPE));}
     private JSONObject noteFolder(){boolean connected=!email().isEmpty()&&email().equalsIgnoreCase(prefs.getString("notesFolderAccount",""))&&!prefs.getString("notesFolderId","").isEmpty();return JsonData.object("connected",connected,"id",connected?prefs.getString("notesFolderId",""):"","name",connected?prefs.getString("notesFolderName",""):"","mode",connected?"folder":"appDataFolder");}
     private void clearFolder(){prefs.edit().remove("notesFolderAccount").remove("notesFolderId").remove("notesFolderName").apply();pendingFolder="";}
     void configure(String client){
@@ -93,11 +93,11 @@ final class CloudController {
         if(action.equals("notes-folder-unlink")){if(busy){notice("请完成或取消当前操作后再断开文件夹");return;}clearFolder();notesStatus="已断开文件夹，云端文件保留；下次手动同步使用原隐藏应用数据区";notice(notesStatus);return;}
         if(busy){notice("正在处理，请等待完成或取消");return;}
         if(action.equals("preview")){boolean listed=false;for(int i=0;i<files.length();i++)if(file.equals(files.optJSONObject(i).optString("id")))listed=true;if(!listed){notice("请从当前账号的云端列表选择备份");return;}}
-        if(!Arrays.asList("list","backup","preview","notes","notes-folder-pick").contains(action)){notice("不支持的云端操作");return;}
+        if(!Arrays.asList("list","backup","preview","notes","notes-folder-pick","story").contains(action)){notice("不支持的云端操作");return;}
         if(email().isEmpty()){if(action.equals("notes"))notesStatus="请先登录Google账号";notice("请先登录Google账号");return;}if(!available()){if(action.equals("notes")){notesStatus=status;notice(status);}return;}
         pendingFolder=action.equals("notes")?noteFolder().optString("id"):"";
         try{if(!pendingFolder.isEmpty())NoteFolder.id(pendingFolder);}catch(IllegalArgumentException invalid){notice("文件夹连接无效，请重新选择文件夹；未开始同步");return;}
-        int ticket=begin(action.equals("notes-folder-pick")?"选择笔记云端文件夹":action.equals("notes")?"双向同步笔记":action.equals("list")?"读取最近20份云端备份":action.equals("backup")?"备份到Google Drive":"下载并预览备份");if(ticket<0)return;
+        int ticket=begin(action.equals("notes-folder-pick")?"选择笔记云端文件夹":action.equals("notes")?"双向同步笔记":action.equals("list")?"读取最近20份云端备份":action.equals("story")?"同步角色故事":action.equals("backup")?"备份到Google Drive":"下载并预览备份");if(ticket<0)return;
         pendingAction=action+":"+file;authorize(ticket);
     }
     private void authorize(int ticket){
@@ -129,6 +129,7 @@ final class CloudController {
         worker.execute(()->{try{
             Object answer;
             if(action.startsWith("notes:")){synchronizeNotes(ticket,account,token,folderId);return;}
+            if(action.startsWith("story:")){synchronizeStory(ticket,account,token);return;}
             if(action.startsWith("notes-folder-pick:"))answer=drive.noteFolder(token,pickedId);
             else
             if(action.startsWith("list:"))answer=drive.list(token);
@@ -144,7 +145,22 @@ final class CloudController {
                 else{JSONObject bundle=(JSONObject)answer;remote=bundle.optJSONObject("remote");JSONObject info=bundle.optJSONObject("preview");previewId=CloudProtocol.id();previewFingerprint=bundle.optString("fingerprint");
                     JSONObject cloudSettings=remote.optJSONObject("settings");preview=JsonData.object("id",previewId,"created_at",info.optString("created_at"),"device",info.optString("device"),"added",info.optInt("added"),"total",info.optInt("total"),"pins",info.optInt("pins"),"persona",cloudSettings.optString("persona"),"proactive_enabled",cloudSettings.optBoolean("proactive_enabled"),"idle_seconds",cloudSettings.optLong("idle_seconds"),"cooldown_seconds",cloudSettings.optLong("cooldown_seconds"),"summary",remote.optJSONObject("memory").optString("summary"));done("预览完成；确认后才合并，不覆盖本地已有消息");}
             });
-        }catch(Exception|OutOfMemoryError failure){main.post(()->{if(!current(ticket)||!account.equals(email()))return;if(failure instanceof DriveApi.Failure&&((DriveApi.Failure)failure).expired)clearToken();if(action.startsWith("notes:"))notesStatus="笔记同步未完成："+error(failure)+"；已保存的本机笔记不受影响";done(error(failure));});}});
+        }catch(Exception|OutOfMemoryError failure){main.post(()->{if(!current(ticket)||!account.equals(email()))return;if(failure instanceof DriveApi.Failure&&((DriveApi.Failure)failure).expired)clearToken();if(action.startsWith("notes:"))notesStatus="笔记同步未完成："+error(failure)+"；已保存的本机笔记不受影响";if(action.startsWith("story:"))storyStatus="角色故事云同步未完成："+error(failure);done(error(failure));});}});
+    }
+    private void synchronizeStory(int ticket,String account,String token)throws Exception{
+        JSONArray snapshots=drive.listStories(token);int added=0;
+        if(snapshots.length()>0){
+            if(!current(ticket))return;
+            JSONObject remoteDoc=drive.downloadStory(token,snapshots.getJSONObject(0).getString("id"));
+            JSONObject mergeResult=ai.storyCloudMerge(remoteDoc);
+            added=mergeResult.optInt("added",0);
+        }
+        if(!current(ticket))return;
+        JSONObject merged=ai.storyCloudExport();
+        CloudPrivacy.check(merged.toString());if(merged.toString().contains(token))throw new IllegalArgumentException("故事文本包含当前Google令牌，未上传");
+        drive.uploadStory(token,merged);
+        final int addedCount=added;final int totalCount=merged.optJSONArray("chapters")!=null?merged.optJSONArray("chapters").length():0;
+        main.post(()->{if(!current(ticket)||!account.equals(email()))return;storyStatus="角色故事已同步到Google Drive（合并新增"+addedCount+"章，共"+totalCount+"章）";done(storyStatus);});
     }
     private void synchronizeNotes(int ticket,String account,String token,String folderId)throws Exception{
         if(!folderId.isEmpty())drive.noteFolder(token,folderId);

@@ -42,7 +42,7 @@ final class FullBackup {
         for(String name:names){Map<String,?> values=c.getSharedPreferences(name,0).getAll();JSONObject items=new JSONObject();String alias=alias(name);
             for(Map.Entry<String,?> e:values.entrySet()){
                 Object v=e.getValue();String k=e.getKey(),type=v instanceof Boolean?"boolean":v instanceof Integer?"int":v instanceof Long?"long":v instanceof Float?"float":v instanceof Set?"set":"string";
-                if(!alias.isEmpty()&&(k.equals("secret")||k.startsWith("secret:"))){String ivKey="iv"+k.substring(6);Object iv=values.get(ivKey);if(!(v instanceof String)||!(iv instanceof String))throw new IOException("接口凭证不完整，未生成备份");Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,secret(alias,false),new GCMParameterSpec(128,android.util.Base64.decode((String)iv,2)));v=new String(cipher.doFinal(android.util.Base64.decode((String)v,2)),StandardCharsets.UTF_8);type="credential";}
+                if(!alias.isEmpty()&&(k.equals("secret")||k.startsWith("secret:"))){String ivKey="iv"+k.substring(6);Object iv=values.get(ivKey);if(!(v instanceof String)||!(iv instanceof String))continue;try{Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,secret(alias,false),new GCMParameterSpec(128,android.util.Base64.decode((String)iv,2)));v=new String(cipher.doFinal(android.util.Base64.decode((String)v,2)),StandardCharsets.UTF_8);type="credential";}catch(Exception ignored){continue;}}
                 if(v instanceof Set)v=new JSONArray(new ArrayList<>((Set<?>)v));items.put(k,new JSONObject().put("type",type).put("value",v));
             }result.put(name,items);
         }return result;

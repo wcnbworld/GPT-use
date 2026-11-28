@@ -61,6 +61,7 @@
   $('write').addEventListener('click',()=>{if(dirty){$('status').textContent='请先保存故事设置，再续写';return;}try{command({operation:'write'});load();}catch(error){$('status').textContent=error.message;}});
   $('cancel-queued').addEventListener('click',()=>{try{command({operation:'cancelQueued'});load();}catch(error){$('status').textContent=error.message;}});
   $('export').addEventListener('click',()=>{if(!native?.storyExport){$('status').textContent='请在安卓版本中导出';return;}native.storyExport();});
+  $('cloud-sync')?.addEventListener('click',()=>{if(!native?.cloudAction){$('status').textContent='请在安卓版本中同步角色故事';return;}if(dirty){$('status').textContent='请先保存故事设置，再同步到云端';return;}$('status').textContent='正在同步角色故事到 Google Drive…';native.cloudAction('story','');});
   $('older').addEventListener('click',()=>{if(nextBefore)load(nextBefore);});
   setInterval(()=>{if(dialog.open&&document.visibilityState==='visible')load();},5000);
   const previousNoteBack=window.handleNoteBack;

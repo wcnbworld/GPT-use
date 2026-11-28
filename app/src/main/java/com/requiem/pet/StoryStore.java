@@ -33,4 +33,79 @@ final class StoryStore {
             while(c.moveToNext())try{JSONObject row=new JSONObject(c.getString(0));writer.write("## 第"+row.optLong("id")+"章 · "+row.optString("title")+"\n\n");writer.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.CHINA).format(new java.util.Date(row.optLong("at"))));writer.write("\n\n");writer.write(row.optString("content"));writer.write("\n\n");}catch(JSONException bad){throw new java.io.IOException("故事导出失败，原记录保留",bad);}
         }writer.flush();
     }
+
+    synchronized JSONObject exportSyncDocument()throws Exception{
+        StoryBook b=read();
+        JSONObject state=AutomationState.copy(b.root);
+        state.put("inFlight",false);state.put("queued",false);
+        JSONArray chapters=new JSONArray();
+        try(Cursor c=archive.getReadableDatabase().rawQuery("SELECT id,at,hash,body FROM role_story_chapters ORDER BY id ASC",null)){
+            while(c.moveToNext()){
+                JSONObject row=new JSONObject(c.getString(3));
+                row.put("id",c.getLong(0));row.put("at",c.getLong(1));row.put("hash",c.getString(2));
+                chapters.put(row);
+            }
+        }
+        return JsonData.object("format",DriveApi.STORY_FORMAT,"updatedAt",System.currentTimeMillis(),"state",state,"chapters",chapters);
+    }
+    synchronized JSONObject mergeSyncDocument(JSONObject remote)throws Exception{
+        if(remote==null||!DriveApi.STORY_FORMAT.equals(remote.optString("format")))throw new IllegalArgumentException("云端角色故事格式不符，原记录保留");
+        StoryBook local=read();
+        JSONObject rState=remote.optJSONObject("state");
+        JSONArray rChapters=remote.optJSONArray("chapters");
+        int added=0;long maxId=local.root.optLong("sequence",0);
+        SQLiteDatabase db=archive.getWritableDatabase();db.beginTransaction();
+        try{
+            java.util.Set<String> hashes=new java.util.HashSet<>();
+            java.util.Set<Long> usedIds=new java.util.HashSet<>();
+            try(Cursor c=db.rawQuery("SELECT id,hash FROM role_story_chapters",null)){
+                while(c.moveToNext()){long id=c.getLong(0);usedIds.add(id);hashes.add(c.getString(1));if(id>maxId)maxId=id;}
+            }
+            if(rChapters!=null){
+                for(int i=0;i<rChapters.length();i++){
+                    JSONObject item=rChapters.optJSONObject(i);if(item==null)continue;
+                    String content=item.optString("content");
+                    String hash=item.optString("hash");
+                    if(hash.isEmpty())hash=AutomationState.hash(content.replaceAll("\\s+",""));
+                    if(hash.isEmpty()||hashes.contains(hash))continue;
+                    long id=item.optLong("id",0);
+                    if(id<=0||usedIds.contains(id))id=++maxId;
+                    else if(id>maxId)maxId=id;
+                    long at=item.optLong("at",System.currentTimeMillis());
+                    JSONObject body=AutomationState.copy(item);body.remove("hash");body.put("id",id);body.put("at",at);
+                    ContentValues row=new ContentValues();row.put("id",id);row.put("at",at);row.put("hash",hash);row.put("body",body.toString());
+                    if(db.insertOrThrow("role_story_chapters",null,row)>=0){hashes.add(hash);usedIds.add(id);added++;}
+                }
+            }
+            if(rState!=null){
+                String lSeed=local.root.optString("seed").trim(),rSeed=rState.optString("seed").trim();
+                long lRev=local.root.optLong("revision",0),rRev=rState.optLong("revision",0);
+                long lLast=local.root.optLong("lastAt",0),rLast=rState.optLong("lastAt",0);
+                boolean adoptRemote=lSeed.isEmpty()&&!rSeed.isEmpty()||(!rSeed.isEmpty()&&(rRev>lRev||(rRev==lRev&&rLast>lLast)));
+                if(adoptRemote){
+                    local.root.put("seed",rState.optString("seed"));
+                    local.root.put("current",rState.optString("current"));
+                    local.root.put("summary",rState.optString("summary"));
+                    local.root.put("enabled",rState.optBoolean("enabled",true));
+                    if(rState.optInt("intervalHours",0)>0)local.root.put("intervalHours",rState.optInt("intervalHours"));
+                    if(rLast>lLast)local.root.put("lastAt",rLast);
+                }else if(local.root.optString("summary").isEmpty()&&!rState.optString("summary").isEmpty()){
+                    local.root.put("summary",rState.optString("summary"));
+                }
+                local.root.put("revision",Math.max(lRev,rRev)+(added>0||adoptRemote?1:0));
+            }
+            local.root.put("sequence",maxId);
+            JSONArray recent=new JSONArray();
+            try(Cursor c=db.rawQuery("SELECT body FROM role_story_chapters ORDER BY id DESC LIMIT 6",null)){
+                java.util.ArrayList<JSONObject> tail=new java.util.ArrayList<>();
+                while(c.moveToNext())tail.add(new JSONObject(c.getString(0)));
+                java.util.Collections.reverse(tail);
+                for(JSONObject item:tail)recent.put(item);
+            }
+            local.root.put("recent",recent);
+            archive.storyStateInside(db,local.serialize());
+            db.setTransactionSuccessful();
+            return JsonData.object("added",added,"total",usedIds.size());
+        }finally{db.endTransaction();}
+    }
 }

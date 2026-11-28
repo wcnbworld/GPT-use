@@ -1089,6 +1089,8 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
             }finally{personaReviewRunning=false;automaticWork=false;drainingAutomatic=false;busy.set(false);startStoryReview(false);}}});
         });
     }
+    JSONObject storyCloudExport()throws Exception{if(story==null)throw new IllegalStateException("故事存储暂不可用");if(cloudRestoring)throw new IllegalStateException("云端恢复进行中，请稍后再试");return story.exportSyncDocument();}
+    JSONObject storyCloudMerge(JSONObject remote)throws Exception{if(story==null)throw new IllegalStateException("故事存储暂不可用");if(cloudRestoring)throw new IllegalStateException("云端恢复进行中，请稍后再试");return story.mergeSyncDocument(remote);}
     JSONObject storySnapshot(long before){if(story==null)return JsonData.object("error","故事存储暂不可用");JSONObject value=story.snapshot(before);AutomationState.put(value,"running",storyRunning);if(!settings.ready()&&!value.optString("seed").isBlank())AutomationState.put(value,"status","请先配置日常沟通接口，才能续写故事");return value;}
     void exportStory(java.io.OutputStream output)throws java.io.IOException{if(story==null)throw new IllegalArgumentException("故事存储暂不可用");story.exportMarkdown(output);}
     synchronized void storyCommand(JSONObject command){

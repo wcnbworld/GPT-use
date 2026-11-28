@@ -8,6 +8,7 @@ import java.util.UUID;
 /** Drive v3 hidden backups and explicitly selected notebook folders; each snapshot is separate. */
 final class DriveApi {
     static final String SCOPE="https://www.googleapis.com/auth/drive.appdata";
+    static final String STORY_FORMAT="requiem-role-story-v1";
     static final String QUERY="trashed = false and appProperties has { key='kind' and value='requiem-backup-v1' }";
     interface Transport{Response request(String method,String url,String token,String type,byte[] body)throws IOException;}
     static final class Response{final int status;final byte[] body;final String location;Response(int status,byte[] body){this(status,body,null);}Response(int status,byte[] body,String location){this.status=status;this.body=body;this.location=location;}}
@@ -20,6 +21,7 @@ final class DriveApi {
     static String encoded(String text){try{return URLEncoder.encode(text,"UTF-8");}catch(Exception impossible){throw new IllegalStateException();}}
     JSONArray list(String token)throws Exception{return listKind(token,CloudProtocol.FORMAT);}
     JSONArray listNotes(String token)throws Exception{return listKind(token,NoteProtocol.FORMAT);}
+    JSONArray listStories(String token)throws Exception{return listKind(token,STORY_FORMAT);}
     JSONObject noteFolder(String token,String id)throws Exception{
         id=NoteFolder.id(id);Response response=transport.request("GET","https://www.googleapis.com/drive/v3/files/"+id+"?supportsAllDrives=true&fields="+encoded("id,name,mimeType,trashed,capabilities(canAddChildren)"),token,null,null);check(response);return NoteFolder.metadata(new JSONObject(new String(response.body,StandardCharsets.UTF_8)));
     }
@@ -76,6 +78,8 @@ final class DriveApi {
         if(!file.matches("[a-zA-Z0-9_-]{1,200}"))throw new IllegalArgumentException("云端文件ID无效");
         Response response=transport.request("GET","https://www.googleapis.com/drive/v3/files/"+file+"?alt=media",token,null,null);check(response);return CloudProtocol.parse(response.body);
     }
+    JSONObject downloadStory(String token,String file)throws Exception{if(!file.matches("[a-zA-Z0-9_-]{1,200}"))throw new IllegalArgumentException("云端故事文件ID无效");Response response=transport.request("GET","https://www.googleapis.com/drive/v3/files/"+file+"?alt=media",token,null,null);check(response);JSONObject doc=new JSONObject(new String(response.body,StandardCharsets.UTF_8));if(!STORY_FORMAT.equals(doc.optString("format")))throw new IllegalArgumentException("云端角色故事格式无效");return doc;}
+    JSONObject uploadStory(String token,JSONObject document)throws Exception{return uploadDocument(token,document,STORY_FORMAT,"android-story-");}
     JSONObject downloadNotes(String token,String file)throws Exception{
         if(!file.matches("[a-zA-Z0-9_-]{1,200}"))throw new IllegalArgumentException("云端笔记文件ID无效");
         Response response=transport.request("GET","https://www.googleapis.com/drive/v3/files/"+file+"?alt=media",token,null,null);check(response);return NoteProtocol.parse(response.body);

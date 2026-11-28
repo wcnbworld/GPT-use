@@ -10,6 +10,7 @@ import java.time.*;
 final class CloudArchive extends SQLiteOpenHelper {
     private final SharedPreferences installation;
     CloudArchive(Context context){super(context,"cloud_archive.db",null,1);setWriteAheadLoggingEnabled(true);installation=context.getSharedPreferences("sync-installation",Context.MODE_PRIVATE);if(!installation.contains("device"))installation.edit().putString("device","android-"+CloudProtocol.id()).commit();}
+    @Override public void onConfigure(SQLiteDatabase db){super.onConfigure(db);try(Cursor ignored=db.rawQuery("PRAGMA busy_timeout=5000",null)){ignored.moveToFirst();}try(Cursor ignored=db.rawQuery("PRAGMA synchronous=NORMAL",null)){ignored.moveToFirst();}}
     @Override public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE messages(local_id INTEGER PRIMARY KEY AUTOINCREMENT,sync_id TEXT UNIQUE NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,time TEXT NOT NULL,origin_device TEXT NOT NULL,origin_order INTEGER NOT NULL,category TEXT NOT NULL,parts_count INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE INDEX messages_order ON messages(time,origin_device,origin_order,sync_id)");

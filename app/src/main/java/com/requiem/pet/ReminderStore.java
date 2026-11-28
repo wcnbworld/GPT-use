@@ -111,7 +111,7 @@ final class ReminderStore {
             JSONArray rows=load(c).items();long now=System.currentTimeMillis(),next=Long.MAX_VALUE;
             for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row==null||row.optBoolean("done")||row.optBoolean("delivered")||row.optLong("due")<=0)continue;
                 if(row.optLong("due")<=now)fire(c,row.optString("id"));else next=Math.min(next,row.optLong("due"));}
-            if(next!=Long.MAX_VALUE)main.postDelayed(check,Math.max(100,Math.min(30000,next-System.currentTimeMillis())));
+            if(next!=Long.MAX_VALUE){long remaining=next-System.currentTimeMillis();long cap=remaining>600000L?300000L:(remaining>60000L?60000L:30000L);main.postDelayed(check,Math.max(100L,Math.min(cap,remaining)));}
         }}catch(IllegalArgumentException failure){/* Keep saved data and report it from snapshot. */}};main.post(check);
     }
     static void stopRinging(Context c,String id){
