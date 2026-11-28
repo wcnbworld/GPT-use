@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="open_floating_chat" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/chat_shortcut_short" android:shortcutLongLabel="@string/chat_shortcut_long">
+        <intent android:action="com.requiem.pet.action.OPEN_FLOATING_CHAT" android:targetPackage="com.requiem.pet" android:targetClass="com.requiem.pet.ChatShortcutActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,32 @@
+{
+  "version": "0.2.239",
+  "versionCode": 241,
+  "apkSHA256": "13b5a75e85bae7fda4820e508331ad8361d9cee0a78612d4ca214fc9a0526d5a",
+  "build": "assembleDebug passed",
+  "lint": "lintDebug passed",
+  "targetedUnitTests": [
+    {
+      "suite": "StoryBookTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "MemoryReviewTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "PersonaBookTest",
+      "tests": 22,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "browserRegression": "role_story_smoke passed with queue/read-state/paging regressions",
+  "realDeviceTested": false,
+  "liveModelTested": false,
+  "androidBackgroundJobTested": false,
+  "slowDocumentProviderTestedOnPhone": false
+}

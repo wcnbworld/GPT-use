@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_accessibility_description">用于你主动下达的打开应用、返回、滑动和点击指令，以及识别前台应用。点击“问桌宠”时可单次截屏，并将该图片发送至你配置的模型分析；图片不保存到相册。仅在你点击附图、问桌宠或开启一起看时取图；一起看截屏模式按间隔取图并评价，停止模式或锁屏后暂停；可随时在系统设置关闭。</string>
+</resources>

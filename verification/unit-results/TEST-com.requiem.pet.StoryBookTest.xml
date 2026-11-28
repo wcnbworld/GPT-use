@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.requiem.pet.StoryBookTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-11-27T06:21:10" hostname="45f323eea29b" time="0.004">
+  <properties/>
+  <testcase name="noSeedNeverSchedulesEvenManualAndConfiguredStoryDefaultsToDaily" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="overduePeriodsCoalesceAndFailureRetainsCurrentStory" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="changingCurrentPlotDoesNotPushBackTheScheduledWriteAndNoOpSaveKeepsRevision" classname="com.requiem.pet.StoryBookTest" time="0.001"/>
+  <testcase name="chapterPreservesLockedSeedAndUpdatesOnlyFictionLedger" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="recentContextIsBoundedWhileSequenceAndSummaryPersist" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="pauseStopsAutomaticWritingButAllowsManualAndRejectsStaleSettings" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="explicitFictionMessagesCannotBecomeUserFactsOrPersonaEvidence" classname="com.requiem.pet.StoryBookTest" time="0.001"/>
+  <testcase name="explicitSearchStillWorksAndReadingPlansAreNotMistakenForRoleFiction" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="invalidResultCannotPartiallyWrite" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="clearingSeedRetainsHistoryButStopsAllChatContextAndAutomaticCalls" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="skipsAndDuplicateResultsDoNotCreateChapters" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <testcase name="queuedManualWorkSurvivesRestartAndCanBeCancelledWhileAutomaticIsPaused" classname="com.requiem.pet.StoryBookTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

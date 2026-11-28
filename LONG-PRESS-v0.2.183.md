@@ -1,0 +1,9 @@
+# v0.2.183 去掉常驻复制按钮，使用系统长按选择
+
+按用户要求移除每条消息旁的复制按钮和“复制当前回复”，同时删除上一版按钮专用的ChatCopyText及其测试；原有粘贴按钮保留。消息正文仍使用原生TextView.setTextIsSelectable(true)，输入框继续使用原生EditText。
+
+旧悬浮聊天是LinearLayout直接挂载到WindowManager，没有PhoneWindow/DecorView提供文字选择ActionMode宿主。本版把同一聊天布局放到Dialog的原生Window中，以TYPE_APPLICATION_OVERLAY显示；仍在当前应用上方、使用原绿色布局和原窗口尺寸。窗口透明、不启用背景变暗、不因点击外部自动关闭；保持可聚焦与原输入法调整方式。窗口布局更新和截图临时隐藏改为更新Dialog的Window属性。系统DecorView承接长按后的原生文字选择工具栏及选择手柄，取消旧的根布局返回键拦截，让系统优先处理选区和输入法，再由Dialog关闭聊天并保留草稿。
+
+选择消息期间暂缓重建历史行，不因新消息刷新把选区移除；正在生成的回复被选中时保留当前显示文字供选择，结束选择后下一次刷新再显示最新内容。不会停止后台回复。复制由Android原生选择菜单完成，无常驻复制控件或自制复制菜单。
+
+验证仅运行FloatingComposeLayoutTest、PasteEditTest和assembleDebug，检查源码无上一版复制按钮入口，核对原签名/版本后打包arm64。不运行全量回归，不生成或上传源码。没有Android实机，原生选择手柄、工具栏、返回键和手机厂商兼容性尚未实机确认。

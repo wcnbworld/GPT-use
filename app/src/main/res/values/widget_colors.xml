@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <color name="widget_day_bubble">#EEF7EBD5</color>
+ <color name="widget_day_outline">#B8C5AE83</color>
+ <color name="widget_day_ink">#4D4335</color>
+ <color name="widget_day_button">#E8E9D5AB</color>
+ <color name="widget_day_button_outline">#AABD9F6A</color>
+ <color name="widget_day_button_ink">#544329</color>
+ <color name="widget_night_bubble">#E8253B55</color>
+ <color name="widget_night_outline">#7892ABC3</color>
+ <color name="widget_night_ink">#F1EADC</color>
+ <color name="widget_night_button">#E5364C65</color>
+ <color name="widget_night_button_outline">#7098A8BD</color>
+ <color name="widget_night_button_ink">#EFE0C0</color>
+</resources>

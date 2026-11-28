@@ -1,0 +1,4 @@
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { if (file("/workspace/tooling/google-maven").exists()) { maven { url = uri("/workspace/tooling/google-maven") } }; google(); mavenCentral() } }
+rootProject.name = 'RequiemPet'
+include ':app'

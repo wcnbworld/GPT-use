@@ -1,0 +1,4 @@
+<resources>
+    <!-- Public OAuth audience ID, not a secret. Android client registration stays in Cloud Console. -->
+    <string name="google_web_client_id" translatable="false">1096646119049-576mta5sfkj070kumu696j7sfo9en5g6.apps.googleusercontent.com</string>
+</resources>

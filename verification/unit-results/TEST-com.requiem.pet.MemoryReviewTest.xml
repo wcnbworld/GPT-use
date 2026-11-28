@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.requiem.pet.MemoryReviewTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-11-27T06:21:09" hostname="45f323eea29b" time="0.803">
+  <properties/>
+  <testcase name="ordinaryChatsStayFastWhileExplicitRememberRequestsKeepImmediatePath" classname="com.requiem.pet.MemoryReviewTest" time="0.002"/>
+  <testcase name="topicHistoryIsBoundedAndLabeledAsNonFactContext" classname="com.requiem.pet.MemoryReviewTest" time="0.059"/>
+  <testcase name="oldHistoryDoesNotOverwriteManualCorrectedOrNewerFacts" classname="com.requiem.pet.MemoryReviewTest" time="0.021"/>
+  <testcase name="userCorrectionsSharedContentAndCredentialsDoNotBecomeFacts" classname="com.requiem.pet.MemoryReviewTest" time="0.0"/>
+  <testcase name="intervalPersistenceAndExplicitResetPreventResurrection" classname="com.requiem.pet.MemoryReviewTest" time="0.009"/>
+  <testcase name="inventedEvidenceAndUnknownSourcesAreRejected" classname="com.requiem.pet.MemoryReviewTest" time="0.001"/>
+  <testcase name="optionalTopicsCanBeOmittedWithoutLosingValidFacts" classname="com.requiem.pet.MemoryReviewTest" time="0.002"/>
+  <testcase name="manualStatementCanBeLearnedAndDuplicatesAreNotAdded" classname="com.requiem.pet.MemoryReviewTest" time="0.002"/>
+  <testcase name="completedPlansAndCapacityArePreserved" classname="com.requiem.pet.MemoryReviewTest" time="0.699"/>
+  <testcase name="twelveHourCycleSkipsUnchangedArchiveAndFinishesAllBatches" classname="com.requiem.pet.MemoryReviewTest" time="0.001"/>
+  <testcase name="stagingWritesOnlyAfterExplicitCommitReplacement" classname="com.requiem.pet.MemoryReviewTest" time="0.0"/>
+  <testcase name="batchBudgetAdvancesOnlyIncludedRowsAndKeepsRoleMetadata" classname="com.requiem.pet.MemoryReviewTest" time="0.004"/>
+  <testcase name="proactiveAssistantCanBecomeTopicButNeverUserFact" classname="com.requiem.pet.MemoryReviewTest" time="0.001"/>
+  <testcase name="modelFailureDoesNotMutateOriginalBookOrAdvanceCursor" classname="com.requiem.pet.MemoryReviewTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

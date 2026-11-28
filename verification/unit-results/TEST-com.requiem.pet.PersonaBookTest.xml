@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.requiem.pet.PersonaBookTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-11-27T06:21:10" hostname="45f323eea29b" time="0.065">
+  <properties/>
+  <testcase name="manualReviewKeepsNewestMessagesWithinInputBudget" classname="com.requiem.pet.PersonaBookTest" time="0.022"/>
+  <testcase name="unchangedAssessmentKeepsSpecificReasonWithoutCreatingVersion" classname="com.requiem.pet.PersonaBookTest" time="0.026"/>
+  <testcase name="changesAreEvidenceAnchoredAndImmediatelyEffective" classname="com.requiem.pet.PersonaBookTest" time="0.001"/>
+  <testcase name="voiceAgreementUsesUserEvidenceAndSurvivesOlderVersions" classname="com.requiem.pet.PersonaBookTest" time="0.001"/>
+  <testcase name="assistantStatementsCannotBecomeEvidence" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="noChangeAdvancesCursorWithoutAddingVersions" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="allSectionsIncludingBaseMayBeAdjusted" classname="com.requiem.pet.PersonaBookTest" time="0.001"/>
+  <testcase name="sourceSelectionDoesNotDropEarlierExplicitAgreementWithinBatch" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="defaultPersonaIsDistributedAndEveryOriginalSentenceSurvives" classname="com.requiem.pet.PersonaBookTest" time="0.003"/>
+  <testcase name="fullTextSnapshotIncludesAllPreviouslySavedSections" classname="com.requiem.pet.PersonaBookTest" time="0.001"/>
+  <testcase name="rejectsUnknownSectionsAndOversizedOrBlankBase" classname="com.requiem.pet.PersonaBookTest" time="0.001"/>
+  <testcase name="keepsTwentyVersionsIncludingOriginalAndRestoresByAddingNewVersion" classname="com.requiem.pet.PersonaBookTest" time="0.003"/>
+  <testcase name="invalidEvidenceCannotPartiallyWriteChanges" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="optionalObservationsPermitHourlyReassessment" classname="com.requiem.pet.PersonaBookTest" time="0.001"/>
+  <testcase name="keepsOriginalPersonaAndDefaultsToHourlyAssessment" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="migrationRunsOnlyOnceAndRoundTripKeepsCursor" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="legacyLayoutMigrationKeepsExistingOverridesAndRunsOnlyOnce" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="noNewConversationOrMemorySkipsCalls" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="failurePreservesPersonaAndCursorAndBacksOff" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="restoresAllSectionsAndKeepsAssessmentCursor" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <testcase name="editingFullTextKeepsVersionHistoryAndFutureAutomaticGrowth" classname="com.requiem.pet.PersonaBookTest" time="0.001"/>
+  <testcase name="disabledAssessmentNeverRunsEvenWhenForced" classname="com.requiem.pet.PersonaBookTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

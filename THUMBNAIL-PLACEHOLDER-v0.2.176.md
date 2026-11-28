@@ -1,0 +1,7 @@
+# v0.2.176 动作库重复样本图修复
+
+异步缩略图回调为动作卡片插入导入图片后，对SVG设置sample.hidden=true。SVGElement的该属性没有按HTMLElement反射为hidden属性，实际样本SVG仍然可见，形成默认形象与导入图片并排。
+
+改为显式设置hidden属性，使用现有[hidden]样式隐藏SVG。只更改对应预览图片，不重建表单或影响未保存输入；维持一张导入图片。没有更换用户素材。
+
+复现：thumbnail_placeholder_smoke在旧代码中真实断言SVG仍为visible；修复后检查导入图片可见、样本SVG隐藏、重复回调不生成第二张导入图、草稿保留。ai_bridge_smoke同样增加SVG隐藏断言。Android完整构建、Java测试和lint。未连接手机，桌面悬浮角色是否存在另一个独立问题仍需用户确认位置；本次确认并修复的是软件内动作卡片。

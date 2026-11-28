@@ -1,0 +1,38 @@
+{"originalCertificateVerified": true, "certificateSHA256": "4e1ca40d111fd295a3edbe9e53bddc26ca1a66b91403ee9dd0c124b8ebab8532"}
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+Unable to initialize metrics, ensure /home/agent/.android is writable, details: /home/agent/.android/analytics.settings (No such file or directory)
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+
+> Task :app:signingReport
+Variant: debug
+Config: debug
+Store: /workspace/requiem-pet/signing/debug.keystore
+Alias: androiddebugkey
+MD5: FA:6F:99:CC:22:40:76:AD:0A:1E:C5:68:DF:89:0F:1F
+SHA1: 0F:A1:33:3B:2E:05:DF:9C:4C:1D:B4:3A:F8:59:0D:AC:05:33:0F:53
+SHA-256: 4E:1C:A4:0D:11:1F:D2:95:A3:ED:BE:9E:53:BD:DC:26:CA:1A:66:B9:14:03:EE:9D:D0:C1:24:B8:EB:AB:85:32
+Valid until: Tuesday, September 26, 2056
+----------
+Variant: release
+Config: null
+Store: null
+Alias: null
+----------
+Variant: debugAndroidTest
+Config: debug
+Store: /workspace/requiem-pet/signing/debug.keystore
+Alias: androiddebugkey
+MD5: FA:6F:99:CC:22:40:76:AD:0A:1E:C5:68:DF:89:0F:1F
+SHA1: 0F:A1:33:3B:2E:05:DF:9C:4C:1D:B4:3A:F8:59:0D:AC:05:33:0F:53
+SHA-256: 4E:1C:A4:0D:11:1F:D2:95:A3:ED:BE:9E:53:BD:DC:26:CA:1A:66:B9:14:03:EE:9D:D0:C1:24:B8:EB:AB:85:32
+Valid until: Tuesday, September 26, 2056
+----------
+
+BUILD SUCCESSFUL in 16s
+2 actionable tasks: 1 executed, 1 up-to-date

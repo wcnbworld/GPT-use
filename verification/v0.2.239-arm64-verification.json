@@ -1,0 +1,9 @@
+{
+  "version": "0.2.239",
+  "baseSHA256": "13b5a75e85bae7fda4820e508331ad8361d9cee0a78612d4ca214fc9a0526d5a",
+  "sha256": "13b5a75e85bae7fda4820e508331ad8361d9cee0a78612d4ca214fc9a0526d5a",
+  "certificateSHA256": "4e1ca40d111fd295a3edbe9e53bddc26ca1a66b91403ee9dd0c124b8ebab8532",
+  "sameSourceAssetsAndDex": true,
+  "architecture": "arm64-v8a",
+  "realDeviceTested": false
+}

@@ -1,0 +1,3388 @@
+{
+  "format": 1,
+  "createdAt": "2026-11-27T18:18:16+08:00",
+  "package": "com.requiem.pet",
+  "version": "0.2.239",
+  "versionName": "0.2.239-drive-backup-web-search-outside",
+  "versionCode": 241,
+  "originalCertificateSHA256": "4e1ca40d111fd295a3edbe9e53bddc26ca1a66b91403ee9dd0c124b8ebab8532",
+  "bundledToolchain": false,
+  "bundledPhoneData": false,
+  "includedOriginalSigningKey": true,
+  "signingKeyInclusion": "explicit user-authorized version backup",
+  "excluded": [
+    "old APKs",
+    "build outputs/caches",
+    "local.properties",
+    "phone runtime data",
+    "JDK/Android SDK/Gradle caches"
+  ],
+  "verificationNote": "Included release logs are existing records, not a new full test run. Source organization separately verifies signing and archive integrity.",
+  "entries": [
+    {
+      "path": "requiem-pet/.gitignore",
+      "bytes": 83,
+      "sha256": "75d801e2a66bf780a449e09e0a9105fa5d4cf0e83abd510d77be168133fed95e"
+    },
+    {
+      "path": "requiem-pet/ACCESSIBILITY-PERFORMANCE-v0.2.106.md",
+      "bytes": 2397,
+      "sha256": "ee4e19f06e85fa3261064bdddff856bf9ac3af621cfc78b89243a3c491a89fee"
+    },
+    {
+      "path": "requiem-pet/ACCESSIBILITY-PERFORMANCE-v0.2.122.md",
+      "bytes": 2992,
+      "sha256": "21a4d3c3015d5b27cd45641316b95c4d42997a2e41d69de5dc8256f81ab3c911"
+    },
+    {
+      "path": "requiem-pet/ACTION-MATERIAL-ISOLATION-v0.2.177.md",
+      "bytes": 2588,
+      "sha256": "0804a64d2b3564af3be2f8ea9b73e2e227872f78b29bd47ef614ff5046b9af15"
+    },
+    {
+      "path": "requiem-pet/AI-FLAVOR-v0.2.135.md",
+      "bytes": 3044,
+      "sha256": "780d76cc12d7b7a00538b1e24dd47a9b43279447ff16fc29284953a9c2e339ad"
+    },
+    {
+      "path": "requiem-pet/AMBIENT-v0.2.124.md",
+      "bytes": 5171,
+      "sha256": "a0a57b0e7df4449d1aa6d49e0904a64ea769faaa9b4d69c023dfd0203b81b5e5"
+    },
+    {
+      "path": "requiem-pet/ANSWER-RULES-v0.2.113.md",
+      "bytes": 2918,
+      "sha256": "f320bf8a3fab90e17d0a4e462abb51aab87db096b87c51ac6ded1c130d642892"
+    },
+    {
+      "path": "requiem-pet/APP-SEARCH-v0.2.101.md",
+      "bytes": 2016,
+      "sha256": "40e601ea819f0468392a995509df26674a3ddc1f48a15a4b56e47c736c514d09"
+    },
+    {
+      "path": "requiem-pet/ATTACHMENT-v0.2.131.md",
+      "bytes": 1282,
+      "sha256": "ec04aca5fd767f0bd8a4ef06977a215c29946590498890dc5e5fd6f331b67dea"
+    },
+    {
+      "path": "requiem-pet/AUTO-NOTEBOOK-v0.2.161.md",
+      "bytes": 2384,
+      "sha256": "10ebe785ba74e24e1e6620d5aca2d2dfda8d40be7bece3df1d35829878c21a86"
+    },
+    {
+      "path": "requiem-pet/AUTO-WATCH-DIAGNOSTICS-v0.2.103.md",
+      "bytes": 1147,
+      "sha256": "8a57e2e2af44204fe26fe5055519672524dadbea0d5bcf61e4078d62bfd69c3d"
+    },
+    {
+      "path": "requiem-pet/AUTO-WATCH-EXIT-v0.2.104.md",
+      "bytes": 2104,
+      "sha256": "b5859cc1d57872c057c4c649e0055fb29ebe0de6fccda697523311d5e39d68b4"
+    },
+    {
+      "path": "requiem-pet/AUTO-WATCH-SAVE-v0.2.102.md",
+      "bytes": 868,
+      "sha256": "0f8add0a4baa5b8ea1467a692c76f557858b61c3124bc47537832fe6b88ea9eb"
+    },
+    {
+      "path": "requiem-pet/AUTO-WATCH-v0.2.100.md",
+      "bytes": 2964,
+      "sha256": "9ffb0dda8ca31bce36ba837b9f932dbfd5ebeba66f53dd523412ca77943f17e0"
+    },
+    {
+      "path": "requiem-pet/CALENDAR-MODEL-v0.2.110.md",
+      "bytes": 2756,
+      "sha256": "a652738a0dac91781179eaa476118a199b1f464fedc771eb972c249065802e3b"
+    },
+    {
+      "path": "requiem-pet/CALENDAR-v0.2.109.md",
+      "bytes": 3597,
+      "sha256": "36d63af36216f0379c846481d78fcb7dbffe5cb72f151554cc01db99e6b33ca1"
+    },
+    {
+      "path": "requiem-pet/CAMERA-PAUSE-WALK-v0.2.167.md",
+      "bytes": 1339,
+      "sha256": "125ffc9990dd6e3896d8df13e54f38e35cbabf29aa30867a3d77f899622e94e4"
+    },
+    {
+      "path": "requiem-pet/CHAT-TIME-v0.2.172.md",
+      "bytes": 1117,
+      "sha256": "03d47ec746d4580284d0fb5659fd1dea094de3721ef3ec25c81102bc010abb7c"
+    },
+    {
+      "path": "requiem-pet/COMMON-CONTROLS-v0.2.163.md",
+      "bytes": 2916,
+      "sha256": "5f8bce9618eaee3375d70a373f5f797f056540639355de4671f6a6b3e96402f4"
+    },
+    {
+      "path": "requiem-pet/CONCISE-v0.2.112.md",
+      "bytes": 1926,
+      "sha256": "c1388942a21891f528701d1c8160a4a73dafce3efa09bc2da93936f0b9f54098"
+    },
+    {
+      "path": "requiem-pet/DEPARTURE-100M-v0.2.165.md",
+      "bytes": 1119,
+      "sha256": "6d3d77521d0b990b6c1ee45f316acce7f6ff93962dc3157b0386fa71af8ae345"
+    },
+    {
+      "path": "requiem-pet/DEPARTURE-VERIFICATION-v0.2.164.md",
+      "bytes": 3923,
+      "sha256": "6c5f9f606f51cead94257529ac9cc04bb1992f901e75e25aedf3ec4523cac965"
+    },
+    {
+      "path": "requiem-pet/DEPARTURE-v0.2.142.md",
+      "bytes": 1969,
+      "sha256": "3974ac8e433e7340be8987531fb70a57a8a4371d13c61c97bc63b5c1552fd717"
+    },
+    {
+      "path": "requiem-pet/DEPARTURE-v0.2.143.md",
+      "bytes": 473,
+      "sha256": "57907bde9b32e19d324dff5c530bbe72b12498fb85ad076a01c65f340e7a509b"
+    },
+    {
+      "path": "requiem-pet/DEVICE-STATUS-v0.2.108.md",
+      "bytes": 2643,
+      "sha256": "4943f674b65a525f3be0a433876e1f348d1fb88ab8cf2f277f49c68766e99dcd"
+    },
+    {
+      "path": "requiem-pet/DRIVE-MARKDOWN-v0.2.153.md",
+      "bytes": 3439,
+      "sha256": "648e7b8ff7a4091204b466cf2dd7127becf5a7a313adf0a19691a86ac69155a9"
+    },
+    {
+      "path": "requiem-pet/EDGE-CONTENT-v0.2.181.md",
+      "bytes": 1410,
+      "sha256": "e0d94c4a1ec7720a0dc9f2b89b8dc75a6038b19c5eb15bc2a5d9fc705e861843"
+    },
+    {
+      "path": "requiem-pet/EDGE-SNAP-v0.2.180.md",
+      "bytes": 846,
+      "sha256": "7a582795f8a29f443a350c88d94289726efc0ab0e266a85ae819a237bcff962a"
+    },
+    {
+      "path": "requiem-pet/FESTIVAL-SEARCH-v0.2.111.md",
+      "bytes": 2622,
+      "sha256": "2a030ac50c8e5c127cd704fc8831fafcfc6f44dff0d01ea8b9b67529074302bb"
+    },
+    {
+      "path": "requiem-pet/FLOATING-CHAT-v0.2.147.md",
+      "bytes": 1707,
+      "sha256": "ba5784e688537f07bcf90cee0c386e420892a00acd2f1991730f6aa76ef3968c"
+    },
+    {
+      "path": "requiem-pet/FLOATING-CHAT-v0.2.148.md",
+      "bytes": 1012,
+      "sha256": "b193395d6c7609a82a49666bd3e5dd9a521b5cd95b026dd4cb6eddb2598f3911"
+    },
+    {
+      "path": "requiem-pet/FLOATING-CHAT-v0.2.149.md",
+      "bytes": 2444,
+      "sha256": "3f17b07b2e42043ba1aeacc2b83f774f5205dd1a9aa0f944689942a7609e510a"
+    },
+    {
+      "path": "requiem-pet/FLOATING-COPY-v0.2.182.md",
+      "bytes": 1328,
+      "sha256": "6d3d758ea2a54738de2ed8b8a5930f4edb09c0965d8fb1355c5ac022837f0abf"
+    },
+    {
+      "path": "requiem-pet/FLOATING-PASTE-v0.2.171.md",
+      "bytes": 1374,
+      "sha256": "557e2d6f101e02a396d72701c63034b4b2c8e3d5b0c61306d53d12722b6a00cb"
+    },
+    {
+      "path": "requiem-pet/FULL-BACKUP-v0.2.237.md",
+      "bytes": 3502,
+      "sha256": "1df07b29577a576c63d05d1d2bf5fa12019ac33a90a0f57b9d19e6bada0caccc"
+    },
+    {
+      "path": "requiem-pet/GAME-MEMORY-v0.2.98.md",
+      "bytes": 3410,
+      "sha256": "9f6c6d4892109a901e09fa8ae35835500930545682dde792c107880eb58febbc"
+    },
+    {
+      "path": "requiem-pet/GIF-ACTIONS-v0.2.173.md",
+      "bytes": 2640,
+      "sha256": "42fa84248d619f475963b71d12cbeb698e3db56bdee5ddd8fd6b0915ab95d247"
+    },
+    {
+      "path": "requiem-pet/GIF-TIMING-v0.2.175.md",
+      "bytes": 1979,
+      "sha256": "159a464057044be64878da42a633526c2158244111ff68afe6a0ecaf640f7c83"
+    },
+    {
+      "path": "requiem-pet/GREEN-STYLE-v0.2.158.md",
+      "bytes": 3740,
+      "sha256": "047c13a9aa8b96ac34dfa7e5a39415e31f1349f769982de96fac4a2133f02270"
+    },
+    {
+      "path": "requiem-pet/INTENT-SETTINGS-v0.2.162.md",
+      "bytes": 2412,
+      "sha256": "32fe728b4d76ac4d844b90454245fe114033803d360de80fd718d614b0107c1a"
+    },
+    {
+      "path": "requiem-pet/LARGE-ACTION-LOAD-v0.2.174.md",
+      "bytes": 2727,
+      "sha256": "ff8c1cba1f781f6e3ec037a5cad9e296d77eedd8041c06d7a1f5ce38bfbe2085"
+    },
+    {
+      "path": "requiem-pet/LIFE-v0.2.138.md",
+      "bytes": 4424,
+      "sha256": "a7e3e250c91513dd52dccae1a91acd64e6834bd34e6ddc06bad8768a9ca02d75"
+    },
+    {
+      "path": "requiem-pet/LOCAL-RECORDS-v0.2.159.md",
+      "bytes": 2226,
+      "sha256": "40d0032fe7fa21a7037123f0567c22184f05717ba6064fabafd681f9f2092dd1"
+    },
+    {
+      "path": "requiem-pet/LONG-MARKDOWN-v0.2.154.md",
+      "bytes": 1660,
+      "sha256": "3a6991aca2382225c432c97fa1baeab94732d8a5fb8921890cbdae1e192747ca"
+    },
+    {
+      "path": "requiem-pet/LONG-PRESS-v0.2.183.md",
+      "bytes": 1665,
+      "sha256": "a5746aaba66d3434ea511bf575b841a833dcdb312441b9e70188b9746e0b0df1"
+    },
+    {
+      "path": "requiem-pet/MARKETPLACE-PURCHASE-v0.2.117.md",
+      "bytes": 2210,
+      "sha256": "667e7dfb4d7edb893a586fee7293c491ce4b31af52fdeeb52345ca963a9bb1d5"
+    },
+    {
+      "path": "requiem-pet/MEMORY-AUTOMATION-v0.2.229.md",
+      "bytes": 5050,
+      "sha256": "09fbd4e36e70ec4ebcd393bb4c287f3a528c5154b0ddf1adb9479d3972ed4202"
+    },
+    {
+      "path": "requiem-pet/MESSAGE-DELETE-EDGE-v0.2.184.md",
+      "bytes": 2924,
+      "sha256": "58d4cb2dc615c9269146e4fa0452501e137f9fd31e8beb4ccc0fd37eaac1c66a"
+    },
+    {
+      "path": "requiem-pet/MOBILE-NOTES-v0.2.155.md",
+      "bytes": 1621,
+      "sha256": "6f3daebd37faeca5cf65927c4f1ba0051530f43e026c1d4f6877fee5a0d71717"
+    },
+    {
+      "path": "requiem-pet/NOTE-DOCUMENT-v0.2.157.md",
+      "bytes": 1086,
+      "sha256": "ceb7d304262fe68d27c01d1895ff9219c84cb153256c8b8cfa6bc7a10e3ecab0"
+    },
+    {
+      "path": "requiem-pet/NOTEBOOK-v0.2.126.md",
+      "bytes": 5205,
+      "sha256": "253499c9bd0ce5366332a4d4c4eca86f7418a1b538a188eb960d7a1c9ef093c5"
+    },
+    {
+      "path": "requiem-pet/NOTIFICATION-INFO-v0.2.97.md",
+      "bytes": 3454,
+      "sha256": "82475c4e3ae639009cc809a5be45fd92ad8aa4ba56e00815c61e585e670a25df"
+    },
+    {
+      "path": "requiem-pet/ONE-SHOT-v0.2.130.md",
+      "bytes": 3432,
+      "sha256": "28780313bfb705a3140116eee0e2896118cf08f0b065ea2e96464ffb6e5e4a55"
+    },
+    {
+      "path": "requiem-pet/OPACITY-v0.2.125.md",
+      "bytes": 1155,
+      "sha256": "f5572f32472d8b18d236abd6435aff1865ea08ee01185d5a89d440a1accc175a"
+    },
+    {
+      "path": "requiem-pet/OVERLAY-CROP-v0.2.166.md",
+      "bytes": 2921,
+      "sha256": "3e957d74b04f086678bbe05bd547d060730932a51eeac70fa221438ae392551a"
+    },
+    {
+      "path": "requiem-pet/PERFORMANCE-v0.2.105.md",
+      "bytes": 2893,
+      "sha256": "ec3eaf360796692cd611a8bd46f558174b223115c66d9518acfa309b0ff4d163"
+    },
+    {
+      "path": "requiem-pet/PERFORMANCE-v0.2.118.md",
+      "bytes": 2185,
+      "sha256": "3ccfcb1fde5427e6081e518c21f60cec80cf86b88e63ddbb3094b402f768868c"
+    },
+    {
+      "path": "requiem-pet/PERIODIC-MEMORY-v0.2.156.md",
+      "bytes": 4900,
+      "sha256": "13ccffaeff2142eee2b88555fff2ad4e9eaafafd5a1641054c2eaf4d899042ee"
+    },
+    {
+      "path": "requiem-pet/PERSONA-GROWTH-v0.2.232.md",
+      "bytes": 2902,
+      "sha256": "c32c7665dbd0372af91f9bc2375af749cd8b7efd3e428c3ce4961eead7147883"
+    },
+    {
+      "path": "requiem-pet/PHOTO-SEARCH-v0.2.178.md",
+      "bytes": 2869,
+      "sha256": "3e14816a747be62485fe06432057e0e3434f10f333fa95e2d704680a967394af"
+    },
+    {
+      "path": "requiem-pet/PHOTO-WINDOW-v0.2.179.md",
+      "bytes": 4127,
+      "sha256": "553c7c23cae7d5afd39f268e22468ff135ef53278cb4d7ac93286a1918658db2"
+    },
+    {
+      "path": "requiem-pet/PLACES-v0.2.139.md",
+      "bytes": 2966,
+      "sha256": "f95e3c9c6160a7f97c052f577120a0e5a589d278368a4e9ee51e03b083cb54dc"
+    },
+    {
+      "path": "requiem-pet/PURCHASE-RELIABILITY-v0.2.116.md",
+      "bytes": 3674,
+      "sha256": "bbf08296a60edf83f4a7f2a4799dd80aa0513b6be9819d34374c7579dde2d11e"
+    },
+    {
+      "path": "requiem-pet/QUICK-SCREEN-v0.2.129.md",
+      "bytes": 2128,
+      "sha256": "1dfb108fca08864f86c57d2d7d767138cf07c429f5998927351267fb53ab23db"
+    },
+    {
+      "path": "requiem-pet/README-HISTORY.md",
+      "bytes": 126532,
+      "sha256": "2c469db783e14fda3593f9e98d9323349f94971f72a70029afb1bfecfe7d2e1c"
+    },
+    {
+      "path": "requiem-pet/README.md",
+      "bytes": 3971,
+      "sha256": "8c33ef8e67cef2115cf4d0e4b20eec974ee4d17bf677d9a660fc8b041648b2ba"
+    },
+    {
+      "path": "requiem-pet/REPLY-DELIVERY-v0.2.120.md",
+      "bytes": 2405,
+      "sha256": "7c2803ea6d5146206433b55025c6eb2f95d4ba3b8b914f8712a49fa71992554c"
+    },
+    {
+      "path": "requiem-pet/REPLY-EXPERIENCE-v0.2.114.md",
+      "bytes": 4298,
+      "sha256": "a1996eeeee575982b37e2a5789a417f208142fc8a158eae0acb5105751e05875"
+    },
+    {
+      "path": "requiem-pet/ROLE-STORY-v0.2.238.md",
+      "bytes": 5438,
+      "sha256": "b6c9a3c054e502a0f731a958243c3a18db68af62060b36dec713d62660982268"
+    },
+    {
+      "path": "requiem-pet/SAYINGS-v0.2.134.md",
+      "bytes": 1904,
+      "sha256": "dcf80967791c19aed16f728a339f3e5364ebf57fdfa0512844f04fc9a2a2d8de"
+    },
+    {
+      "path": "requiem-pet/SCREEN-ATTACH-v0.2.99.md",
+      "bytes": 2156,
+      "sha256": "d929e3a12bfbf56a67de44b89a931892883711a1a3367649f540f1ac57f18757"
+    },
+    {
+      "path": "requiem-pet/SEARCH-DEVICE-v0.2.107.md",
+      "bytes": 3194,
+      "sha256": "84f885e3c3e471a1f74f70b65e3b3f46d6d25d44a6b20d69897bb801bf0b8e12"
+    },
+    {
+      "path": "requiem-pet/SETTINGS-ALIASES-v0.2.160.md",
+      "bytes": 2794,
+      "sha256": "3175118ed99ed0de7f43c042c302963701ac4ba64279514540c6f53f7aa66792"
+    },
+    {
+      "path": "requiem-pet/SETTINGS-RETENTION-v0.2.185.md",
+      "bytes": 3463,
+      "sha256": "e2799419f89289e3dd76e5b4edfb3f70527ea716b54331820ff6e3a1a5b198e2"
+    },
+    {
+      "path": "requiem-pet/SHARED-ASK-v0.2.128.md",
+      "bytes": 5319,
+      "sha256": "40b188c72308b0df9c843e337313f244569da397fb2d93548bd1196edf1466ff"
+    },
+    {
+      "path": "requiem-pet/SHARING-RETENTION-v0.2.115.md",
+      "bytes": 2219,
+      "sha256": "f10b72d2b301a3537575c4a91016b9aaf3434fd20d5e2d80e0ceb94c9ea34786"
+    },
+    {
+      "path": "requiem-pet/SYSTEM-ASSISTANT-v0.2.150.md",
+      "bytes": 2844,
+      "sha256": "d090d19b5b300e913e954765014d0681bba6947e589de0f3d1a9a2f63c711afb"
+    },
+    {
+      "path": "requiem-pet/SYSTEM-ASSISTANT-v0.2.151.md",
+      "bytes": 1844,
+      "sha256": "825d4c70da283aeef7a9f0dc222ac7bc8b86f821e1eb13bf31eb6fc5882fe71e"
+    },
+    {
+      "path": "requiem-pet/THUMBNAIL-PLACEHOLDER-v0.2.176.md",
+      "bytes": 903,
+      "sha256": "23669c9598d9b6ea6ceb5bccd5ffb9d5f47c045683725ec978f6aea7aa511b36"
+    },
+    {
+      "path": "requiem-pet/TIMER-HALF-v0.2.119.md",
+      "bytes": 1213,
+      "sha256": "7c15a260752523f8e291a3ff09514b9a053d76b9fc4668c8cc018769a23143b4"
+    },
+    {
+      "path": "requiem-pet/TIMER-NOTIFICATION-v0.2.170.md",
+      "bytes": 1379,
+      "sha256": "daf494437ac5a3cdcfcdda4b2e2c6f67990ab2158c8f8f0333d44b4ce730182d"
+    },
+    {
+      "path": "requiem-pet/TODO-NOTES-v0.2.152.md",
+      "bytes": 3457,
+      "sha256": "69df0dd1c11c003c64ec1532cbfff80f650fc168e2c37cd4fdfd75414f7f6594"
+    },
+    {
+      "path": "requiem-pet/TOGETHER-RESUME-v0.2.121.md",
+      "bytes": 2730,
+      "sha256": "4618d2511a3c08214c298e6a1c2bb595b26b87880de065f97f7e67b16a201892"
+    },
+    {
+      "path": "requiem-pet/TOUCH-PASSTHROUGH-v0.2.123.md",
+      "bytes": 2901,
+      "sha256": "b3093505a196d0624b4f5f8a7442e67643c16fb5d518743e8f3ee108af46b499"
+    },
+    {
+      "path": "requiem-pet/VOICE-HOLD-v0.2.146.md",
+      "bytes": 923,
+      "sha256": "bb2fc3699b66fce2f7537bb15909786438651e47a9f74268d4bbce7dba56b282"
+    },
+    {
+      "path": "requiem-pet/VOICE-SCREEN-v0.2.127.md",
+      "bytes": 2051,
+      "sha256": "3c215467bfc3486419b96ffe65ca06f8855fbe3601903b78a935fd391b7da94b"
+    },
+    {
+      "path": "requiem-pet/WAKE-AUDIO-v0.2.145.md",
+      "bytes": 2301,
+      "sha256": "ce6bcac07ffcaa06910026727dad207e6592f6b5d24764938ef6b163b0c2949f"
+    },
+    {
+      "path": "requiem-pet/WAKE-BLUETOOTH-v0.2.140.md",
+      "bytes": 3616,
+      "sha256": "5d19913022dc9f0fd52a01352a56350c208996eb959ca61f357e57ad2b186c56"
+    },
+    {
+      "path": "requiem-pet/WAKE-GREETING-v0.2.144.md",
+      "bytes": 1848,
+      "sha256": "fb655a53b07450fc281b076a2f79e598e1df1a997a3af7d933eff3da9a54bc7f"
+    },
+    {
+      "path": "requiem-pet/WAKE-v0.2.136.md",
+      "bytes": 3651,
+      "sha256": "8db76ef3d1ba59701e72c18acccd424406f11d033aa1b6ca374c0c91334fe2e0"
+    },
+    {
+      "path": "requiem-pet/WAKE-v0.2.137.md",
+      "bytes": 1923,
+      "sha256": "366f085527069f72e6382065a25f2b5bc5588b483cad354e55ad8a9c8319aa9d"
+    },
+    {
+      "path": "requiem-pet/WAKE-v0.2.141.md",
+      "bytes": 1261,
+      "sha256": "f8f904ff41534ff25515bf0ca2a6533a15e104f6adafadf9a3d0f4a7b1134bc5"
+    },
+    {
+      "path": "requiem-pet/WALK-163-COMPARISON-v0.2.169.md",
+      "bytes": 2011,
+      "sha256": "42c3f95dca5e2f1c4635120392a98315296f72abadf5f2aa78f8ca5722b67768"
+    },
+    {
+      "path": "requiem-pet/WALK-DRAW-v0.2.168.md",
+      "bytes": 1178,
+      "sha256": "3ebc9a7aac1eeb20421768a9136f94fdf73c6d96e300e8588d2009098663d084"
+    },
+    {
+      "path": "requiem-pet/WATCH-CAPTURE-v0.2.132.md",
+      "bytes": 2536,
+      "sha256": "5a40f17b9e56977f5d14df1ba2a06bb0f0c0d58f4a6711f6f397eaf44320e157"
+    },
+    {
+      "path": "requiem-pet/WATCH-FIX-v0.2.133.md",
+      "bytes": 2500,
+      "sha256": "a0b251c30b275bf735f78acf8aa720180082f370317f5eae36753e45e9006a86"
+    },
+    {
+      "path": "requiem-pet/app/build.gradle",
+      "bytes": 1679,
+      "sha256": "c6807b1ac094982d898d5f9b3d9586ac357a3ceab4f9e62367239ebbe9343559"
+    },
+    {
+      "path": "requiem-pet/app/libs/sherpa-onnx-static-2.0.1.aar",
+      "bytes": 38577050,
+      "sha256": "07e042d97f3a6bd5b7fe74d4eef0513dc01a714b16c15a903250095aba43a575"
+    },
+    {
+      "path": "requiem-pet/app/src/main/AndroidManifest.xml",
+      "bytes": 11127,
+      "sha256": "26757d898eba921234f197c4819783ee8ed391f06b7ad1e836086b8d0f6b2098"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/action-model.js",
+      "bytes": 6105,
+      "sha256": "b9fe07c4dde084e874b0032dbd310123796be95fa4e51504e8f1f9294fe1f430"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/ai.js",
+      "bytes": 62044,
+      "sha256": "ec9caa40bfceeea676848d9394dd08686b9e877c0237ebed6482d2ce3772c161"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/ambient.js",
+      "bytes": 5354,
+      "sha256": "e80609ef13c0ac1f5786444c36917abce5537a0868b8629b2736e128f729dfe0"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/app-logo.png",
+      "bytes": 2061758,
+      "sha256": "29604242d37babcafd8c624ebcd72dee583e5e8d5ac711041416de2d8fe711ef"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/app.js",
+      "bytes": 73228,
+      "sha256": "8f5893dc56462d9a9ebfb0b445155256120d8b9d5cc2d187bbea782edb5fe548"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/auto-watch.js",
+      "bytes": 7074,
+      "sha256": "19d211326e2989c7cd45020ee496196b3f4647cb96400ce6597f9231d4ad7d4a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/chat-time.js",
+      "bytes": 870,
+      "sha256": "9d5668c80be995f438d7d9ff4e463ea8bc05a9fbdad40ee8bf6388832ab10795"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/cloud.js",
+      "bytes": 4368,
+      "sha256": "02f2d0c6c3a443ce45e678a1cf9c5a012d698e81172101423b7c4c4ac80e880d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/full-backup.js",
+      "bytes": 1091,
+      "sha256": "c88a75646bde42a793fac423cbb19202ea87ea69b07b0c375ae2a964d1552857"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/index.html",
+      "bytes": 71981,
+      "sha256": "cd6fb703eef69a2992328a716ebae4835d9845f1645009396bed3698e41318d4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/local-lines.js",
+      "bytes": 10467,
+      "sha256": "634f6d32ff8d870b2f50e7d64acdf8c158fd44a79ae761767b8c31c37ad7008e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/memory-automation.js",
+      "bytes": 9963,
+      "sha256": "10252e2c17dcf7272e1c2f631a9d0c8adeca3cfecffff34bca2d0c07401ce0f6"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/model.js",
+      "bytes": 4025,
+      "sha256": "b6e867085e96c4e11656fe2d77331b1d68ec478c3ee5826fc1ddfd93d2879aaa"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/news.js",
+      "bytes": 5074,
+      "sha256": "c4dd0c782c3bc57ca64d06a4707e673c74bfdf2b2672c8b3c7a5b9391d10c9b4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/note-tags.js",
+      "bytes": 2603,
+      "sha256": "ac7615ef0102d3719f5cc150c3edbf67a1d18c17e23c2b5cf0f8df22bd480109"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/notes.js",
+      "bytes": 20198,
+      "sha256": "e7646ab8263fea5445e0a48a7cd24d068c11fa070825415adbfed46b1a2818db"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/notifications.js",
+      "bytes": 2747,
+      "sha256": "f8b3f5e237d2a43c3b47455e1b77e4a75d17ab59747b4510a838cb2732a8361c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/persona.js",
+      "bytes": 12494,
+      "sha256": "aff6559cb4943d16ce8542c3b9c215b2993aa628e127efb97f2733e6964772e1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/role-story.js",
+      "bytes": 6444,
+      "sha256": "5b9bda870e4275303115414b5dc4bef078aba67a2e6d304c3a4f424eaa32f745"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/style.css",
+      "bytes": 64015,
+      "sha256": "5c3a3c50dba1d23950b47d02281e66837a460773385e1b60072569dda8bee82e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/MODEL_CARD",
+      "bytes": 434,
+      "sha256": "5720e170d3872dcea10803c77a4a6b4424a9af366431fdc5668adafd95e33f42"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/date.fst",
+      "bytes": 59154,
+      "sha256": "eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/lexicon.txt",
+      "bytes": 2064505,
+      "sha256": "003e76f89fec389ec109b557f47cc315a1ac31a99091f0cc9d15949f9024416b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/number.fst",
+      "bytes": 64482,
+      "sha256": "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/phone.fst",
+      "bytes": 88630,
+      "sha256": "1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/tokens.txt",
+      "bytes": 485,
+      "sha256": "e9e6d2838a2676749adbf0376c4cf3c3cd28eb27ed953dcc2adcab8db3c33ba7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/zh_CN-xiao_ya-medium.onnx",
+      "bytes": 18652795,
+      "sha256": "d4145488f47914614116e4f77338532d827cfccf5f5d7a58c15c5e54cc5434ba"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/tts-xiaoya/zh_CN-xiao_ya-medium.onnx.json",
+      "bytes": 2927,
+      "sha256": "e1ec027b7065959643c1463705398d413ed4fdaa626d7d8ef1d12ab87e9a0320"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/LICENSE-onnxruntime.txt",
+      "bytes": 1073,
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/LICENSE-sherpa-onnx.txt",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/MODEL-README.md",
+      "bytes": 376,
+      "sha256": "dbfa320eb7ce6c413ada5c8395527472cc63cf07898253706fa8570987756d93"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/decoder.onnx",
+      "bytes": 759829,
+      "sha256": "63a22dd60f40fff082ac3e09afa507f6787da36df76ded2fbe145fa233e22c21"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/en.phone",
+      "bytes": 3330061,
+      "sha256": "f7000ec3a90544c0c7c16090d8951779c2b322e14dad5006290f498567d439ea"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/encoder.int8.onnx",
+      "bytes": 4599656,
+      "sha256": "408bbd740838c42d5bf6d1c5b80b3c88b616c7860b92d980328b5b068c76ae48"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/joiner.int8.onnx",
+      "bytes": 86629,
+      "sha256": "190d4067b4cc20b72a42a1916e69d92052000fb7051a427ebb1bc72a69207dc1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/keywords.txt",
+      "bytes": 40,
+      "sha256": "3e8d5091da5fa0543c7be46af895554c02f85b72c4489b21f7303d7b15d5da5e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/wake-model/tokens.txt",
+      "bytes": 1928,
+      "sha256": "2d3f32311f9b692b964da3c90e830258d3e78e013cb0c992dbfb15cd5a1a71b0"
+    },
+    {
+      "path": "requiem-pet/app/src/main/assets/web-search.js",
+      "bytes": 2875,
+      "sha256": "aa2a4847ac66fb8887549938e4a8c2585daf1b22a284d95578b019d8294f16e3"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ActionCatalog.java",
+      "bytes": 4236,
+      "sha256": "da76e25f9aeabf5ba748bf4ff4d25d5384df68ed88a8289daaac03b49deae0f1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ActionPlayback.java",
+      "bytes": 2060,
+      "sha256": "634a164eb5ab9798adf72a4762d25bf7a0e17dc11ecde005b878a32b4fe566c9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ActionRules.java",
+      "bytes": 5479,
+      "sha256": "6ee9735b2eb6e957490b52784e3b9c757fa3f529d7272b7d6306c7b178923ad4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ActionScale.java",
+      "bytes": 668,
+      "sha256": "8e37f94a3d8b65b8e32681ea14ee8e08c92b55c2c702db2ea80fa253b24a79c2"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiController.java",
+      "bytes": 154747,
+      "sha256": "5879e85a20ab22ae4445b03439626bef142b0c6562ce35a74ceeb9c5fe3026b7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiEventStream.java",
+      "bytes": 4461,
+      "sha256": "c83b127348277580dc02a89a6f3f3ca7b85f36481745aabe7c7e2f996f17b538"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiFlavorBook.java",
+      "bytes": 5749,
+      "sha256": "c504c38ee6f687b53b2eb616dd5276ed4aef57e882620680d50fe4f23deb533d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiHttpClient.java",
+      "bytes": 4245,
+      "sha256": "53e8c36be38596a25bcfda6eee2ff4827ef32d162b98ad3c9e77d6c8668b9411"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiProfiles.java",
+      "bytes": 1160,
+      "sha256": "a36bf338012fa2c09deaabc7d29dd3611f97bdf949f8763cdc70ac411d189565"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiProtocol.java",
+      "bytes": 13123,
+      "sha256": "7b1758c8ae668501192a292ee375930b734bc3f3a2c261f96bd9dea19389f8ef"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiProvider.java",
+      "bytes": 692,
+      "sha256": "380c7ccfbdea7f1c0712e9dbc31e1e9fee1e226d06c63b5299ea3126aa1ae1e7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiReplyException.java",
+      "bytes": 642,
+      "sha256": "566d2e2ecf681582c68e4ab8e11cb0d07ceff299f5a2fa70573a07276cf65bf5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiReplyRecovery.java",
+      "bytes": 1835,
+      "sha256": "c53b0f93d40f62000e42b699b13df0bf18c8299a2bb1885553f958bfe3abc40e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiRequestLog.java",
+      "bytes": 1806,
+      "sha256": "8dceb42430496ed2f99d562ba9cfe2d5461aec4c514640220fd85cde244d00fb"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiRoutePolicy.java",
+      "bytes": 955,
+      "sha256": "04444ecfcba7027cf6d936302d21dc39dc2e3317965d847d08b9711728b699cb"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiSettings.java",
+      "bytes": 14361,
+      "sha256": "22e13ad7c212be243bd53b88608fd8d70b3c75b4c749db4a2a0b3148f2292809"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiThinking.java",
+      "bytes": 1292,
+      "sha256": "6d49fe75921f5b73ca8f5a2b512c3675b8ad1fc86f121346f8f7bc62ff0462c9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AiTurn.java",
+      "bytes": 2681,
+      "sha256": "a1801f44e9fe4ebeed95e5b0647b02cb1da5fecbe56082b02cfd93a702f7d6d4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AlphaTouchMask.java",
+      "bytes": 1263,
+      "sha256": "72889dfa4d80b44a616d7f28c62468ab87148cd659515afd6631795da44e9251"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AnswerRules.java",
+      "bytes": 5013,
+      "sha256": "3d1ffd49bd5a9b0412c8a6d4fd24634e68e502f036bf4b63197ea360d7ff693b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AppAlias.java",
+      "bytes": 3055,
+      "sha256": "b6d293ebeee61d01208f867f0c13070d49352857a32490e5bc1542443a8686bd"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/Appearance.java",
+      "bytes": 880,
+      "sha256": "ea36ce031d87dcab195153af16d0cf5774a258185c111f6052ac3e04330c86a7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AutoCheckCadence.java",
+      "bytes": 347,
+      "sha256": "8e7e742ffdee42faae979274e6c9438a24ca52dad9f9edce92104b616dc8540a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AutoWatchPermissionNotice.java",
+      "bytes": 1980,
+      "sha256": "b9fe1d501141f03fa574633c9c535467ecfa59e397ad2c3f73cd0b908243ed4c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AutoWatchPolicy.java",
+      "bytes": 2498,
+      "sha256": "4d9d2c6370db11f140807f5a6645055638727c605ca4cecd4a177ea543cfed70"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AutoWatchSettings.java",
+      "bytes": 2350,
+      "sha256": "38101e7ae4bec31e6364270e346b0d29a3659a7e09dcffdbeee2a081064c27af"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/AutomationState.java",
+      "bytes": 24119,
+      "sha256": "d25f8a9eb88ae3ded22fca33a6fccbd4b3ceed3beccdee913a2fbe078d4f7c92"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BackupSwap.java",
+      "bytes": 3750,
+      "sha256": "7b1fc3df398e10340dbc5e3b499c7fa2c8d4bf07234bc7c6287cf4bf0904deac"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BatteryReminderPolicy.java",
+      "bytes": 2972,
+      "sha256": "30c29a64f1ff56ca7917a3bad0ea8609a58dfb5a5348bb8e78ae4d09e98b6dc3"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BatteryReminders.java",
+      "bytes": 4014,
+      "sha256": "aa61d8c9930da24bd6a13ae82cda60d66b3e615590df79cf09469de09b9103d1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BubbleLayout.java",
+      "bytes": 1187,
+      "sha256": "53afaec22c61605ceef920445ef848a6e634474e834d585e2c3081cac9eb8396"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BubblePages.java",
+      "bytes": 1445,
+      "sha256": "b6267dee640523c490005252aac812c1487db387ddd7a20c2f472344558ec093"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BubblePlacement.java",
+      "bytes": 1320,
+      "sha256": "206012860efab3da0772b89f26162dd24fd2fedf8af5c7ff79ed076a2821100a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BubbleRotation.java",
+      "bytes": 1599,
+      "sha256": "8804ecb2d94c72457e0b4ca60e855ccb2414fe436562451b354492fc1d7be8a8"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/BubbleTouch.java",
+      "bytes": 362,
+      "sha256": "8ff6951363520151b0d41402c34def5245ebf16aa2ed7cc8b3d027602cd690ff"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CalendarFacts.java",
+      "bytes": 5102,
+      "sha256": "ee53040771396674a8658078d6c3a86e4751f6b00f2434de406c118ef3ce3d67"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CalendarSchedule.java",
+      "bytes": 11057,
+      "sha256": "31f235f5716ea3a06039ceca9fbe24d9b5a7163ec6d94bd5f0662e7b37e3828f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CapabilityCheck.java",
+      "bytes": 2461,
+      "sha256": "8cb6e4b9eb610e6406f1164222fb7b73b3c96601d444025a2c053621c0cbc1b4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CaptureCadence.java",
+      "bytes": 971,
+      "sha256": "928c7bfbe31a17317d2d126196b2b67cf0076163948b548fa46696ab9e409000"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CaptureFramePolicy.java",
+      "bytes": 230,
+      "sha256": "83ce21ba070f7a1405f8b83c430afceb8e066e2648f047d5e6d19ae6f37419d3"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CaptureSize.java",
+      "bytes": 725,
+      "sha256": "d9ae2989921e9b28b1e9c74fced18735bb3fe188a359a0c060e4a75127fa8113"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ChatHistoryPages.java",
+      "bytes": 984,
+      "sha256": "c45c088b0273dd60a417ae384a5eae1794ae43bcde2d8eac15bc2e504eae3916"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ChatHistoryQuery.java",
+      "bytes": 3599,
+      "sha256": "663e517d08286367492c30eaf04274132757b0197c26b6dace2c406023ca6ed0"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ChatLocation.java",
+      "bytes": 5809,
+      "sha256": "fd23d52f5943b8e35ab071cff93e02f87f73b4843133a9063a3ec4ab9de92a07"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ChatLocationQuery.java",
+      "bytes": 2064,
+      "sha256": "82c16120e5d32899c26403ef138751a488dd4fd695e13907c44d1fc336f9bb5b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ChatReplySpeech.java",
+      "bytes": 3117,
+      "sha256": "43a5d0fdfe8ea487e0dfd595c855ab6d982ef94172e0d4bda22fa81dac2dffb6"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ChatShortcutActivity.java",
+      "bytes": 2130,
+      "sha256": "4c00a9d70753446a5ee82097525ac84a593306234893d703849020725bf60441"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ChatTimestamp.java",
+      "bytes": 458,
+      "sha256": "bcbdf1c3d4d5d5078b320cda2351d52a2e60587fb377a4956189ef21ef8b1b30"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CloudArchive.java",
+      "bytes": 17330,
+      "sha256": "4f2ff17063354618466a7bd7a4e0e1671601cba565e0bc47f3e515b0efd60d98"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CloudController.java",
+      "bytes": 25867,
+      "sha256": "71e6de2247621d229ac76ec646bc35b6b119e258c30356ce9d0a8d256e05f74f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CloudPrivacy.java",
+      "bytes": 707,
+      "sha256": "1edaf21573b21e39dbb5bcb811dda651e0fb9faf714ebc19a72c1459df6bd006"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CloudProtocol.java",
+      "bytes": 9497,
+      "sha256": "d50145f24cdd9e74fca687af7bcdceb3eef6cb6a16a0233df2891e45df695dd7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CloudSession.java",
+      "bytes": 1730,
+      "sha256": "09dee83f92c89403c103457709abee391ca08a542876d962956b579b2d659481"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ConversationTopics.java",
+      "bytes": 8875,
+      "sha256": "5cd68064e222dd35e0140559ddc65f3bf9a70d79fb91396e42a8e6b5f558bf72"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CountdownNotice.java",
+      "bytes": 613,
+      "sha256": "15651460f2d2e3efb0c1c20e82f6571e92fa50eaa0806673fe2a683f9b416716"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/CrashRecord.java",
+      "bytes": 729,
+      "sha256": "92dcba9954fd950c18a9c80140c1ea9a5db878ff380dbe7f09d256cbacaf8d3a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DeepSeekSearchProtocol.java",
+      "bytes": 4023,
+      "sha256": "133845dce5a6448267e615b277040a63863d5bff001b2243e86b377020458a41"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DepartureDeliveryPolicy.java",
+      "bytes": 2012,
+      "sha256": "46c4db862e8284d32e1d84fda1befa11bb3ac6998d076839d78d5f48dfa8796d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DepartureFixPolicy.java",
+      "bytes": 830,
+      "sha256": "5be120bb9e5db05834b65980468dde1d15e6c5e6e6923537ff585d351567ae47"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DeparturePolicy.java",
+      "bytes": 1489,
+      "sha256": "dadf8f86afe0853664ca78f828a9ae858edea3e59d661d826b46934f74e23972"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DepartureRange.java",
+      "bytes": 516,
+      "sha256": "527e61caeb2ca26b05f1cf87eff7f772ddfb2e29ad17aebf9afd653ba81d5f59"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DepartureService.java",
+      "bytes": 19164,
+      "sha256": "a853da1b0f91cf755a0104e9d7d23155b67862fe6823e1a937a0d3087f462c70"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DeviceInfo.java",
+      "bytes": 9699,
+      "sha256": "4b1d8e293e1e8cb376cd49ada1abe05a92f16f6154ed05bc023940fb425fc00c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DeviceInfoQuery.java",
+      "bytes": 8587,
+      "sha256": "c526907c028dec8a88ccbf1052c361786ad775f2318bd6cbd48f29b5be3e4ba9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DeviceStatus.java",
+      "bytes": 6700,
+      "sha256": "ffdff238d1f53c243eca179ef8d3bcde01ac7273b473f0697d88cc23583f05e0"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DirectionalWalk.java",
+      "bytes": 1542,
+      "sha256": "99c456d09ea6ca3c4df3d1916bf2683813724b961b52ab3a3f775780da94e217"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DoubaoChatSpeech.java",
+      "bytes": 10182,
+      "sha256": "f76f3c161674778604b4f892344949f9c220a80ebc906f34f182bab873e7c342"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DoubaoTtsProtocol.java",
+      "bytes": 6734,
+      "sha256": "fe5e92b5ca6ab61ff1708250e3c19b70696f876596a9fe51adddc17403ca264c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DoubaoVoiceSettings.java",
+      "bytes": 4904,
+      "sha256": "ddbd7afabeb71601964f9a6a60127735761246d051c90d8189b19902bc21142c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DriveApi.java",
+      "bytes": 16806,
+      "sha256": "c870af58dac95e62f80b99c132a732cd344dd58308c5d0efe7ff1e773fa75976"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/DriveMarkdown.java",
+      "bytes": 5660,
+      "sha256": "0ca227910e1df6337a3cd3c9a663c3ce312de5157628b920aed6cc0ca4e59129"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/EdgeDock.java",
+      "bytes": 6036,
+      "sha256": "701d78b9ce6668cbf3051a5b550f6e5a1a07bb4971e746c93a13a5f092c4ef6b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FestivalDates.java",
+      "bytes": 7120,
+      "sha256": "267f203615f5721b6f69edb09f6425eb0c07d2122897ec314fd8bbb0ae8e4435"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FloatingChatWindow.java",
+      "bytes": 39793,
+      "sha256": "2177a8015cd5e70e2952d5f675da9429016a5fea31c04fd2ba421bd16e40744e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FloatingComposeLayout.java",
+      "bytes": 742,
+      "sha256": "dc12f2460ad18c629f161869bd95245d8178b9f80f93c3e40a4591d144cb28ff"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ForegroundContext.java",
+      "bytes": 3492,
+      "sha256": "a1dcbe1861a604303c1dba53375b7cfc75e0a73960fa71a5b8bb035d672b342e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ForegroundEventGate.java",
+      "bytes": 635,
+      "sha256": "6b83d0fc2cd1859e313db631eaa62eee3a1b0d2853f99339497de7292c39d7b5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ForegroundReadCache.java",
+      "bytes": 1142,
+      "sha256": "380de2f227688a7bf78b9abd6daa22422efee4277c76a99e60071a8419814a83"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FrameCache.java",
+      "bytes": 1424,
+      "sha256": "47240f89ee1f98573c3439272e155fc08b88956d105c78fe1887da2ab27cd60d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FrameFallback.java",
+      "bytes": 682,
+      "sha256": "cc83f8a0c2a0ba7ceee848c369ab6a3ba5be81b18ab561ff9e7fdd618f4120d9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FrameLoadPolicy.java",
+      "bytes": 1015,
+      "sha256": "18369f04c61fa3d81829411e49e7e612b65f60b17867390c6a897fedbec70aa1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FrameSignature.java",
+      "bytes": 2603,
+      "sha256": "e3198625cdc90c28e104a17a57df70237f9a80d48a237d800df87d533e6da7e9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FrameStore.java",
+      "bytes": 19504,
+      "sha256": "0932daa9d0b3b813c6237ca565b2ad54588628a18bbd77c14c233798921a650e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FrameTiming.java",
+      "bytes": 1164,
+      "sha256": "5d0fe8321f7b9326f72e3d1ea838f538a6569bb8e0abe1b8b3992c05466d9277"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FullBackup.java",
+      "bytes": 12670,
+      "sha256": "7d27a2f6f8649e6d5e1e21a33d36a5255a57b8f8fab38c351a4e9b971d1e14e5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FullBackupActivity.java",
+      "bytes": 8856,
+      "sha256": "aa0475c94d1d7b650a935f2096af8e6886af333fdda70cb4ed0985a7289f4f56"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FullBackupArchive.java",
+      "bytes": 11207,
+      "sha256": "6030e61e591e5c6ff5d3d947fc6261a3fb0ebd2bbfea2f98f91c05b9d1e7270d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/FullBackupRestartActivity.java",
+      "bytes": 906,
+      "sha256": "99360c3aa3eb2764a67b14f0a871c896e9fc82e53896790fe41216cd47f800e1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/GameNewsGuard.java",
+      "bytes": 2777,
+      "sha256": "c66351bb90042ff452cac944ce8677010996c6e96c4a3427c3342faa44f009db"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/GameNewsPolicy.java",
+      "bytes": 407,
+      "sha256": "20b4753c77af883e844a62626bef77aba1ccb242f2ea2afa58942d0758790ee8"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/GameQuietGuard.java",
+      "bytes": 3801,
+      "sha256": "bb4b6a3abac9f30c78d25e3540e141fcbe016a93477f776f0e094f79291cb7e4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/GameQuietPolicy.java",
+      "bytes": 1621,
+      "sha256": "1851b19a387c49d5b897608558fd3a3e6d4bb77a9bb323ee28b1a9b530f2424f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/GifImage.java",
+      "bytes": 5936,
+      "sha256": "a6e77db165d00f06f7e4c6f704fe4e8b42941f7e9ad6345e27f8f848a59a2e6f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/GifPlayback.java",
+      "bytes": 397,
+      "sha256": "17f233e4ec64f97099ed849f3459e28eef191155b4407ff934acaeb84f888607"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/GroundedOpinion.java",
+      "bytes": 1315,
+      "sha256": "2503a6f2bfc504e8e8568ecbccbd277328aebe7e8129094c56c8db5f47a0e3cb"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/HeadphoneAnnouncements.java",
+      "bytes": 13703,
+      "sha256": "a00307c635ac4b404e29c58198d00f5acfed1b78e62c137a61cab9e83b34ab85"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/IdPhotoEvidence.java",
+      "bytes": 671,
+      "sha256": "c9fedb376114cc91bb74bf86d7c7f783219822d8ad54d81c479b0658ca69200e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/InteractionPriority.java",
+      "bytes": 571,
+      "sha256": "0bb6be7d6d65b9bc34ca129b498f7aeff13ecbf757f51cbb79e9d494c822379c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/IntervalValue.java",
+      "bytes": 1207,
+      "sha256": "bcff0d4f5fc390c394ba4048cc4d9242e85b0289c05d3c236cbc98637fcd4af3"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/JsonData.java",
+      "bytes": 712,
+      "sha256": "cd90fc6282ec817753c4d9eab87c66dd94565ff62edadd33d088d900ea2f87bf"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/KokoroVoicePack.java",
+      "bytes": 13952,
+      "sha256": "fd987d24df38936e67297b7abd2e7303debe0ff70a557840d07519eff3b78140"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/LifeMemory.java",
+      "bytes": 4201,
+      "sha256": "93fdac8cad96d95cd65fc61cce1ccfd928cad498e80a988069e8b1305f56ad12"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/LocalCommand.java",
+      "bytes": 361,
+      "sha256": "6c28493ba48ed124589275f494c1bc5677f5f6e89a972e48158862b1c807a9de"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/LocalSayings.java",
+      "bytes": 11451,
+      "sha256": "cdb15c94172a1430bb7d1195248b7d33e8488c0467dee384a1d5782157d11da2"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MainActivity.java",
+      "bytes": 93500,
+      "sha256": "2a35a3030a98ac5e36dd16882073f703260efdc7e2eb0cc452ebb05383526027"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ManualPurchase.java",
+      "bytes": 2106,
+      "sha256": "95a8cc998860767b1fcbc785e87c154b7eaac000d706f2d467d36b52b011f9c9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MemoryAutomation.java",
+      "bytes": 14515,
+      "sha256": "05799f82868aaf64d97961fed3d4176072b635fea2185854ea652c73ac224353"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MemoryAutomationJob.java",
+      "bytes": 2800,
+      "sha256": "e3c7664296ca1affdb093a64f270144f87e6d442fcc76e5837674a3ae4405735"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MemoryAutomationReceiver.java",
+      "bytes": 894,
+      "sha256": "215cc399c1d7f906297c57ac2a774f8c77ca4b1aafa15571354d591a89ade9b4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MemoryBook.java",
+      "bytes": 26486,
+      "sha256": "0766604c161493d687d19543742599bb7f04b85a8fdfba9c9b2dd5994fcd129e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MemoryCorrectionPolicy.java",
+      "bytes": 4155,
+      "sha256": "e12a1b1e83653616a9f222fc3263572a80a0856853f1aa3a1985f47a1987671f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MemoryReview.java",
+      "bytes": 10918,
+      "sha256": "627fce7f05bfc6732ad9717c4b8bc984dfbd91beb2dae0d997f7650f2ea0d651"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MemoryTime.java",
+      "bytes": 1847,
+      "sha256": "129575b3eaf82f7e90e465cfc63eb8ce503e950b1ebf20e60b20ae3a415dbeb9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MessageDeletion.java",
+      "bytes": 1686,
+      "sha256": "deb1ec9cc77ed36d87f3638415a902a2182970a75754f2be008d01cc3bd883b6"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/MessageGroups.java",
+      "bytes": 2929,
+      "sha256": "e45a5ef703e260c883b9d7186aee60e413b472bc4548c7a6eb1b0ef8e0424f3b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NewsContent.java",
+      "bytes": 2252,
+      "sha256": "9846e029f0666b6a3fcf76132e6ae2937c73e718fee84eae629b88746951fd0f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NewsFeed.java",
+      "bytes": 4994,
+      "sha256": "ef323b8ec41ddc8f61fb23daf98f89b0a13ebaf154aea5eeacca5880f938a775"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NewsReader.java",
+      "bytes": 6174,
+      "sha256": "c73a017cdbc2e5637c5c2ed29e71d9c23294e40ae891392ebdc0b6f31a67b02a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NewsRotation.java",
+      "bytes": 1579,
+      "sha256": "288d5f73f33e55dc975ed98d6fd6b00de5f7543b2fe0061b9de5228f78bdcd4c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NoteFolder.java",
+      "bytes": 1451,
+      "sha256": "60ff72dbfada507a735ffb06be923d18c5faebba3073d4588887acbc28de2fe5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NoteProtocol.java",
+      "bytes": 9872,
+      "sha256": "6b472333bf1556329eb883905e5bff186030f7fbb503dfc1b6b60edffb249eec"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NotebookQuery.java",
+      "bytes": 8695,
+      "sha256": "fb89fde052b0e8a6ff65c6a226f92833dd8e9e204fca62b91f08df8ef70380b1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NotebookRecall.java",
+      "bytes": 7931,
+      "sha256": "21cf849e9b2b4db7bcfcc37b870ff41a448a9944c97db424e18b16599da93b06"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NotificationForwarder.java",
+      "bytes": 9316,
+      "sha256": "1f1d67c1a8cc3350b097a44968c0be1df0e4f00cefa4f456fac18227ce8323d7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NotificationPolicy.java",
+      "bytes": 2356,
+      "sha256": "9cad4392f50cc6030678ab9f1f7876c6528f0efdae0bcbb0ea5987e5bb5ab956"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/NotificationProtocol.java",
+      "bytes": 1104,
+      "sha256": "28401ae8d929f93491b10d0ff202d2514134103564d6e1ed7b97471ec88ae919"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OfflineChatSpeech.java",
+      "bytes": 15609,
+      "sha256": "5383ef4c8225bad472666a4b10f5219a72cbb1863a498db82c7d624d2cdf03f2"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OneShotScreenCapture.java",
+      "bytes": 10389,
+      "sha256": "33de1695bf9e63f14fadd01eff9c8cf7a352c736380785ae2d2d13c99d0c6cd2"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OutsideCameraActivity.java",
+      "bytes": 29399,
+      "sha256": "bdba2956dcc0bb9c096cd940d1172407150670a1c59c7c59287706b3d4e04c90"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OutsideFrozenFrame.java",
+      "bytes": 937,
+      "sha256": "1be8851e06eb97c83b06dfbda4c4481fe9873370b5ac312c6e1f026c14de9655"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OutsidePolicy.java",
+      "bytes": 1260,
+      "sha256": "9f589024dd0bddf9645f7b51f5e3f29e6b605b0134db18511b67a0e14862d2a5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OutsideVisibility.java",
+      "bytes": 451,
+      "sha256": "958a47782f92552d410a721254b9793d35905befa6805923ef3a94e4812946e3"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OverlayCrop.java",
+      "bytes": 1884,
+      "sha256": "b880d32371554d7e369ef817ed516902ed0b67fe58a126a888d0c53061e616df"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OverlayRecovery.java",
+      "bytes": 702,
+      "sha256": "3a90cb7f4c4c840a006a80577bb2bb9c00eef4c2eece03bb7e02ac7cb77f4094"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OverlayTouchOpacity.java",
+      "bytes": 497,
+      "sha256": "69280d61a81ff4f3e7e607b230f6610846289f0ac82944df00bcfb2ef0546a78"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OverlayTrace.java",
+      "bytes": 798,
+      "sha256": "aa2e27d12c5d245a321e43f286b66a761b927e666997fef7040bc6ff721a1333"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/OverlayWindowMode.java",
+      "bytes": 259,
+      "sha256": "e7be6c2ce5985e082a0882e989bf5f154481cc81923de6c31423489e12c6afc1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PasteEdit.java",
+      "bytes": 808,
+      "sha256": "e605bff5e813379c3a4281679c8b172076011d56691cc29462febfac69f21b24"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PersonaBook.java",
+      "bytes": 18400,
+      "sha256": "5cc9c943f597dd974ccdf5fcdbf56526b2b30b6d69f308e144d24faa5458ae9a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PersonaObservations.java",
+      "bytes": 5321,
+      "sha256": "8148099f3fa8e5584911764eb762243355653319df19f59db8b209a24a18d3a9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetApplication.java",
+      "bytes": 1484,
+      "sha256": "f4510ebf210cfdaa1ab6a6cc2acdb19d10feee5cc929e57ffe7ffdab90aef561"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetGestures.java",
+      "bytes": 5029,
+      "sha256": "9237e0350b61a9b221e532732cbcc0c1e2c1184215d63adb8e37b59c12347e36"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetNotificationService.java",
+      "bytes": 1685,
+      "sha256": "4147bee0ce4578a031b95dc17fc73453e761cfed7523843c2b4549c3f497e317"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetOverlayWindow.java",
+      "bytes": 4418,
+      "sha256": "480002a5eb8c82393310a548b35cc79772a07d95e1dab04f351e00a6b1e11b7d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetRepository.java",
+      "bytes": 21400,
+      "sha256": "7fc7d34b69cbc08500c9c5fdea5dfe6e189fb1ab938539733163626f019a2af9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetRotation.java",
+      "bytes": 1344,
+      "sha256": "3af37d46fbddac05dbdf9bfada2229564c9a09733479fee06b3b980de870de11"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetService.java",
+      "bytes": 64645,
+      "sha256": "8d1b1739560b25d4f9e164e8eb8f3a8d706702ade2d444b7ecd1551f22df01da"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetState.java",
+      "bytes": 3069,
+      "sha256": "ec0b33e2cd75185ebab5eca597b0f9e6a47ffa9486852baf2e3bf2a7839892e8"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetTheme.java",
+      "bytes": 391,
+      "sha256": "c3405eb69ccf042ed19be69686d26290fe4b4ca8f60d1a348eec57b2626492d7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetTimer.java",
+      "bytes": 7898,
+      "sha256": "1a5df0e1637097a8a048d089077adb18bd4608468a83a4fa8f904691ff234b5a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetView.java",
+      "bytes": 48020,
+      "sha256": "59f3a01f8b47bc6b4cc6c0b3ecbbfa8f6cd6efe1dc5e3be50484d5851e16ad36"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PetWidgetProvider.java",
+      "bytes": 5889,
+      "sha256": "b7ca91ed6311d0626522cc2b7d514a8d38c7432a70b7e01996bad7fd49370aff"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneCommand.java",
+      "bytes": 7222,
+      "sha256": "369f643c0119cd140234bb6ffe1e7350a3fe28764adbe871ee6210cc5484f21e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneControlService.java",
+      "bytes": 35828,
+      "sha256": "74571f8207499719b34ef8c6e58c102878d450113ce7266d0cdd2d4bcadb9e99"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneIntent.java",
+      "bytes": 4299,
+      "sha256": "85939b1ce95b23f8d0db5de8c739fda7ccd77c00e03d308815ba402f00e0640f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneOfferState.java",
+      "bytes": 1344,
+      "sha256": "d08648fe753cd7750f379f72c2714d9f59e09989027d372f049e7ad20a67bf35"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneOperations.java",
+      "bytes": 6923,
+      "sha256": "c42a2926426fd71a8d3c6a2c8bb0e400271d7a28773bf6ff3cd1882f9991530e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhonePermissionActivity.java",
+      "bytes": 1934,
+      "sha256": "74c074ea3c2180d836e281b36b2321c4bd480a4897f00ed917543a6a72ddd730"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneSettings.java",
+      "bytes": 5647,
+      "sha256": "0bd8e1e4d2ea2abf9c73d2a4a74b745260f9357cf6632f07ac81a884cbe0d0b5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneSettingsNavigation.java",
+      "bytes": 5045,
+      "sha256": "167dc8038e7b632d3fe74533aef8a559d25fd8d35798974ebe2b968aa3383a4a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneSettingsRequest.java",
+      "bytes": 7635,
+      "sha256": "cf5395176d18429d4172892e4fbf610a3a85a5dc12cfd4a4db0cbad7b6969e61"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhoneSwipe.java",
+      "bytes": 600,
+      "sha256": "8f427e499c0a5d2265be7a8496a069eb239ac025b12055d90d9cdf4fc1cb58af"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhotoPermissionActivity.java",
+      "bytes": 1481,
+      "sha256": "d1e9b0e7ae645cf359cc3a8d6fe145e27ab308c5176fb7a5c18af2eff77ed65b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhotoQuery.java",
+      "bytes": 3523,
+      "sha256": "499c51eeb3f83549d30e782a2ff6da22f75e78941956bab05d5251dbcaa8b59f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhotoResultBuffer.java",
+      "bytes": 593,
+      "sha256": "e55b12a810b98ccfaf8d7fd6f495385fb26ad7072bafece2d8fb150459a93899"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhotoResultsWindow.java",
+      "bytes": 13565,
+      "sha256": "e733a730e7e73d9b5fd819c8abb1ccb5c7c091eb4e1f55665b0b14705d9c53bb"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhotoSearchEngine.java",
+      "bytes": 10013,
+      "sha256": "3d27a1b04787f964c1c0a59a8498b0d9516cb01ee9c477def72c327fcfe72dca"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhotoSearchHistory.java",
+      "bytes": 717,
+      "sha256": "af56571794d9c5f0e9ec01f8c8ad07d66adb48af0a14a84413ffc78b9535c1cb"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PhotoWindowBounds.java",
+      "bytes": 273,
+      "sha256": "c1218f38d13bcbe0c19d10366e6d2ab653079a1777f9d3a0a7ee49ed3519f433"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PlaceBook.java",
+      "bytes": 5400,
+      "sha256": "9b1ccb02f6fb764443d29bdf2a58e08b97f2e23684dd16df84e05e91d54994c4"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PlaceStore.java",
+      "bytes": 2316,
+      "sha256": "28b4d927b1b0c1cd5296a2bafd03d1422cf90de201904cebb53752c6cd475734"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PlaybackWait.java",
+      "bytes": 1318,
+      "sha256": "2e947535e27ae12ea954a86cd7dd7368fa8555929d15557d02d1da39ae32402f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ProactivePolicy.java",
+      "bytes": 1176,
+      "sha256": "285f9dcde8230eecc6dbbaf7f28787f02b2dc9e51bce207bde8034d97dc52f3f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ProactiveStatus.java",
+      "bytes": 3303,
+      "sha256": "8c4107f9bd4406fc32d4575e557c9f76ba6f80560a28d9b72924a9bdf7ab3da2"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ProcessDiagnostics.java",
+      "bytes": 1378,
+      "sha256": "fc20d04722d47349da14060a013e796e75e2f4ae536220d38d7c6d2ef666aad8"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PurchaseBook.java",
+      "bytes": 10411,
+      "sha256": "d057e26ae3916fe5e5ac487e7636387917856d639cdd205b7debcbf61814820a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PurchaseObservation.java",
+      "bytes": 3027,
+      "sha256": "44d45eecbcdf262a1426c1cf86f3519e742d1f1cc49e9c323368deba8d14ad7e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PurchaseProtocol.java",
+      "bytes": 2835,
+      "sha256": "10f6cbfac52099f86b2eeafabc7420c246f997bf23a9f6bdda47d8afbc54dc50"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/PurchaseTrail.java",
+      "bytes": 9762,
+      "sha256": "97c898d6c84968088f8e306e71bd42477639533a5d62c11de724eb13a5f0b0a2"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/QuickCaptureExpiry.java",
+      "bytes": 548,
+      "sha256": "500ef7a6ec79f4afad63f63c43c85086e6f2a2b03a93554dc7890378e34bd36e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/QuickClips.java",
+      "bytes": 3449,
+      "sha256": "d98961bcd0ee638b3a0b9ead725f18ae50d75006a420e2c6bf50f4e8bf3ef945"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/QuickScreenAsk.java",
+      "bytes": 949,
+      "sha256": "77b9ad3cff21b2dc7e0a85b3aeb8c4d74d5808cca50dee1770f5472e88ebb22b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/RecentTaskPolicy.java",
+      "bytes": 2819,
+      "sha256": "a3f3299b90e516deaa1adacc240c3439c5c9aaa262c3f3d321b9fa5951a99c87"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ReminderReceiver.java",
+      "bytes": 913,
+      "sha256": "f3319692b3db2a5bd6f820fe6ed1153de8a2a3994160d67273c2cb2316251c3d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ReminderSoundService.java",
+      "bytes": 3313,
+      "sha256": "9e0d38d45d383a64f62a443bf1d80ebe6ee5233037b3f9e27bebf480c68c4c45"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ReminderStore.java",
+      "bytes": 18159,
+      "sha256": "3db2281c243d8171afbba600a33fbb52c3d73401cfc4ff6af634710f0b4e700a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ReplyPresence.java",
+      "bytes": 526,
+      "sha256": "6a19f073b1328b80e6581c17bd9eb54268acd91e5191287f5f44a2cbf0524869"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ReplyVariety.java",
+      "bytes": 2312,
+      "sha256": "20ff0669c3fd97e791653d13ce3d6ef77d74ce95158ed83f025dd1f9dc9367e2"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/RotationCommand.java",
+      "bytes": 942,
+      "sha256": "0acfe10255da1c977fba066841bce679a1a771f5d7ec67ced70b70cc197272dc"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/RotationControl.java",
+      "bytes": 2110,
+      "sha256": "04ee3925edc9b8fac914312c81b00b27a6fedb5aa3c9b6cc386527f63c755dc5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ScreenAttachmentPolicy.java",
+      "bytes": 960,
+      "sha256": "f1aad158861b4ad3ad91867d40c848ef6e7f3316fc4b1c8106535b4d0bf955a1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ScreenChangePolicy.java",
+      "bytes": 3065,
+      "sha256": "154052845d959379b5afebdb2ac62efaa0d479bb9851406bc04e9c128c88033a"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ScreenService.java",
+      "bytes": 25518,
+      "sha256": "35c444c7e813f608d0b1ea4b1c33137d494e7ba97a994d3f7c64b165d0349081"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ScreenShareActivity.java",
+      "bytes": 4067,
+      "sha256": "be8f8be853d8fc35aab0178de1b64caa55d9071ce0ea4d8e7a9f9852d5424bf0"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ScreenWindowTarget.java",
+      "bytes": 467,
+      "sha256": "3398cb7f031af3fdb91ced661f6daac021d5e6aeef93f8eb44ce76b924a24fec"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ScreenshotPixels.java",
+      "bytes": 1297,
+      "sha256": "5155f42519249e4fde30dafa34abbb8d3288e79c9d044e21118f4b0c0cb99fa1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/ScrollableBubble.java",
+      "bytes": 2547,
+      "sha256": "b3b87b5961a9c547d181ce2fab33832702ec186e53246a967cd29a4be0765241"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SearchAnswer.java",
+      "bytes": 754,
+      "sha256": "f0ee4f9dc011a575aaaa37dba48445dd30131db107c5d468d62e44e0a27c782c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SettingsDefaults.java",
+      "bytes": 1225,
+      "sha256": "e6568e68bc964441a20ec922202b7f065b63536c9e0f25864bf0ff331a7e9d4e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SettingsUpgradePolicy.java",
+      "bytes": 1284,
+      "sha256": "0790d950f33bd8e1bd6b8acda1ade7df04b33a70a8cdb882a04941f081473e26"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SharedAsk.java",
+      "bytes": 4097,
+      "sha256": "360f7103b447d074839ddbb20dc4695eab1dbf8cfea1750e5b983605b071ea24"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SharedAskActivity.java",
+      "bytes": 14443,
+      "sha256": "cd6d971f20305b7446b077fabcda2e916aadd1d354f00b5a80f0965f94375e93"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SharedImage.java",
+      "bytes": 3471,
+      "sha256": "ef52bbf9bc11062f9d9da37eeb60ff7bc9dab89d092de63658e472c23fea2d7c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SharedPageReader.java",
+      "bytes": 11373,
+      "sha256": "4f715b7cbc5dc677f05b50b5ab9fb9b28610a88e7e3a06b59f2e4510ca21e231"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SheetDecodePlan.java",
+      "bytes": 963,
+      "sha256": "81b0c3a2ace09364b6c5c460a23d8ff6918ae4fac4016ab86f92ff5ed9ebb589"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SpeechBubbleDrawable.java",
+      "bytes": 3222,
+      "sha256": "2e6772841444967733abd729359b9a0ff99d34166350a88f76af12d648363688"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SpeechPlaybackState.java",
+      "bytes": 3065,
+      "sha256": "09917400221f20885c20cb3983eefd20fe52bd8889736fe3ed6282f5b400c848"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SpriteBounds.java",
+      "bytes": 4076,
+      "sha256": "9b4b9380d9a4b7a0272e68a631521702ea274dee01ef3cc9a321b2a64b264790"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SpriteImportDialog.java",
+      "bytes": 4005,
+      "sha256": "7ee39c4f987e06294d52a639e7834e6095bde1eecf9036bb3e4d72f7e6d1196f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SpriteLayout.java",
+      "bytes": 2571,
+      "sha256": "d0515f185361fd8c79eb764a489aeefd28ccba42d74805960d9c34ee4d336b8e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/StoryBook.java",
+      "bytes": 8194,
+      "sha256": "3d476c32f496b3573fb410177b7b6b6dc8dd0837ad8c5483d8f5224f30cd340e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/StoryStore.java",
+      "bytes": 3980,
+      "sha256": "fc25353c3704e7102aa402132656305d7e65170cf4c6f7a4b7436b48b92255ba"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/StreamBubbleState.java",
+      "bytes": 599,
+      "sha256": "6e9ed3ea93abd1b4f020ead0d6ad83772b938122d0d7d1972f3ef583f8544e87"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/StreamPreview.java",
+      "bytes": 2491,
+      "sha256": "5ed83443576d79a5cf3deba10d377ef470c65d889c0742e7480b5e50de3c19be"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SystemAssistant.java",
+      "bytes": 1719,
+      "sha256": "4a2bb25fa166ec6c601a7397f9534acd6704eee4f2180f981176de1ee3daf176"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/SystemTimer.java",
+      "bytes": 2685,
+      "sha256": "4269158010404b03ea1eebda65cb86132b92b6c3c4d53ac061321d6eb731dc44"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TaskBook.java",
+      "bytes": 6434,
+      "sha256": "cd1b97ac7b105c132ab287d8f7554572182be23fc75a30f4a14d3fb6c578e197"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TaskCommand.java",
+      "bytes": 6680,
+      "sha256": "0030611d9a27e7fdc9027352f5e6bbc7ed15d0868b9ad9b6a15de8f7e8697a04"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TimerCommand.java",
+      "bytes": 3539,
+      "sha256": "9f0560dc1f9ddd20bc8096d2219649aef9a0513c5ab5a3e97cfcbce5a9b7933c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TimerReceiver.java",
+      "bytes": 695,
+      "sha256": "85a7bc2a85ec2f69039f4b30b501dc30ed7fb7e8c1bb78b35a9663ce6b37efb7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TimerSound.java",
+      "bytes": 2398,
+      "sha256": "2ece670109ceda9c28a48fc85c223cd6ed01892f772aeff1212416c06fdb3c12"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TogetherWatchActivity.java",
+      "bytes": 2365,
+      "sha256": "08444000b70c04e68369bf426f872bba5ca979a24e5d9512e690a367a72e525b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TogetherWatchPolicy.java",
+      "bytes": 6337,
+      "sha256": "108248e188e3b38271da0a6f1dead80bc094019143173c6a9f863971b5449de6"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TorchControl.java",
+      "bytes": 2011,
+      "sha256": "2832333fda6cde96c73799589ec1904e296639c309fe91f8d097dc1d25dae34b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TouchReplies.java",
+      "bytes": 667,
+      "sha256": "2da8ec9c7ef3f2fa1831dc666fbad32f6e7a40c1e9a3541a2df2c53ef4d3653d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/TouchableWindowRegion.java",
+      "bytes": 3183,
+      "sha256": "b98c7ec9d7deb6968a750579dc9bca5a9c9d3892c592d280659f7759e5163f4f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/VoiceAssistant.java",
+      "bytes": 20274,
+      "sha256": "59b93385f81779d2dd40a4e727d5deaec7208a947f375c99af8fae9dab8edad8"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/VoiceCaptureActivity.java",
+      "bytes": 14079,
+      "sha256": "6e60f8a668e511e4d39b2be2443304dfdf2514d8694029917e55b22268e6c173"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/VoiceScreenRequest.java",
+      "bytes": 1755,
+      "sha256": "74baac869e2668d9ecbef17e739c6e13a2626581ac5de3f9dee405193e38e983"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/VoiceSubmission.java",
+      "bytes": 402,
+      "sha256": "f3f196265ef2691accd85abda26d8a16baccd351570bd14d23137aa97121e7ff"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/VoiceText.java",
+      "bytes": 3403,
+      "sha256": "c22584c28d96e90be913573714b9550dfb2b0631d7bbf67fe3315532eb53b544"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/VolumeCommand.java",
+      "bytes": 5908,
+      "sha256": "3776eed673d6f1f935bdd85f672686bab7a4b19d5c629d0e0e496dc213ff4938"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/VolumeControl.java",
+      "bytes": 1465,
+      "sha256": "4babcd2d91d468b5311a22e18471ba9f96eb68ca56dca6de6313138a5317a7bf"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeAudioPolicy.java",
+      "bytes": 1473,
+      "sha256": "8dcce578cc654fc04f4a8a7e3059ec733446e8f5116d3afbdcfd296edb449756"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeAudioRoute.java",
+      "bytes": 6798,
+      "sha256": "ce0998b5038078e5cb54c978acf3e4afcb1bc0b1743d1cb9aff50b0f0218c5ce"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeGreeting.java",
+      "bytes": 7861,
+      "sha256": "963d6024b7916b79b85cacc84efaa884c620044e04d835edee613d85499cae8f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeGreetingFlow.java",
+      "bytes": 1137,
+      "sha256": "d8cd33fada83c7b21f404780097ff47e69e2de8faa0b73c72d389386ce87076b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeGreetingVoices.java",
+      "bytes": 954,
+      "sha256": "939f101bc49bda6a043c40d2558896287d619f490bb1bf582a43a8d7d2ec2eac"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeModel.java",
+      "bytes": 6456,
+      "sha256": "941e37b4aa433fa5637de140509315484b9e8073a07882fb7057f77a6a50280b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakePolicy.java",
+      "bytes": 661,
+      "sha256": "0c04399b1b5475d94010dfc19ec8568d2e48a4b57e5f029ab9aef7b670e6af15"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeSensitivity.java",
+      "bytes": 758,
+      "sha256": "efad7197826328e2f02a201e8e37548792ba4bc932983bd1da75fa8f8b93d4a7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeWordService.java",
+      "bytes": 16660,
+      "sha256": "3d6dba8d154a7ea618d5e000b28bd973718118073fddf00b697e57fa2685d131"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WakeWords.java",
+      "bytes": 3954,
+      "sha256": "da5157371c7dca24fad53c1b61ee1558adcbbdd6a3036acdaa081190cd87ea7f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WalkMotion.java",
+      "bytes": 608,
+      "sha256": "3a35b4346f789f560c10dd35079525ab82ef2cb4c6bc935b04bd54da53b62e1d"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WalkPath.java",
+      "bytes": 771,
+      "sha256": "2af0541f806f5535d5119dcab4eaef7f4f4f733b2df1e6688affdef74fd1f76b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WatchCapturePolicy.java",
+      "bytes": 1329,
+      "sha256": "1545cb91706e695762db52b2c9b5bd8f83c871e8bbbd5e22f18df93302d9d240"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WebSearchClient.java",
+      "bytes": 3949,
+      "sha256": "69c2bc51ae4952832dbaed35fcd761f0eb1c852d08701b0a82701cff8825bc2e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WebSearchPolicy.java",
+      "bytes": 6308,
+      "sha256": "5d077f1ef41532f1e070dfc290b42248537e37960dfe3ca2f0cf0682e616c8b0"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WebSearchProtocol.java",
+      "bytes": 7429,
+      "sha256": "914b86aa36eec878c6accd105054194a735b024bb6c3a408d2cd73898e1c756c"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WebSearchSettings.java",
+      "bytes": 4034,
+      "sha256": "80923e0968334a169056c8ea7f9ccfef7b5e07fbcbcf7af1eb0fdf764d212737"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WidgetMessage.java",
+      "bytes": 663,
+      "sha256": "9e790957e7e7ad8b6d8b5f74f4212dd12a280c3496d836cce7df07e9d3757d02"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WidgetModel.java",
+      "bytes": 1371,
+      "sha256": "1051fbfff5d8d2eea6036a311b66e0928f879f16fbf0dd30a14625591ed576b6"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WidgetSupport.java",
+      "bytes": 2731,
+      "sha256": "e96f57b7c5504110e958a3620ae0c02c55d71618b98ba72c5f2f3b23dfff8bdb"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WidgetTheme.java",
+      "bytes": 518,
+      "sha256": "8aa5397b20f1746902a267089c90085f9bc4ff8d920ad9c944e22c8e57ea35a1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WidgetThemeReceiver.java",
+      "bytes": 1689,
+      "sha256": "cc917a17a2cce61dbf196cb52fe00667cea4e57f21da8b6bfd9f637fca1312ef"
+    },
+    {
+      "path": "requiem-pet/app/src/main/java/com/requiem/pet/WindowMovePolicy.java",
+      "bytes": 999,
+      "sha256": "d8a144e8cc6f131322d2e4479813a5ea1df391fd29f26a49d1c8e68827daee28"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable-nodpi/app_icon_wink.png",
+      "bytes": 2061758,
+      "sha256": "29604242d37babcafd8c624ebcd72dee583e5e8d5ac711041416de2d8fe711ef"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable-nodpi/widget_day_scene.png",
+      "bytes": 3358219,
+      "sha256": "5a5c240b3cc5e6c11cb04030cecd7682b6e3f285b0e8c25ab4f81d6b71f1addf"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable-nodpi/widget_night_scene.png",
+      "bytes": 3435420,
+      "sha256": "38d0468e7f268b5ef12039ffd03b90b80d7ffe7e2b314618f583e7d2b08814b1"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable/app_icon_foreground.xml",
+      "bytes": 233,
+      "sha256": "573700e2fc60d57e27c1a2aadfed9f07eaaaade9204c52269f7ce18e0e418793"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable/ic_pet.xml",
+      "bytes": 540,
+      "sha256": "1c7cb018e93d071bc14145537ab40ca3e0afa8e174b13586835b70366330ebcc"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable/widget_background.xml",
+      "bytes": 191,
+      "sha256": "af9693ebafec1261f8c6b3bb235f22c962ff062be89803db9ae8cb39fed2d3c7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable/widget_button.xml",
+      "bytes": 233,
+      "sha256": "f12b41bbededb2471a331f5963cb17ff22531736ed4a05dcd3c9ec2fab6d2b23"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable/widget_button_night.xml",
+      "bytes": 237,
+      "sha256": "b1fef71846b80e94f8cc5a98fe9a9ac11ae0e495712fa2c0e83b0b7db6dcd274"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable/widget_speech.xml",
+      "bytes": 438,
+      "sha256": "ec99680d10ee1ba754a57b06e1a926963260020541e72cebfbd7c0695dad9ebc"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/drawable/widget_speech_night.xml",
+      "bytes": 442,
+      "sha256": "a80c27d4ac0c2a03da87e00e7f6b912098c5ad003450fbc0debbc47dfce04b72"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/layout/pet_widget.xml",
+      "bytes": 2461,
+      "sha256": "77cd3911722d7a9fbe13d42b9622a99ab14d36b304328bae22d02d55c2d788b9"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "bytes": 264,
+      "sha256": "b09ed21da8cb33ed5a01f97a49bea7533be3001f5b1a46d64699e00f77b104cf"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/raw/reminder_chime.wav",
+      "bytes": 114704,
+      "sha256": "c97fe6bd183233d17a73f11f9bdcfaf61ec3225a8f494ca42980cd25ff29f58e"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/app_icon_colors.xml",
+      "bytes": 112,
+      "sha256": "95c54bcde9807dc016034b57bd6891e2411e9f15b96d029c9c6cb8db37def7b8"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/app_styles.xml",
+      "bytes": 697,
+      "sha256": "fd938ed665a87a2f3f2a8a29131d0569585db3292b9424bd048bc9d282906e99"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/chat_shortcut.xml",
+      "bytes": 141,
+      "sha256": "dae352682c5fcf6410f46a993f658bc6756e02ec950e04d03c9b0f0eae5de473"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/google_oauth.xml",
+      "bytes": 274,
+      "sha256": "5f9fb1438960b2838552034a8a251fb9655804850d7fa792ceb410b9c3f9e15b"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/phone_strings.xml",
+      "bytes": 521,
+      "sha256": "10d2ce037ac499ed55093dae120963b313adc562f71978130f833416c11b7489"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/voice_styles.xml",
+      "bytes": 742,
+      "sha256": "12578439e3e63b7826c2b309b0914e23e2d060b347a478b0000e4f00cb24a1a5"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/widget_colors.xml",
+      "bytes": 700,
+      "sha256": "ccc15534a78eba5bbd960af3944fda84e62883255423b67d8e2f6dc35d36c750"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/values/widget_strings.xml",
+      "bytes": 464,
+      "sha256": "2c26afff73c440b8ebd0bc64e40c2c930c210031c125841b31a6e98b063f82c7"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/xml/chat_shortcuts.xml",
+      "bytes": 502,
+      "sha256": "f493ed8a19c1377bc40b2fec2d3c138051710150da345d208b374f9f9d754cc0"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/xml/data_extraction_rules.xml",
+      "bytes": 630,
+      "sha256": "eda9dddce1e895de1efd716fe75e244187bf8f91a3bb7444c6ea1731e51c74a8"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/xml/pet_widget_info.xml",
+      "bytes": 543,
+      "sha256": "89348fb941a5bb926155561c9ed2cd4f53ab5379e5fcfede5084487c1321902f"
+    },
+    {
+      "path": "requiem-pet/app/src/main/res/xml/phone_accessibility.xml",
+      "bytes": 607,
+      "sha256": "767b78b0026b1d415dd6d137f1fbc9cb65d93d3adb7400e93a2ff79ba190cb84"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ActionPlaybackTest.java",
+      "bytes": 4731,
+      "sha256": "730cb8a81a3527e29d9c5ff69de5cba8629b35996f04c55e1490ae42545a0d68"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ActionRulesTest.java",
+      "bytes": 5664,
+      "sha256": "18d9664c22535841325b800c12138ccc0475be5db0cfeb640674082c86d3dc8b"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ActionScaleTest.java",
+      "bytes": 1688,
+      "sha256": "97f9e6b5b2c6313c9c3a4f04ceb090b2a344a6c501d3c96db700b89e90337766"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AdaptiveWatchPerformanceTest.java",
+      "bytes": 1172,
+      "sha256": "03a20cae358b374adc09bd8c844df35f3aa565d96596a452e196e728cb165f6d"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiEventStreamTest.java",
+      "bytes": 6254,
+      "sha256": "fd2e9ebd0b716915b67e117e365eeae982b07765af4ca457250d48f43b5c350d"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiFlavorBookTest.java",
+      "bytes": 5361,
+      "sha256": "2099a7164df1859c7eeabf2a52b73152057567870c86035b8a16e0a0be41fedb"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiProfilesTest.java",
+      "bytes": 2294,
+      "sha256": "f664b38dd23b0695c1a283324f0ee180eccaeb5e9bb49e6965ab9e794f7770ec"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiProtocolTest.java",
+      "bytes": 7951,
+      "sha256": "d2a9aace1bed4ddc906343b9bbe5fd919345bcf16e5bb861867e1d60d2f3d6bf"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiProviderTest.java",
+      "bytes": 2286,
+      "sha256": "5f777c56c2c6a485ff710e3e0d7ffe6cfd7c14cb878bd75b4025e4fc2df50559"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiReplyRecoveryTest.java",
+      "bytes": 10518,
+      "sha256": "882f9df84a558d13859f762bd17ac5be7bce7d62a358d44bddae50f9bbdd16fa"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiRequestLogTest.java",
+      "bytes": 1649,
+      "sha256": "6491cdd27053548d81eaed977100cb0cd90be03cd82475e781d7cdd6b33ccb0b"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiRoutePolicyTest.java",
+      "bytes": 3688,
+      "sha256": "f9a6bd0ec118cf84c36de30763d5310104a5c6809b48dbece239f391c144e1d6"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiThinkingTest.java",
+      "bytes": 1870,
+      "sha256": "4ed4eb778a53f262acf4d75d7265fbe658ac7ad91ff6f5e6520ce626e56d9a04"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AiTurnTest.java",
+      "bytes": 2069,
+      "sha256": "1a072d780627863be7b21aff4e0356a5cac70b33907e86fab40da925caf92321"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AlphaTouchMaskTest.java",
+      "bytes": 2509,
+      "sha256": "ec53f4eea2f2fa790b8b9fa105da9b6cfe53c8cedda296c8e797951483e53546"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AnswerRulesTest.java",
+      "bytes": 3989,
+      "sha256": "6eca8d31047cb6eb39fccbf6da0e0b8bee8eb742d7af94e48adb08b8ed2ac56a"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AppAliasTest.java",
+      "bytes": 2832,
+      "sha256": "c56d7ad7d809cac51755838f86a504321b8d7e9364cb9dcd589761ace1ece9ac"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AppearanceTest.java",
+      "bytes": 1282,
+      "sha256": "b6154e506353d1365ba29be842fb248e75b7f45f8cd78ed9b413592b31d7d552"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AutoWatchPolicyTest.java",
+      "bytes": 5521,
+      "sha256": "248d58ec5a914a4347cc36bd5e397db66525754c7d05619bc2cfe890d5483b73"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/AutomationStateTest.java",
+      "bytes": 11944,
+      "sha256": "1dfa52b3df50a9f1ec03f32a1be7c084dc1979ce13b4a3fc17b4fddd44bdb6fa"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/BackupSwapTest.java",
+      "bytes": 2565,
+      "sha256": "d5687e3f9e540b1b0a86f80967b71606b300cc60044443a599685e3edf4e5cbe"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/BatteryReminderPolicyTest.java",
+      "bytes": 4253,
+      "sha256": "384cff046e34d1afd5e81bf6d57c62ae1cc685d836c646f5f0140b5ad8f05b20"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/BubblePlacementTest.java",
+      "bytes": 3110,
+      "sha256": "2c36d7fae851878de912d3f5000a1448c3efb0050c30757afdec63d34a56f128"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/BubbleRotationTest.java",
+      "bytes": 1627,
+      "sha256": "38a5aebeeaf096d1dad26304fb6b08bc1df38d9f59838186aa38fa59df6b42ac"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/BubbleTouchTest.java",
+      "bytes": 534,
+      "sha256": "c56f52d0846abec76da616ad1f07e4bf79b0f98db4628c90f95872c6ede0056f"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CalendarFactsTest.java",
+      "bytes": 2410,
+      "sha256": "b9bbaa3e9f296640f4d6d910957384ce6a6ef893634abbec922d32594149b159"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CalendarScheduleTest.java",
+      "bytes": 5856,
+      "sha256": "281a681414ab3ea5c42e654c650851ee250997b8d71a1575c3e6460a2845516c"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CapabilityCheckTest.java",
+      "bytes": 1625,
+      "sha256": "684d000e851b9016b78054961eac6dcec4be60f75f85a8d03dc81eb1867350c3"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CaptureFramePolicyTest.java",
+      "bytes": 588,
+      "sha256": "d5602450c1a63f469b01f76c93b7071603cd49e600e0cb3d2ec6c01bf35eb502"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ChatHistoryPagesTest.java",
+      "bytes": 1357,
+      "sha256": "1b3d792a3d31c5fb6ffdc3cf64a2c91d1c6f9a452933a666960f130e11d26323"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ChatLocalContextTest.java",
+      "bytes": 2395,
+      "sha256": "e8569f72b30072ce7129e20dede2947cc09686db6f792978601edc4a4fb7b2ab"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ChatTimestampTest.java",
+      "bytes": 1265,
+      "sha256": "0e28fae5c8d7632cd431fe9995e1270f126ee2889803f948de54a8e93cc8a335"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CloudProtocolTest.java",
+      "bytes": 6642,
+      "sha256": "12af2f25ec2c6aef9857bb4cde61cc2c2f770fe2744ca5a08a88f2f9807174cf"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CloudSessionTest.java",
+      "bytes": 2462,
+      "sha256": "7896cf438a2c1b3e5c9cfa547e620b811729688cfe314eb7c6655a25a0e29371"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CommonDeviceCommandTest.java",
+      "bytes": 1867,
+      "sha256": "07cd7e8a7123d2b4129bb3952f7a7a83c94ad91f1e27c42f22f764777eecfcca"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ConciseReplyTest.java",
+      "bytes": 1790,
+      "sha256": "8281000cf066414b8cd5a5fca7b0db14915998ccdab6e32e9355b274257f7125"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ConversationTopicsTest.java",
+      "bytes": 4272,
+      "sha256": "5b19e28aea876f903ee18a3319b3eb72f0b4f1dc1ef26ac186472797806fe3d9"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CountdownNoticeTest.java",
+      "bytes": 1338,
+      "sha256": "94ac940141ba95fb4584c9317764da9863948bf14abe1223273c826b1379b9af"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/CrashRecordTest.java",
+      "bytes": 1095,
+      "sha256": "974858e9766482280ceacdd961e5d061b0c41a771204c00b941f8b77b779f3bd"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DeepSeekSearchTest.java",
+      "bytes": 5772,
+      "sha256": "52d2fa4691c3fd1469f29fe4095da5b960a732c7a7b068e3e8eba3144a86e360"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DepartureDeliveryPolicyTest.java",
+      "bytes": 2234,
+      "sha256": "ee4854c8727fe172357adb350ac1cc9ec8b3de1a6a629fd203990cb4b69314f1"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DepartureFixPolicyTest.java",
+      "bytes": 1745,
+      "sha256": "e67cf1da4f86141c33bc4ea0435e77da178628a3a602bdf4e3702c4c25e26a43"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DepartureFlowTest.java",
+      "bytes": 3733,
+      "sha256": "89bab7ae0401daf4a488fc9dbec75a779bfca7363bdb603b6a0c320aeef94048"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DeparturePolicyTest.java",
+      "bytes": 3439,
+      "sha256": "a676ecf7548c43545098b0968c97c087bf184349a54cdaacdc928f736288f8ab"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DepartureRangeTest.java",
+      "bytes": 1050,
+      "sha256": "d7152383e080808d2c8d9700d2bf509135f694efd743013e2ee983b4a5922c38"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DeviceInfoQueryTest.java",
+      "bytes": 5308,
+      "sha256": "62e8775a4dd6b68226c2fcb71625c88d21cc1050f98513285f9bb3bc52ee949d"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DeviceInfoTest.java",
+      "bytes": 2895,
+      "sha256": "9a3671a63a0fe71f9e9834424ecf6eabdce76c315de32b7334b1bf731fd85f46"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DeviceStatusTest.java",
+      "bytes": 2906,
+      "sha256": "1269b89f96240410ba25702492e61ce8e73c598646a0de3f491aad5521b8a655"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DirectionalWalkTest.java",
+      "bytes": 2433,
+      "sha256": "30281f0f978efab7b4bcd83627ed8b94ef6b5d3f07c417457d856fa088e1e0ac"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DoubaoTtsProtocolTest.java",
+      "bytes": 5369,
+      "sha256": "4bf4237e3dc16c6d4321f13ad1ad239575eef77d13c6f522c6e57aa56f669a42"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DriveApiTest.java",
+      "bytes": 5822,
+      "sha256": "2ded3cdd7b712b94be4589178d0b82eb41c77bf11fcceefe6cf1bc9f2491a170"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/DriveMarkdownTest.java",
+      "bytes": 11407,
+      "sha256": "8172d9c27a73a0f469c992418e8f6857466a62bd8e35dbffd4e32d88ad6a2956"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/EdgeGameTest.java",
+      "bytes": 17232,
+      "sha256": "b3bd98f651948a67d8e13b3e34cf12ddc9aa805c92f398dfdb576faac04d4665"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ExperienceTest.java",
+      "bytes": 10364,
+      "sha256": "c9d054585eaf31cda7c7269456d31832661b680408638d3f9a2426eb957a1a04"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FestivalDatesTest.java",
+      "bytes": 3647,
+      "sha256": "d0bf1d325387b91f8e393661d9c2d66702d316e3eca52a77fbed8306e881739e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FloatingComposeLayoutTest.java",
+      "bytes": 1544,
+      "sha256": "0355a16d49224eb1368cc47dc24c458f8455fe8c57ad9663bf6eefc4926e9eaf"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ForegroundContextTest.java",
+      "bytes": 4974,
+      "sha256": "55a36d2b4da5c1977b8a45f20ede81acbc9e34728fd2adc1afbe3ecab31697a2"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ForegroundEventGateTest.java",
+      "bytes": 1816,
+      "sha256": "156c32730f9e5babf4bf90a2398f14828c3585b8d7d4bb33dea4c2de02da1052"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ForegroundReadCacheTest.java",
+      "bytes": 3405,
+      "sha256": "6f5edf21f922e222ca125b1bca5e226242a34e922cb31f9855576f99a199c880"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FrameCacheTest.java",
+      "bytes": 2448,
+      "sha256": "2b0301c538ae86b7abd194180c0ceaae41678ab7c4470786a626f5b9da6631c1"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FrameFallbackTest.java",
+      "bytes": 1082,
+      "sha256": "694cbe48ffa4e8fe54f32ffd0230a33b6574c1cfaae99024fe44107991c04ac0"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FrameLoadPolicyTest.java",
+      "bytes": 1366,
+      "sha256": "310e53866abf17306e79ebc141721a0541c6d90e15db9125ec6c68ab9ba63c68"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FrameSignatureTest.java",
+      "bytes": 3279,
+      "sha256": "4103a79d36bca40a80b3d5e3bd0ec1c7f7d3c6b8fde1c44d3b565d9a8115804d"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FrameTimingTest.java",
+      "bytes": 951,
+      "sha256": "49ba406fae48890184cdfaf89cab1ba8144e23987a5f300ac4c67542428071f6"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/FullBackupArchiveTest.java",
+      "bytes": 4038,
+      "sha256": "b7392c26961b50bcfe5ed94102117fc195fc2a72d0fc7d4604d176ecf40f132b"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/GameNewsPolicyTest.java",
+      "bytes": 1624,
+      "sha256": "7ec430499f62f728a44350ea71852292ff11dc00efb437b5162be4b01b432191"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/GameQuietPolicyTest.java",
+      "bytes": 2427,
+      "sha256": "f427d6650607a2ea4043ca9daac4f3eea459860002d7f0444c7e181401356d26"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/GifImageTest.java",
+      "bytes": 3011,
+      "sha256": "7a9baa1b601bb17784eecd89858a44d0c83e3ba0e78b77f40605510556a02b98"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/GifPlaybackTest.java",
+      "bytes": 1750,
+      "sha256": "778851628621d57786e5b89870ee95ef81194fc79787fbc3b50250d16ac331f3"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/IdPhotoEvidenceTest.java",
+      "bytes": 996,
+      "sha256": "c22f45b2bada1685c98d40fa7aeccba561c74036d53707ef6531e744aa3157b6"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/InteractionPriorityTest.java",
+      "bytes": 866,
+      "sha256": "f3eace82c51c4c7535520797f8aa33b61b919a38b2a1f0d2b25ff09480b88ccf"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/IntervalValueTest.java",
+      "bytes": 4158,
+      "sha256": "3c1028dbf201cafcd24406183e05680f04ddc9ae8e8d1c21900aae05dcef9a9f"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/KokoroVoicePackTest.java",
+      "bytes": 2930,
+      "sha256": "bd17fa25d73b028be7e06be62070eb142922b6d3e1ce865b9127c0a26507cf50"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/LifeFlowTest.java",
+      "bytes": 1863,
+      "sha256": "d31540d323484ef8b00697821e8cecfac104832df5f8021cbbe1fe4d3b12e767"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/LifeMemoryTest.java",
+      "bytes": 3125,
+      "sha256": "e1d403b5f35bf330435678c8c519bedad312ef9f3023668a1759ab54b842bceb"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/LocalCommandTest.java",
+      "bytes": 1906,
+      "sha256": "c19a9ab0e71cafc24ef6741bdf8b79c75d4dc9fe4834d408e2067037898034f8"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/LongTermConversationTest.java",
+      "bytes": 1985,
+      "sha256": "aac50026e4690c8c0387278c8ed47ea5cddc541b4fbb8c9da6e35cb240443a62"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ManualPurchaseTest.java",
+      "bytes": 2864,
+      "sha256": "c8e4410ebce267a6edecfc40ebfa80a107de17e040626fdea8a409485eb05494"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/MarketplacePurchaseTest.java",
+      "bytes": 3907,
+      "sha256": "1a6c570961f93b854090d5603023c9d72bdcb384e92f2da04fa7352741e1a4ed"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/MemoryAutomationCompatibilityTest.java",
+      "bytes": 3739,
+      "sha256": "afa1d9ebdbb30736ed214148beaec7e2a82e94d9747cc5adbf9b008ab265c4d6"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/MemoryBookTest.java",
+      "bytes": 8464,
+      "sha256": "f21b3e94e9ba8ca4749c56929e7fc365c67adbe056410f6eabffc092483c2588"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/MemoryCorrectionTest.java",
+      "bytes": 7441,
+      "sha256": "9cb418c87b3cefd48585f8ef8fc7b7f22c2c988051a10582a7261fdf8fedc435"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/MemoryReviewTest.java",
+      "bytes": 9334,
+      "sha256": "1dcf9b62c83ed85ddaf2df8c7fd87707ba918f22143779f8c83ed4823d367259"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/MessageDeletionTest.java",
+      "bytes": 2682,
+      "sha256": "1b0f6bb467c639192dd97be57771afa9df2be1a1751def132143162b9a4a2f5a"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/MessageGroupsTest.java",
+      "bytes": 2456,
+      "sha256": "93bb8d9b24d2572aedfd45a166a4076919da768db0c7fc311da7de7163e71414"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NewsContentTest.java",
+      "bytes": 2035,
+      "sha256": "6c42bff3c4b835100ed966e07961531d07c0795e7021f248c981be634f5126b6"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NewsFeedTest.java",
+      "bytes": 4419,
+      "sha256": "af6f26bb22e126bf6cc20e98529d9d63ab7025818e57b3c15fea66989baa89f2"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NoteDriveTest.java",
+      "bytes": 2201,
+      "sha256": "e82deb0c6f0e75b7988bad9604df2c6f4f74880d353f5c56591f3afec3614749"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NoteFolderTest.java",
+      "bytes": 2808,
+      "sha256": "a6cc3765d51220719d2fed637ba0d5842c0a5396236f0b527e4cfc1768ef9e22"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NoteProtocolTest.java",
+      "bytes": 5511,
+      "sha256": "1378a46f9f21f8083e8ac4b7e0a512255669221029c25ad9f7dc66420f6050bb"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NotebookQueryTest.java",
+      "bytes": 3723,
+      "sha256": "8ae64893697850ab9471efdc061ed28a7130d90bf3f731176b6422ce19d90117"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NotebookRecallTest.java",
+      "bytes": 5549,
+      "sha256": "5dc9fb2c6490ba7b63c7cf5356a987568fab953f5d2b01ebaa5a54e9f1c82c62"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NotificationPolicyTest.java",
+      "bytes": 3067,
+      "sha256": "ece747a62c4b9bfa73245104afcd98bc1c882f34919998f59b62486c45a222b7"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/NotificationProtocolTest.java",
+      "bytes": 1528,
+      "sha256": "59a505dc143ec8333228ab3eb62d912b234cd070356d9c47f0baa102a5e0d846"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/OutsideFrozenFrameTest.java",
+      "bytes": 1594,
+      "sha256": "777602cdff54c41b82c658caf2e5076e8ee4583ddf8dab1e0c75b074d313e5c7"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/OutsidePolicyTest.java",
+      "bytes": 3513,
+      "sha256": "c8bd25919be5a484b0627faabc1edec7dc736b718aa7d51071843c326cdf9417"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/OverlayCropTest.java",
+      "bytes": 4307,
+      "sha256": "330e5d0b4ace163fc337d10feb753336b0847a7962e90e3807c09473ae77f04e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/OverlayRecoveryTest.java",
+      "bytes": 1701,
+      "sha256": "fceb49eb297d369081cdcd237a7df109c29879c461300632dbff61c34a4137f0"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/OverlayTouchOpacityTest.java",
+      "bytes": 1790,
+      "sha256": "27bee23d6255f7ceb70b4051855bac1abd801936c96545952843818edc0c6841"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/OverlayWindowModeTest.java",
+      "bytes": 453,
+      "sha256": "c8492a9ab6bba1b14e1524404b1fad6f4b9ce56da91f9b36289e2ca1dd0a26e6"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PasteEditTest.java",
+      "bytes": 1514,
+      "sha256": "07794bc322eeec893232058f3c05b2fd66956b946fed27bdc1eaaa3e31d4f673"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PersonaBookTest.java",
+      "bytes": 12365,
+      "sha256": "64180ee9d4f36dd4ca989cfeab8d737285bb4a4775ad062f45ce388821d0d0aa"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PetGesturesTest.java",
+      "bytes": 12806,
+      "sha256": "7260d0d563d483132a7e80e374e5b3bbe8c2f719d48acd291c4c58a3c8ee44a7"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PetRotationTest.java",
+      "bytes": 2621,
+      "sha256": "e10a8a381304901404502736eaa67af93e4f8f3bf07b1bc466273693dd77290e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PhoneCommandTest.java",
+      "bytes": 4792,
+      "sha256": "ec52e9a25671fcde643de0da9d53093925130b477f6181a104f9ed6c8ae4db5f"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PhoneIntentTest.java",
+      "bytes": 2656,
+      "sha256": "7d985ce9500f3d27eb20d9a73a3efba901a3267744ec392427afef639a4722bb"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PhoneOfferStateTest.java",
+      "bytes": 2007,
+      "sha256": "d66a2dac76cd46d3a41031842ff8a76bd39f65857b4582ba52d439d41233bb9f"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PhoneSettingsNavigationTest.java",
+      "bytes": 2518,
+      "sha256": "44c35fae11540fce416d283343a0a2591582212ec69f5a696e76cd3da8a4f5c7"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PhoneSettingsRequestTest.java",
+      "bytes": 3418,
+      "sha256": "186bc196bbf66ad0bec451284fb26b29457c68f153a9c9317d7126bbebd55fa7"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PhotoQueryTest.java",
+      "bytes": 3062,
+      "sha256": "fa907efc5a3f78d1eddf487e287cea1627309ddf15cd539c792657e673a72879"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PhotoResultsTest.java",
+      "bytes": 1690,
+      "sha256": "89ea52b8ff77e8a38d92b145ce74856884b876a199f14bab2d756db4cf2c5983"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PlaceBookTest.java",
+      "bytes": 3918,
+      "sha256": "2d8b11623af16e86a20ec2ba48d3c859b523f847ee33ac1f98210c0ce853a164"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PlaybackWaitTest.java",
+      "bytes": 3868,
+      "sha256": "12ffd5e8d8c62c34c0825842d27788aa0bfa1f350d275de42305bca5229ba695"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ProactivePolicyTest.java",
+      "bytes": 3146,
+      "sha256": "6f0741e5b0b8d1529f77cd8ba3c54fd505ae7b16421b8a94d45740802e55a59d"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PurchaseBookTest.java",
+      "bytes": 7058,
+      "sha256": "3020e8ac0f65ac63177bb70239ffad24e1761749f02baaec022e53570c447766"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PurchaseConsolidationTest.java",
+      "bytes": 5747,
+      "sha256": "f51455dcfb2c9d57cc4f1c06013758813532a8261aa1b9b195c2e251fbd88500"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PurchaseReliabilityTest.java",
+      "bytes": 5677,
+      "sha256": "1e5754a48a379406030dcecbed727f5df1ca8d2c1cbd8893559798844ee9e431"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/PurchaseTrailTest.java",
+      "bytes": 5521,
+      "sha256": "170d66246748105de2373ed2349d74145b1bd1f984175ec01a53cb9ffe152b7e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/QuickCaptureExpiryTest.java",
+      "bytes": 1265,
+      "sha256": "f77753a41ec06b1ead6826df937413f18848c3d660ca8b4b2525446451df79a1"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/QuickScreenAskTest.java",
+      "bytes": 1889,
+      "sha256": "a4be5df8f097df2e4f790679ea1304a559e9eb5e7f1ae9f9f6265ea9f2e5afed"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/RecentTaskPolicyTest.java",
+      "bytes": 2825,
+      "sha256": "5bcc40efc4a8c4f454b97af187687655122efc8dacd3a2692201dbdb38def386"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ReplyPresenceTest.java",
+      "bytes": 1286,
+      "sha256": "4d96b696ec302deb11d2fdba6d1b356b7ae9109c97951e3adc76f264cd0cb23b"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ReplyVarietyTest.java",
+      "bytes": 3402,
+      "sha256": "d30ff639483a4a0fe70a465caa7acd71e629fffeb56237d9f6c1207f6deef92e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ScreenAttachmentPolicyTest.java",
+      "bytes": 2030,
+      "sha256": "da575905e3c9be267d8a0fb87af854760e790d397c575999d2e72a7a6c86bb68"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ScreenChangePolicyTest.java",
+      "bytes": 5034,
+      "sha256": "20e35fc931cea804e906bc249e81ffdcbf1393318bcdcac6199072ae861b28de"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ScreenshotPixelsTest.java",
+      "bytes": 1788,
+      "sha256": "23f3ac757a2f7222210fc714945b426bee37409bd6e1946e106adff94d5b0ca6"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/ScreenshotWatchFlowTest.java",
+      "bytes": 2885,
+      "sha256": "bcb1210a36e3503399acb01c98ad7b13b2cdbf5d2bb171d4813de36d56544d1e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SearchAnswerTest.java",
+      "bytes": 1058,
+      "sha256": "197ebf9bd61f1274e5c55832ae5076d77d4fbcba746f0ff265b285fc44c53a81"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SettingsUpgradePolicyTest.java",
+      "bytes": 3230,
+      "sha256": "c4c3800bddaeb1d54f1b755eceb90f453fce1f3e137b64e28415ccc5443757ca"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SharedAskTest.java",
+      "bytes": 2963,
+      "sha256": "abdace544729298f502c8d37460e3e9d2e7322c16c00131156a1f4892df3de33"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SharedPageReaderTest.java",
+      "bytes": 4435,
+      "sha256": "bd9e2f05f579b833721c846dbf097cb83c1c08b2c08040e77b74efdc93aea000"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SharingRetentionMigrationTest.java",
+      "bytes": 512,
+      "sha256": "a0171bb82d47d5ac6cb448828a90239afa7a5b26d743cb3acb2f4f89089ad4a2"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SheetDecodePlanTest.java",
+      "bytes": 2496,
+      "sha256": "2dce250fbf8e40e693b90fd4644de6012e964d8eb7710e04d13b6b24f694b713"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SpeechPlaybackStateTest.java",
+      "bytes": 2076,
+      "sha256": "daacef40751584d69167dcea5183348080aecf098d902dd37a9f55d5ec0d800d"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SpriteBoundsTest.java",
+      "bytes": 4969,
+      "sha256": "97271619dea442cabd9060b00cd546a8a0fdc14d9954d990c033fd747af852fd"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/SpriteLayoutTest.java",
+      "bytes": 1774,
+      "sha256": "6d6eedef583743798549629c73ca7414df9bfb59096041a8c5b0cd6d797bcda8"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/StoryBookTest.java",
+      "bytes": 7351,
+      "sha256": "384e49bcd20506f9eb7a320f34cc418bed2d72f16516263b17c01c1af1646607"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/StreamBubbleStateTest.java",
+      "bytes": 1094,
+      "sha256": "1f29f0dcaad278c0b6f0b55f59f6d52557b7b73d1ecf7f28c5b9b90e1c65ad4e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/TaskBookTest.java",
+      "bytes": 6430,
+      "sha256": "e434bbfc9fdb6affa8c9cadb2843bf9347f3f9275fd454a8a259c092261e0ed1"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/TaskCommandTest.java",
+      "bytes": 6040,
+      "sha256": "0f9a94b9cbeca18ede0593b4ac218630bc5204986566cf25eaf996f64bc2486b"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/TimerCommandTest.java",
+      "bytes": 3026,
+      "sha256": "55153c83cdbed7b8216ac86fb09ab57f67abf3023b357ff7d162620bea489eed"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/TogetherWatchPolicyTest.java",
+      "bytes": 9167,
+      "sha256": "014b6dde7a45ca589e7bb8099e26d96896ceef663447083589f08ded5e732978"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/TouchRepliesTest.java",
+      "bytes": 3418,
+      "sha256": "fb327d84958cea85878fba4339374c1aa7871ae3f6fae91a6a39aa2b620261dc"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/VoiceScreenRequestTest.java",
+      "bytes": 2066,
+      "sha256": "30b55d591f2542c431d67dd354f16fa85f455df1b53e4bb482fc803076234252"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/VoiceSubmissionTest.java",
+      "bytes": 814,
+      "sha256": "a0690aeb4df93ef69f347a5ac08c5b156a87e01791d93940f52565d11dda2061"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/VoiceTextTest.java",
+      "bytes": 3562,
+      "sha256": "fb3662a7525f70aca912b2ecb99281d05819afcaad8a5ccd61df1d8c2ea3e724"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/VolumeCommandTest.java",
+      "bytes": 2515,
+      "sha256": "db42efb4fd321f167d610816316860a45fdc353178226d3d1193f362ba208848"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/VolumeControlTest.java",
+      "bytes": 2208,
+      "sha256": "d01e0ff6ed20c2f99c364eb6d0d6c91c59f44e53c67c505c88074bafdc3cdabc"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WakeAudioPolicyTest.java",
+      "bytes": 2342,
+      "sha256": "867367c87136216476826c303cdf736df5620b39d0a49956466124fcad24c72c"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WakeGreetingFlowTest.java",
+      "bytes": 3717,
+      "sha256": "c58447f3bc97f9b16907ae0fd2c5d12eb5e86e5ff0fa117756ee873b733c64b5"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WakeGreetingVoicesTest.java",
+      "bytes": 1237,
+      "sha256": "4fa3e6ddec461865fe76cd0c5fc12df6b74e627d0b4bf1d1839381b7f6b6be81"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WakePolicyTest.java",
+      "bytes": 1526,
+      "sha256": "32d9f5904ae100913db4b1d7b347883a5a170e6a39698edd0a16c0ad47486a7e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WakeSensitivityTest.java",
+      "bytes": 654,
+      "sha256": "aed6d523cdc5f9c4af0f69c8239a86cc1bbcc9a4bdfa68e2e308087cd47614c8"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WakeWordsTest.java",
+      "bytes": 4238,
+      "sha256": "a50812925aaaa8e0dba120c2ac85317cd89940d527a682c994cfda94eed51b2f"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WalkMotionTest.java",
+      "bytes": 1385,
+      "sha256": "edffe0e2556709caa09573debdb725a300e7e508b7b2ac9341409dba8e4aac2c"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WalkPathTest.java",
+      "bytes": 1301,
+      "sha256": "7342db51cc9a0c6b87190b4bf157003e2df875bc2031307e536a66e8151ec5cc"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WatchCapturePolicyTest.java",
+      "bytes": 4506,
+      "sha256": "14f8df46a396ce17ee17c12b6a1b369dd8b2a56e8413f30b0e26ac0cbe251420"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WebSearchTest.java",
+      "bytes": 11572,
+      "sha256": "b9b084f8b06477919d5fda7ad10f71e1d2beffd89f824b02e7a5df841563b378"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WidgetMessageTest.java",
+      "bytes": 1998,
+      "sha256": "ba81161e668575484412b5807721b2d9cc33b0db9a9684cfa25b0fe1f85c710a"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WidgetModelTest.java",
+      "bytes": 1809,
+      "sha256": "71bfb33cc55f4a4aa23ad3e890ab3597c074fcfe56d737110cd05b71df5ced10"
+    },
+    {
+      "path": "requiem-pet/app/src/test/java/com/requiem/pet/WidgetThemeTest.java",
+      "bytes": 1235,
+      "sha256": "505d3108e5ec68406f7c910b1e3622d27f1655dbac06f28abc5a4ba002214a80"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/disposal1.gif",
+      "bytes": 417,
+      "sha256": "cb82ab623c956944d570bd41ea397f5daf2968cec9d4a921bca5dea468b24d98"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/disposal1.json",
+      "bytes": 8379,
+      "sha256": "9f917c86f8113bd15d1d3fb1aefb1c7f746de7092bef8b7b0adb4e7994d867e3"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/disposal2.gif",
+      "bytes": 392,
+      "sha256": "b18fb99118630c1f857d239cf7d5a2ddf08fe9bae8e35d48dc03c9043572fb40"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/disposal2.json",
+      "bytes": 7569,
+      "sha256": "be112d0947e9b7609b8e2a5d1237183e1ed2c86dc58cb6f613eb2c93db8f244e"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/disposal3.gif",
+      "bytes": 417,
+      "sha256": "5865a596471310d29b372c60eb5c4c9c6c97b3e931b59eaa543633e6a62e2c06"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/disposal3.json",
+      "bytes": 7029,
+      "sha256": "6318274a3a335f40f808d2ab2e2f3c6e790a9dc6cfb706e26265133cbb7ee723"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/interlaced.gif",
+      "bytes": 6406,
+      "sha256": "bb6cf6838a67ee197886a9de3b9c672ef450fc8a42b29317d8089f1047b00442"
+    },
+    {
+      "path": "requiem-pet/app/src/test/resources/gif/interlaced.json",
+      "bytes": 38318,
+      "sha256": "d9df122baae79a0f3bd957c31f0bbd95ba6ef85bf8ddc1a21b0401fab09e78b8"
+    },
+    {
+      "path": "requiem-pet/build-support/arm64.init.gradle",
+      "bytes": 453,
+      "sha256": "8d1f470ead7c2bd515bab8311ac63c4617dcd04c1e45c1b531182ee1291ea16d"
+    },
+    {
+      "path": "requiem-pet/build.gradle",
+      "bytes": 69,
+      "sha256": "8ebf0602839be8fd4c06f07a93e45da6b4a04444fa1b38df8b9def9c1b5c8032"
+    },
+    {
+      "path": "requiem-pet/data/local-sayings.json",
+      "bytes": 13408,
+      "sha256": "eb2a0656c1650a677c6dbd8d6a72f654fabeaa9640f581b064ae952716970c5e"
+    },
+    {
+      "path": "requiem-pet/docs/APP-OVERVIEW-v0.2.239.md",
+      "bytes": 8013,
+      "sha256": "2eaa86448e7b7591c8ffbb451e1861d97bc8a29644129c91a4c05daf407eb02e"
+    },
+    {
+      "path": "requiem-pet/docs/DEVELOPMENT-HANDOFF-v0.2.239.md",
+      "bytes": 11215,
+      "sha256": "92ce1b7a25cdcdbf8e129dc3a31683df3d289e04e905faea40fdbd305abef4db"
+    },
+    {
+      "path": "requiem-pet/docs/Google-Drive-账号与互通配置.md",
+      "bytes": 10293,
+      "sha256": "0beb6b5977a907782f2724f4d1724aed890b991dd64f88549877527817a88abc"
+    },
+    {
+      "path": "requiem-pet/docs/device-checklist.md",
+      "bytes": 37824,
+      "sha256": "1d970fd1e06a64b43d03211c9f8a6a2fc1e9294d101e65cc3f5a22ed2ba67e18"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-仅角色转向.md",
+      "bytes": 935,
+      "sha256": "6d589a163513b77b3249c45e9bca42f283f19a6bc4b362d13efbf4f93c2b8063"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-实施进度.md",
+      "bytes": 2619,
+      "sha256": "ce5cb121dd8eeb146c43293430e6ff7bd716d5974914a6c7286e8c4d0ef88e3b"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-手动问答优先.md",
+      "bytes": 978,
+      "sha256": "149c0515a6fedb569b73121fce7434993dc5bc78f98388e95183024c960d5709"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-方向适配.md",
+      "bytes": 1111,
+      "sha256": "2c31e90e2ec56bd9e8ac5bba5741797cec403d8ded314e0e3f37c604aad4227b"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-气泡转向与完整回复.md",
+      "bytes": 950,
+      "sha256": "90ca024e93bab00ccb3d7fb25458a3b3b2791e6ece8d5201208a4ab673675b20"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-简洁界面.md",
+      "bytes": 1041,
+      "sha256": "104fc1c44ad5b4cbe006b1ecc5515e351e4738ebd918d7ead82e0d50d27b3f05"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-自定义读取间隔.md",
+      "bytes": 1027,
+      "sha256": "21ddefb711c1a4366d90f3bbc82cc30482020a6776ee21fe0dba6b73fb9b887b"
+    },
+    {
+      "path": "requiem-pet/docs/看看外面-角色气泡与回车发送.md",
+      "bytes": 730,
+      "sha256": "48ddfe3960a2a23fcd71e1941e8c2da36da8cbfc238f3af8bf69c3f48a325d69"
+    },
+    {
+      "path": "requiem-pet/docs/联网搜索配置与验证.md",
+      "bytes": 8827,
+      "sha256": "8eb20c34ba5e1f3501c5a623acded30522ae14939af3d7285348e890de31d33d"
+    },
+    {
+      "path": "requiem-pet/docs/语音说话按钮.md",
+      "bytes": 745,
+      "sha256": "b9e47a087255691005c298c99d784ab2085031a1ee417e8f88d5c162294b2dd9"
+    },
+    {
+      "path": "requiem-pet/gradle.properties",
+      "bytes": 76,
+      "sha256": "4d4c82226865844bdc85391d907a383da4a35d3a3f5348985d5ec3997ab932fe"
+    },
+    {
+      "path": "requiem-pet/gradle/wrapper/gradle-wrapper.jar",
+      "bytes": 43504,
+      "sha256": "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17"
+    },
+    {
+      "path": "requiem-pet/gradle/wrapper/gradle-wrapper.properties",
+      "bytes": 250,
+      "sha256": "3d91f0932da99885c41e9dc4e85c9f9a2d3bfef4f0ad87473014dc0827a94884"
+    },
+    {
+      "path": "requiem-pet/gradlew",
+      "bytes": 8762,
+      "sha256": "a3648413b47ef77af21d5ebc36c687c7d103aaef3e17f33de7d4f080a6f300a3"
+    },
+    {
+      "path": "requiem-pet/gradlew.bat",
+      "bytes": 2966,
+      "sha256": "57931b17dd228e5c24dac90e815d0bf82477e831a4618dfab4136f5446b42a9f"
+    },
+    {
+      "path": "requiem-pet/settings.gradle",
+      "bytes": 385,
+      "sha256": "3fa49e29a217eeeaffed4446abce20088da15bd19fe0a24051ab32560096b353"
+    },
+    {
+      "path": "requiem-pet/signing/README.md",
+      "bytes": 1154,
+      "sha256": "96f28ba08c48ba5cb48de9b689eb82beb039276a6e5d26e1d4da927edc00a633"
+    },
+    {
+      "path": "requiem-pet/signing/debug.keystore",
+      "bytes": 2618,
+      "sha256": "75cdcb154a70eca74a7bd90652949f21b7f3b66d77c286a9eddffbb9d45ea40c"
+    },
+    {
+      "path": "requiem-pet/signing/original-signing.cer",
+      "bytes": 744,
+      "sha256": "4e1ca40d111fd295a3edbe9e53bddc26ca1a66b91403ee9dd0c124b8ebab8532"
+    },
+    {
+      "path": "requiem-pet/tests/ParseJava.java",
+      "bytes": 1437,
+      "sha256": "e6d1b1405c121adc342d5c257e86a9acdfca50cc90d2882448557d69ce93146e"
+    },
+    {
+      "path": "requiem-pet/tests/PetStateTest.java",
+      "bytes": 1973,
+      "sha256": "ba352886d10b32d51029ba1aca5c6ffa85faf69a3f8119b8587302fb2b13b285"
+    },
+    {
+      "path": "requiem-pet/tests/action-model.test.js",
+      "bytes": 5579,
+      "sha256": "88414dba6d4c34fc00cd06c31b9f2159c549027230ecf2ee7e8bc6d74b440c80"
+    },
+    {
+      "path": "requiem-pet/tests/action_library_smoke.py",
+      "bytes": 23448,
+      "sha256": "29b93c78eed7e72f149f2b315261c2492adf17a0abbcdf003398dc3eb740d99a"
+    },
+    {
+      "path": "requiem-pet/tests/action_scale_isolation_smoke.py",
+      "bytes": 5292,
+      "sha256": "3c0f7eb5e96992d2c45b1d90f41d5562036e38af9ae3a2b66c235f989637188b"
+    },
+    {
+      "path": "requiem-pet/tests/ai_bridge_smoke.py",
+      "bytes": 88067,
+      "sha256": "0c302b5ff171ef87dde8621ff021e1c1313bb275d24c15a153e2e15fa84fb182"
+    },
+    {
+      "path": "requiem-pet/tests/ambient_smoke.py",
+      "bytes": 5534,
+      "sha256": "558b1c53c381e0c82d8d9ae492524ef68254f9c6101c9958f06e4e729fd8dddb"
+    },
+    {
+      "path": "requiem-pet/tests/auto_watch_smoke.py",
+      "bytes": 7535,
+      "sha256": "d2d4e6b8c780fd0dcefe725f3f314837b3f48213b66042d93d319b98e8631369"
+    },
+    {
+      "path": "requiem-pet/tests/browser_smoke.py",
+      "bytes": 20877,
+      "sha256": "c218c9cd8366cc6a776812097a9a9b6b8a2c4733f4ee6cf7e8d8853de37b3db0"
+    },
+    {
+      "path": "requiem-pet/tests/calendar_smoke.py",
+      "bytes": 3693,
+      "sha256": "0e0d781abb199985649e3bbf22352c05f76a0837f98b60a79fcea95dcbc4acc4"
+    },
+    {
+      "path": "requiem-pet/tests/chat-time.test.js",
+      "bytes": 834,
+      "sha256": "1d1bc8794b6fc6eda892c146d1635af06f8b51ffb4b10a974dd1767c97752ae0"
+    },
+    {
+      "path": "requiem-pet/tests/chat_history_smoke.py",
+      "bytes": 4873,
+      "sha256": "e7a9221794e738dd90ad967feadda7074375cfef2d852eb9fd0d3d08ec9b88b8"
+    },
+    {
+      "path": "requiem-pet/tests/check_assets.py",
+      "bytes": 4192,
+      "sha256": "9b068d7bc707a90773434c8536a6ead360cd9e148df6b097236c6d8ed8a1a14d"
+    },
+    {
+      "path": "requiem-pet/tests/cloud_bridge_smoke.py",
+      "bytes": 5408,
+      "sha256": "4cae59f80745ee0c276ca68327080759a9288b7f32d37cf730a27c7be9e14b08"
+    },
+    {
+      "path": "requiem-pet/tests/fixtures/desktop-backup-v1.json",
+      "bytes": 574,
+      "sha256": "64e3dbedf5401083ef03957b4811d01e3b78cbc5b872d4bb845de4bcf7a47c38"
+    },
+    {
+      "path": "requiem-pet/tests/full_backup_smoke.py",
+      "bytes": 2671,
+      "sha256": "c7242cb7db5da4b64f3f8d0aff5cb0f47b0cac99248502ad3971ac99e7affb86"
+    },
+    {
+      "path": "requiem-pet/tests/game_news_smoke.py",
+      "bytes": 14222,
+      "sha256": "d882e65a78c12027d9a5916d00f762d88e07e7544c49e5641f6d13af91264ccb"
+    },
+    {
+      "path": "requiem-pet/tests/gif-action.test.js",
+      "bytes": 1207,
+      "sha256": "db967604a5c7085f934df01a24e83a3c5b68ab2a7d210236349cc7a3237b85bb"
+    },
+    {
+      "path": "requiem-pet/tests/gif_action_smoke.py",
+      "bytes": 3237,
+      "sha256": "4ac0dc239caf2048a36ec37abfc11acde299f51e5407a52c0884762c94b3d5fb"
+    },
+    {
+      "path": "requiem-pet/tests/local_lines.test.js",
+      "bytes": 1042,
+      "sha256": "07e93c39eab8cd8f2700e032615bdb2d06102f53a5ad86b02ff2618ef4ce3f7b"
+    },
+    {
+      "path": "requiem-pet/tests/memory_automation_smoke.py",
+      "bytes": 5614,
+      "sha256": "c1b15b9f33872713e452556d2aba36cbfb72e18c3bdc83f25f3462046f279b76"
+    },
+    {
+      "path": "requiem-pet/tests/model.test.js",
+      "bytes": 3445,
+      "sha256": "c7296bc219f3657a3ef20e2b8fdc58af8cac456299d5c9ece0fd0bb6130e3ff4"
+    },
+    {
+      "path": "requiem-pet/tests/note-tags.test.js",
+      "bytes": 2858,
+      "sha256": "92860f0786d8430837a4ecc1b940b31a904da03fc3f50d2c8163f709faa8cadd"
+    },
+    {
+      "path": "requiem-pet/tests/notes_smoke.py",
+      "bytes": 9834,
+      "sha256": "8933ea4e2a860ffde58e298abf1ae8d6764caba5a19697ed8f3927f0d6f9b034"
+    },
+    {
+      "path": "requiem-pet/tests/notification_bridge_smoke.py",
+      "bytes": 4119,
+      "sha256": "7c2402c457ee1a48097aa51b7c4d7c400df7899132a003d45632e1cd3f518e14"
+    },
+    {
+      "path": "requiem-pet/tests/performance_smoke.py",
+      "bytes": 3743,
+      "sha256": "54cb639750f673a93c53e3bae22d1202bb1fe24b31723d2d46c37a8065996434"
+    },
+    {
+      "path": "requiem-pet/tests/persona_growth_smoke.py",
+      "bytes": 7908,
+      "sha256": "5668381b8a704b2fbf949bf719b1c6b8ab125f4be657ea1df7c7c2d33b76fbdd"
+    },
+    {
+      "path": "requiem-pet/tests/persona_settings_smoke.py",
+      "bytes": 3371,
+      "sha256": "7079e98257a4d1167bf96110bcd6bf52a2c4c8152516c35cb630bd27cd4ffdce"
+    },
+    {
+      "path": "requiem-pet/tests/places_smoke.py",
+      "bytes": 7779,
+      "sha256": "1dc3134c8a8515c2cb069aa8a5208358b8fbee9770d6619e8468d6ba6c06b5ca"
+    },
+    {
+      "path": "requiem-pet/tests/reply_experience_smoke.py",
+      "bytes": 5852,
+      "sha256": "fd41302bf6ca4b55c431fe0363d819748472e287168a19b0ac5efc6302133235"
+    },
+    {
+      "path": "requiem-pet/tests/role_story_smoke.py",
+      "bytes": 7055,
+      "sha256": "f78626660f882d7662dbe4fac53290ddaa0a746b950a6579949e3025eaf0f359"
+    },
+    {
+      "path": "requiem-pet/tests/settings_retention_smoke.py",
+      "bytes": 4087,
+      "sha256": "cf74570324bbd74fedbf1196f9a323b49c9119b7c7317f6e4f4c1cd035f82eba"
+    },
+    {
+      "path": "requiem-pet/tests/thumbnail_placeholder_smoke.py",
+      "bytes": 1923,
+      "sha256": "f951fc6a998c11e9a78d66e9f326ce92252ff266a43c89c4aecb8fbaa8d5a9a3"
+    },
+    {
+      "path": "requiem-pet/tests/todo_folder_smoke.py",
+      "bytes": 6668,
+      "sha256": "cf69956d093568a12972c3e96a8f4dc9e291881583c02b1dc571abd6e3620683"
+    },
+    {
+      "path": "requiem-pet/tests/wake_model_smoke.py",
+      "bytes": 3324,
+      "sha256": "384cbe8a9ef32f5c2634cb8caeb067db9508f513e0623ceafa113488f42eb736"
+    },
+    {
+      "path": "requiem-pet/tests/web_search_smoke.py",
+      "bytes": 5836,
+      "sha256": "5bb2135dc2ce93447aa32b40f5095414fd6a80a7598e907eb766f63deced50a7"
+    },
+    {
+      "path": "requiem-pet/tools/build_source.sh",
+      "bytes": 575,
+      "sha256": "303bfbf23d7f73589278d5069d3b840faacc19a9c2f41e0b8067380d1609d1a6"
+    },
+    {
+      "path": "requiem-pet/tools/check_original_signing.py",
+      "bytes": 1348,
+      "sha256": "90f52ac497f2eea666a6ad29a92f8528e6baf552a7a4e1a09f2aa7bbacb14a95"
+    },
+    {
+      "path": "requiem-pet/tools/check_wake_assets.py",
+      "bytes": 1356,
+      "sha256": "01f6ad0f9f385aebe0ccab913d74ceaab6b1c0b4883410f5dd3ad399138355c3"
+    },
+    {
+      "path": "requiem-pet/tools/generate_local_sayings.py",
+      "bytes": 4184,
+      "sha256": "e37aac7a0f15258f81d2ecbd45f427fdf28e605d096ffd6ae922155ef5d3efe9"
+    },
+    {
+      "path": "requiem-pet/tools/package.py",
+      "bytes": 2180,
+      "sha256": "81c2ea78da7572acae567251eabc611703b6665e3760472d79d0a516ee8f34c5"
+    },
+    {
+      "path": "requiem-pet/tools/package_arm64.py",
+      "bytes": 3257,
+      "sha256": "bfd8fe6de5316fecb884fad5e9df6a45c76776d70ef7bc2384e07930fe5d049e"
+    },
+    {
+      "path": "requiem-pet/tools/package_source.py",
+      "bytes": 6483,
+      "sha256": "4cfa68f88ffe4977be383ebac7c6bf92dc747e855f9f494b377e59d62443eb41"
+    },
+    {
+      "path": "requiem-pet/tools/verify_release.py",
+      "bytes": 15927,
+      "sha256": "874d67eb721c3b2f2dd4d6f19d5b97b33af0fc9c2a559b144ff18817ccf3f39b"
+    },
+    {
+      "path": "requiem-pet/vendor/wake/KeywordSpotter.java",
+      "bytes": 1762,
+      "sha256": "77c45af84412487aeb9078cec58b775c70334fdd45d363fa17c67144eee5c52d"
+    },
+    {
+      "path": "requiem-pet/vendor/wake/KeywordSpotter.kt",
+      "bytes": 5062,
+      "sha256": "6d8387534b942a979424a1d6721fd285f85df8bfca0ea392860f11fe06f31d06"
+    },
+    {
+      "path": "requiem-pet/vendor/wake/LICENSE-sherpa-onnx",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "requiem-pet/vendor/wake/SOURCES.json",
+      "bytes": 1639,
+      "sha256": "88d41c4d76cc1d0f3bf6899d3b3750a1b924dd207e9130af43601c00c2f19c64"
+    },
+    {
+      "path": "requiem-pet/verification/android-build.log",
+      "bytes": 3400,
+      "sha256": "25d271156de604bfa663a693261b43df29b8cb8873a36ee19833e6d6d54669f1"
+    },
+    {
+      "path": "requiem-pet/verification/lint-results-debug.xml",
+      "bytes": 85018,
+      "sha256": "76810e7933c1c3c67fef9cd57be83d320276db4da777defbb1e04cbd56899679"
+    },
+    {
+      "path": "requiem-pet/verification/role-story-ui.log",
+      "bytes": 181,
+      "sha256": "df9d1511fd279573c9496a53abc7aeef0e85d85046f5bec3dd78dffb69d83289"
+    },
+    {
+      "path": "requiem-pet/verification/source-handoff-extracted-check.json",
+      "bytes": 295,
+      "sha256": "f91d1f949d6ffb31dc42d209ead6034d5d37d3ac9fab57e25ba90e1bd238f26a"
+    },
+    {
+      "path": "requiem-pet/verification/source-handoff-extracted-check.log",
+      "bytes": 1394,
+      "sha256": "96e09561dc6d7577b5f3c36a26f5ea8eac5bba220dde08faa7dfaf867109e047"
+    },
+    {
+      "path": "requiem-pet/verification/source-handoff-signing.log",
+      "bytes": 1629,
+      "sha256": "3189fe60145728996b637f040bcb80365cff3598315c38b060da309edea2ca8b"
+    },
+    {
+      "path": "requiem-pet/verification/story-review-final-build.log",
+      "bytes": 2333,
+      "sha256": "dd6b36e1bed6a503890308a4108cdb75dd8f6cd8087eb5d178dedf3d039d40e7"
+    },
+    {
+      "path": "requiem-pet/verification/unit-results/TEST-com.requiem.pet.MemoryReviewTest.xml",
+      "bytes": 2149,
+      "sha256": "f80a1dcdb15493eaa497de877b5dbc9a4da2f60f3a88625fd703b0b708805611"
+    },
+    {
+      "path": "requiem-pet/verification/unit-results/TEST-com.requiem.pet.PersonaBookTest.xml",
+      "bytes": 3098,
+      "sha256": "40a122a760d7917d3fb3668d0c034f80b7700595946fc1bdceba615ade14759f"
+    },
+    {
+      "path": "requiem-pet/verification/unit-results/TEST-com.requiem.pet.StoryBookTest.xml",
+      "bytes": 1914,
+      "sha256": "289c167a2f25e932ee665ecf44adb1603c58c4d4d7b9b3da01f6e6bb5bf132e4"
+    },
+    {
+      "path": "requiem-pet/verification/v0.2.239-arm64-verification.json",
+      "bytes": 375,
+      "sha256": "4acd836f0a9a1dbb752bcad71933d97312a3a89ed28e5dc8799832095689f98a"
+    },
+    {
+      "path": "requiem-pet/verification/v0.2.239-verification.json",
+      "bytes": 772,
+      "sha256": "43c2c847c9715be747af0d1c0be0b61a893feae6ac62293af700d954a22d9567"
+    }
+  ]
+}
