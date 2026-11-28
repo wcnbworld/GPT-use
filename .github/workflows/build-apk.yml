@@ -37,13 +37,13 @@ jobs:
         run: |
           if [ -n "$SIGNING_KEY_BASE64" ]; then
             echo "$SIGNING_KEY_BASE64" | base64 --decode > app/release.jks
-            ./gradlew assembleRelease \
+            ./gradlew -I build-support/arm64.init.gradle :app:assembleRelease \
               -Pandroid.injected.signing.store.file="$(pwd)/app/release.jks" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
           else
-            ./gradlew assembleDebug
+            ./gradlew -I build-support/arm64.init.gradle :app:assembleDebug
           fi
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4
