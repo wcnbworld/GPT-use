@@ -12,6 +12,8 @@ android {
             storePassword 'android'
             keyAlias 'androiddebugkey'
             keyPassword 'android'
+            enableV1Signing true
+            enableV2Signing true
         }
     }
     compileSdk 35
@@ -19,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 241
-        versionName '0.2.239-drive-backup-web-search-outside'
+        versionCode 242
+        versionName '0.2.240-live-rig-sync-fixes'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
