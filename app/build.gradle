@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 249
-        versionName '0.2.247-live-wallpaper-paged-gaze'
+                versionCode 250
+        versionName '0.2.248-wallpaper-blackfix-eye'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
