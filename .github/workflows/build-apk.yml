@@ -32,6 +32,8 @@ jobs:
             echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > signing/debug.keystore
           fi
           python3 tools/check_original_signing.py
+      - name: 清理零宽字符
+        run: sed -i 's/\xe2\x80\x8b//g; s/\xef\xbb\xbf//g' app/src/main/java/com/requiem/pet/*.java
       - name: 运行单元测试
         run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
       - name: 编译 arm64 APK
