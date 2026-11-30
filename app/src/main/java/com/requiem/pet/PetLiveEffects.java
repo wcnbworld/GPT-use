@@ -73,16 +73,19 @@ final class PetLiveEffects {
         globalTargetScreenX = screenX;
         globalTargetScreenY = screenY;
         globalTargetAtMs = nowMs;
+        PetService.invalidatePet();
     }
 
     static void setActivePointerScreenPoint(float screenX, float screenY) {
         activePointerScreenX = screenX;
         activePointerScreenY = screenY;
         activePointerDown = true;
+        PetService.invalidatePet();
     }
 
     static void clearActivePointer() {
         activePointerDown = false;
+        PetService.invalidatePet();
     }
 
     private final Context appContext;
@@ -234,7 +237,7 @@ final class PetLiveEffects {
         if (activePointerDown && activePointerScreenX >= 0f) {
             targetGazeX = clamp((activePointerScreenX - eyeScreenX) / normX, -1f, 1f);
             targetGazeY = clamp((activePointerScreenY - eyeScreenY) / normY, -0.85f, 0.85f);
-        } else if (gAt > 0L && nowMs >= gAt && (nowMs - gAt) < 1200L && globalTargetScreenX >= 0f) {
+        } else if (gAt > 0L && nowMs >= gAt && (nowMs - gAt) < 650L && globalTargetScreenX >= 0f) {
             targetGazeX = clamp((globalTargetScreenX - eyeScreenX) / normX, -1f, 1f);
             targetGazeY = clamp((globalTargetScreenY - eyeScreenY) / normY, -0.85f, 0.85f);
         } else if (nowMs >= userGazeUntil) {
@@ -378,12 +381,12 @@ final class PetLiveEffects {
         // 2. Dark upper eyelash directly above iris (~y=105/432)
         int lashY = clampInt(Math.round(h * (105f / 432f)), 0, h - 1);
         int lashColor = bmp.getPixel(clampInt(ix, 0, w - 1), lashY);
-        if (Color.alpha(lashColor) < 180 || Color.red(lashColor) > 105 || Color.green(lashColor) > 95) return false;
+        if (Color.alpha(lashColor) < 180 || Color.red(lashColor) > 125 || Color.green(lashColor) > 115) return false;
 
         // 3. Bright outer sclera pixel
         int sx = clampInt(Math.round(w * scleraNx), 0, w - 1);
         int sc = bmp.getPixel(sx, clampInt(iy, 0, h - 1));
-        return Color.alpha(sc) >= 180 && Color.red(sc) >= 195 && Color.green(sc) >= 190 && Color.blue(sc) >= 190;
+        return Color.alpha(sc) >= 180 && Color.red(sc) >= 180 && Color.green(sc) >= 175 && Color.blue(sc) >= 175;
     }
 
     private void drawBlush(Canvas canvas, RectF bounds, float strength) {

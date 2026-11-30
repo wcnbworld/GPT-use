@@ -68,6 +68,7 @@ public final class PetService extends Service {
     private int cameraBodyAngle;
     private int lastVisualScale=100;private String lastDisplayPack="";
     private final Runnable resizeAction=this::applySettings;
+    static void invalidatePet(){PetService service=current;if(service!=null&&service.pet!=null)service.pet.postInvalidateOnAnimation();}
     static void actionSizeChanged(PetView view){PetService service=current;if(service!=null&&service.pet==view){service.handler.removeCallbacks(service.resizeAction);service.handler.post(service.resizeAction);}}
     static void replyActionChanged(){
         MainActivity.replyActionChanged();

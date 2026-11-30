@@ -737,3 +737,7 @@ document.addEventListener('invalid',event=>{for(let parent=event.target.parentEl
 $('todo-quick-add').addEventListener('submit',event=>{event.preventDefault();const text=$('todo-quick-text').value.trim();if(!text)return;if(nativeMode&&typeof Native.todoSave==='function')Native.todoSave('',text,'','','silent');else showToast('请在新版安卓安装版添加待办');});
 window.todoSaved=text=>{if($('todo-quick-text').value.trim()===text.trim())$('todo-quick-text').value='';if(!$('tasks-form').hidden&&$('task-kind').value==='todo')closeTaskEditor();};
 window.openTodos=id=>{tab('notes');document.querySelector('[data-task-type="todo"]').click();$('tasks-filter').value='all';$('todo-due-filter').value='all';$('notes-search').value='';$('tasks-tag-filter').value='';renderTasks();if(id){const row=document.querySelector('[data-task-id="'+CSS.escape(id)+'"]');if(row){row.classList.add('todo-highlight');row.scrollIntoView({block:'center'});}}};
+
+document.getElementById('wallpaper-apply-btn')?.addEventListener('click',()=>{if(nativeMode&&typeof Native.openWallpaperPicker==='function')Native.openWallpaperPicker();else showToast('请在安卓安装版中设置动态壁纸');});
+document.getElementById('wallpaper-bg-pick-btn')?.addEventListener('click',()=>{if(nativeMode&&typeof Native.pickWallpaperBg==='function')Native.pickWallpaperBg();else showToast('请在安卓安装版中选择背景图');});
+document.getElementById('wallpaper-bg-clear-btn')?.addEventListener('click',()=>{if(nativeMode&&typeof Native.clearWallpaperBg==='function')Native.clearWallpaperBg();else showToast('请在安卓安装版中操作');});
