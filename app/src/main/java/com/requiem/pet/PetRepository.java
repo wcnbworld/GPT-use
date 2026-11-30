@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.Arrays;
 
 /** Shared by the activity and overlay service, keeping a single source of truth. */
 public final class PetRepository {
