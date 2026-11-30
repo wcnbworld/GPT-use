@@ -236,10 +236,11 @@ public final class PetView extends View {
     private String renderedSourceAction="",renderedPack="";
     public boolean dragging;
     public PetView(Context context) { this(context, new FrameStore(context)); }
-    private final PetLiveEffects liveEffects = new PetLiveEffects();
+    private final PetLiveEffects liveEffects;
     public PetView(Context context, FrameStore store) {
         super(context);
         this.store = store;
+        this.liveEffects = new PetLiveEffects(context);
         repository = PetRepository.get(context);
         touchWindow=new TouchableWindowRegion(this,this::physicalWindowTouch);
         // A crop offset and its surface size must become visible in the same frame.
@@ -590,6 +591,6 @@ public final class PetView extends View {
     public boolean resolvedFallback(String pack,String action){return framesInstalled&&pack.equals(loadedPack)&&action.equals(loadedAction)&&(!action.equals(renderedSourceAction)||frames.isEmpty());}
     public void release(){hitBitmap=null;warmClips.clear();if(activeClip!=null){activeClip.discard();activeClip=null;}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
     @Override public boolean performClick() { super.performClick(); return true; }
-    void releaseWindowResources(){removeCallbacks(animationFrame);repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();loadedAction="";}
+    void releaseWindowResources(){removeCallbacks(animationFrame);repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();liveEffects.release();loadedAction="";}
     @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();releaseWindowResources();}
 }

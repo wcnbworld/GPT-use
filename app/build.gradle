@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 246
-        versionName '0.2.244-fix-drag-action-replay'
+        versionCode 247
+        versionName '0.2.245-harmonious-gaze-head-follow'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
