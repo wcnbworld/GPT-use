@@ -10,6 +10,7 @@ import android.provider.Settings;
 import android.webkit.*;
 import android.widget.Toast;
 import android.widget.FrameLayout;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.graphics.Insets;
@@ -397,6 +398,14 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle saved) {
         saved.putString("pendingNoteExport",pendingNoteExport);saved.putString("pendingWakeWord",pendingWakeWord);saved.putString("pendingDeparture",pendingDeparture);
         saved.putBoolean("pendingSprite",pendingSprite); saved.putString("pendingPack", pendingPack); saved.putString("pendingAction", pendingAction); saved.putBoolean("startAfterPermission", startAfterPermission); super.onSaveInstanceState(saved);
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent ev){
+        if(ev!=null&&(repository==null||repository.eyeTracking())){
+            int action=ev.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_MOVE)PetLiveEffects.setActivePointerScreenPoint(ev.getRawX(),ev.getRawY());
+            else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)PetLiveEffects.clearActivePointer();
+        }
+        return super.dispatchTouchEvent(ev);
     }
     @Override protected void onDestroy() {
         closeGreetingPreview();wakePrepareTicket++;wakePreparation.shutdownNow();

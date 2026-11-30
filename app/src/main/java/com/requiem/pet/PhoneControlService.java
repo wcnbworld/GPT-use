@@ -207,7 +207,7 @@ public final class PhoneControlService extends AccessibilityService {
         if(event==null)return;
         int evType=event.getEventType();
         if(evType==AccessibilityEvent.TYPE_VIEW_CLICKED||evType==AccessibilityEvent.TYPE_VIEW_LONG_CLICKED||evType==AccessibilityEvent.TYPE_VIEW_FOCUSED||evType==AccessibilityEvent.TYPE_VIEW_SCROLLED||evType==AccessibilityEvent.TYPE_VIEW_SELECTED){
-            try{AccessibilityNodeInfo src=event.getSource();if(src!=null){try{android.graphics.Rect r=new android.graphics.Rect();src.getBoundsInScreen(r);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();if(!r.isEmpty()&&!(r.width()>dm.widthPixels*0.85f&&r.height()>dm.heightPixels*0.85f))PetLiveEffects.setGlobalGazeScreenPoint(r.exactCenterX(),r.exactCenterY(),SystemClock.uptimeMillis());}finally{src.recycle();}}}catch(RuntimeException ignored){}
+            try{AccessibilityNodeInfo src=event.getSource();if(src!=null){try{android.graphics.Rect r=new android.graphics.Rect();src.getBoundsInScreen(r);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();if(!r.isEmpty()&&!(r.left<=2&&r.top<=2&&r.width()>=dm.widthPixels-4&&r.height()>=dm.heightPixels-4))PetLiveEffects.setGlobalGazeScreenPoint(r.exactCenterX(),r.exactCenterY(),SystemClock.uptimeMillis());}finally{src.recycle();}}}catch(RuntimeException ignored){}
             return;
         }
         if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOWS_CHANGED)return;

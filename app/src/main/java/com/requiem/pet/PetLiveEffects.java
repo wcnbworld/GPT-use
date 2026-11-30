@@ -65,10 +65,24 @@ final class PetLiveEffects {
     private static volatile float globalTargetScreenY = -1f;
     private static volatile long globalTargetAtMs = 0L;
 
+    private static volatile boolean activePointerDown;
+    private static volatile float activePointerScreenX = -1f;
+    private static volatile float activePointerScreenY = -1f;
+
     static void setGlobalGazeScreenPoint(float screenX, float screenY, long nowMs) {
         globalTargetScreenX = screenX;
         globalTargetScreenY = screenY;
         globalTargetAtMs = nowMs;
+    }
+
+    static void setActivePointerScreenPoint(float screenX, float screenY) {
+        activePointerScreenX = screenX;
+        activePointerScreenY = screenY;
+        activePointerDown = true;
+    }
+
+    static void clearActivePointer() {
+        activePointerDown = false;
     }
 
     private final Context appContext;
@@ -106,7 +120,7 @@ final class PetLiveEffects {
         float eyeMidY = bounds.top + bounds.height() * EYE_Y;
         targetGazeX = clamp((localX - eyeMidX) / Math.max(1f, bounds.width() * 0.25f), -1f, 1f);
         targetGazeY = clamp((localY - eyeMidY) / Math.max(1f, bounds.height() * 0.25f), -0.85f, 0.85f);
-        userGazeUntil = nowMs + 2800L;
+        userGazeUntil = nowMs + 1200L;
     }
 
     boolean drawFrameAndEffects(
@@ -211,26 +225,22 @@ final class PetLiveEffects {
         float dt = Math.min(0.05f, Math.max(0.008f, (nowMs - lastTickMs) / 1000f));
         lastTickMs = nowMs;
 
+        float eyeScreenX = viewScreenX + bounds.left + bounds.width() * 0.50f;
+        float eyeScreenY = viewScreenY + bounds.top + bounds.height() * EYE_Y;
+        float normX = Math.max(160f, screenW * 0.28f);
+        float normY = Math.max(200f, screenH * 0.28f);
+
         long gAt = globalTargetAtMs;
-        if (gAt > 0L && nowMs >= gAt && (nowMs - gAt) < 3500L && globalTargetScreenX >= 0f) {
-            float eyeScreenX = viewScreenX + bounds.left + bounds.width() * 0.50f;
-            float eyeScreenY = viewScreenY + bounds.top + bounds.height() * EYE_Y;
-            float norm = Math.max(160f, screenW * 0.28f);
-            targetGazeX = clamp((globalTargetScreenX - eyeScreenX) / norm, -1f, 1f);
-            targetGazeY = clamp((globalTargetScreenY - eyeScreenY) / Math.max(200f, screenH * 0.28f), -0.85f, 0.85f);
-        } else if (nowMs >= userGazeUntil && nowMs >= nextSaccadeAt) {
-            float roll = random.nextFloat();
-            if (roll < 0.35f) {
-                targetGazeX = 0f;
-                targetGazeY = 0f;
-            } else if (roll < 0.75f) {
-                targetGazeX = (random.nextBoolean() ? 1f : -1f) * (0.55f + random.nextFloat() * 0.45f);
-                targetGazeY = (random.nextFloat() - 0.5f) * 0.45f;
-            } else {
-                targetGazeX = (random.nextFloat() - 0.5f) * 0.65f;
-                targetGazeY = -0.45f + random.nextFloat() * 0.70f;
-            }
-            nextSaccadeAt = nowMs + 1600L + random.nextInt(2200);
+        if (activePointerDown && activePointerScreenX >= 0f) {
+            targetGazeX = clamp((activePointerScreenX - eyeScreenX) / normX, -1f, 1f);
+            targetGazeY = clamp((activePointerScreenY - eyeScreenY) / normY, -0.85f, 0.85f);
+        } else if (gAt > 0L && nowMs >= gAt && (nowMs - gAt) < 1200L && globalTargetScreenX >= 0f) {
+            targetGazeX = clamp((globalTargetScreenX - eyeScreenX) / normX, -1f, 1f);
+            targetGazeY = clamp((globalTargetScreenY - eyeScreenY) / normY, -0.85f, 0.85f);
+        } else if (nowMs >= userGazeUntil) {
+            // Finger released or Accessibility glance finished: smoothly return to default front-facing idle
+            targetGazeX = 0f;
+            targetGazeY = 0f;
         }
 
         float kEye = Math.min(1f, dt * GAZE_SPEED);

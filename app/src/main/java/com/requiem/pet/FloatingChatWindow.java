@@ -178,6 +178,14 @@ final class FloatingChatWindow {
             // A real Window/DecorView hosts Android's floating text-selection ActionMode.
             // A bare LinearLayout attached directly to WindowManager has no such host.
             dialog=new Dialog(context,R.style.PetGreenTheme){
+                @Override public boolean dispatchTouchEvent(MotionEvent ev){
+                    if(ev!=null){
+                        int action=ev.getActionMasked();
+                        if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_MOVE)PetLiveEffects.setActivePointerScreenPoint(ev.getRawX(),ev.getRawY());
+                        else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)PetLiveEffects.clearActivePointer();
+                    }
+                    return super.dispatchTouchEvent(ev);
+                }
                 @Override public void cancel(){
                     if(root==shown){closeAndContinueReading();return;}
                     super.cancel();

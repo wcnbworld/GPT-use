@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 247
-        versionName '0.2.245-harmonious-gaze-head-follow'
+        versionCode 248
+        versionName '0.2.246-pointer-gaze-reset-idle'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
