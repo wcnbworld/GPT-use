@@ -235,9 +235,12 @@ public final class PetView extends View {
     private String renderedSourceAction="",renderedPack="";
     public boolean dragging;
     public PetView(Context context) { this(context, new FrameStore(context)); }
+    private final LivePetRig liveRig;
+    private long lastLiveSequence = -1L;
     public PetView(Context context, FrameStore store) {
         super(context);
         this.store = store;
+        this.liveRig = new LivePetRig(context);
         repository = PetRepository.get(context);
         touchWindow=new TouchableWindowRegion(this,this::physicalWindowTouch);
         // A crop offset and its surface size must become visible in the same frame.
@@ -325,6 +328,24 @@ public final class PetView extends View {
             if(loadingFrames&&installedAuthoredCount>0)repository.awaitingFrames(action,sequence);
         }
         if(dockRevealing&&(!edge||!loadedEdge||!ownsMaterial(pack,action)))finishDockReveal();
+        if (!edge && repository.liveRig() && liveRig.ensureLoaded()) {
+            if (lastLiveSequence != -1L && sequence != lastLiveSequence) {
+                liveRig.impulse((sequence % 2 == 0 ? 1f : -1f) * 6.5f, 0.055f);
+            }
+            lastLiveSequence = sequence;
+            float density = getResources().getDisplayMetrics().density;
+            float scale = EdgeDock.frameScale(repository.size() * density, displayBodyHeight() * density, liveRig.width(), liveRig.height()) * visualScale / 100f;
+            float w = liveRig.width() * scale, h = liveRig.height() * scale;
+            float x = bodyOffsetX(w, bodyAnchorLeft, bodyAnchorRight);
+            frameBounds.set(x, (logicalHeight() - h) / 2f, x + w, (logicalHeight() + h) / 2f);
+            boolean speaking = "reply".equals(action) || "talk".equals(action) || "speak".equals(action);
+            boolean walking = action.startsWith("walk");
+            liveRig.draw(canvas, frameBounds, now, speaking, dragging, walking, repository.reduceMotion());
+            Bitmap mask = liveRig.hitBitmap();
+            if (mask != null) bitmapHit(mask, null, frameBounds, 0, 0, 0);
+            if (isAttachedToWindow() && getVisibility() == VISIBLE && !repository.reduceMotion()) postInvalidateOnAnimation();
+            return;
+        }
         if (!frames.isEmpty()) {
             int index=useOriginalTiming(action)?FrameTiming.index(now,animationStart,renderedDelays,frames.size(),loadingFrames,repository.reduceMotion()):ActionPlayback.index(now,animationStart,displayFps(action),frames.size(),loadingFrames,repository.reduceMotion());
             Bitmap frame = frames.get(index);
@@ -583,6 +604,6 @@ public final class PetView extends View {
     public boolean resolvedFallback(String pack,String action){return framesInstalled&&pack.equals(loadedPack)&&action.equals(loadedAction)&&(!action.equals(renderedSourceAction)||frames.isEmpty());}
     public void release(){hitBitmap=null;warmClips.clear();if(activeClip!=null){activeClip.discard();activeClip=null;}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
     @Override public boolean performClick() { super.performClick(); return true; }
-    void releaseWindowResources(){removeCallbacks(animationFrame);repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();loadedAction="";}
+    void releaseWindowResources(){removeCallbacks(animationFrame);repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();liveRig.release();loadedAction="";}
     @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();releaseWindowResources();}
 }
