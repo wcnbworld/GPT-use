@@ -205,6 +205,11 @@ public final class PhoneControlService extends AccessibilityService {
     @Override public boolean onUnbind(Intent intent){stop();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="无障碍服务暂未连接";}AiController.get(this).gameQuietWake();return super.onUnbind(intent);}
     @Override public void onAccessibilityEvent(AccessibilityEvent event){
         if(event==null)return;
+        int evType=event.getEventType();
+        if(evType==AccessibilityEvent.TYPE_VIEW_CLICKED||evType==AccessibilityEvent.TYPE_VIEW_FOCUSED||evType==AccessibilityEvent.TYPE_VIEW_SCROLLED){
+            try{AccessibilityNodeInfo src=event.getSource();if(src!=null){try{android.graphics.Rect r=new android.graphics.Rect();src.getBoundsInScreen(r);if(!r.isEmpty())PetLiveEffects.setGlobalGazeScreenPoint(r.exactCenterX(),r.exactCenterY(),SystemClock.uptimeMillis());}finally{src.recycle();}}}catch(RuntimeException ignored){}
+            return;
+        }
         if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOWS_CHANGED)return;
         if(event.getEventType()==AccessibilityEvent.TYPE_WINDOWS_CHANGED&&android.os.Build.VERSION.SDK_INT>=28){
             int identityChanges=AccessibilityEvent.WINDOWS_CHANGE_ADDED|AccessibilityEvent.WINDOWS_CHANGE_REMOVED

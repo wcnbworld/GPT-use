@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 243
-        versionName '0.2.241-live2d-eye-expression-lipsync'
+        versionCode 244
+        versionName '0.2.242-screen-gaze-tilt-switches'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

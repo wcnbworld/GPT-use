@@ -61,7 +61,7 @@ public final class PetView extends View {
 
     /** Test the last drawn frame, not the transparent rectangle of its overlay window. */
     public boolean containsPet(float x,float y) {
-        if (repository.liveEffects()) liveEffects.onTouch(x, y, frameBounds, android.os.SystemClock.uptimeMillis());
+        if (repository.eyeTracking()) liveEffects.onTouch(x, y, frameBounds, android.os.SystemClock.uptimeMillis());
         if(x<0||y<0||x>=getWidth()||y>=getHeight())return false;
         float[] logical=PetRotation.logicalPoint(x+windowCrop.left,y+windowCrop.top,viewportWidth,viewportHeight,cameraAngle);x=logical[0];y=logical[1];
         if(tabHit)return true;
@@ -328,7 +328,7 @@ public final class PetView extends View {
         }
         if(dockRevealing&&(!edge||!loadedEdge||!ownsMaterial(pack,action)))finishDockReveal();
         if (!frames.isEmpty()) {
-            boolean lipSync=!edge&&repository.liveEffects()&&frames.size()>=2&&("reply".equals(action)||"talk".equals(action)||"speak".equals(action))&&SpeechMouthLevel.isFresh(now);
+            boolean lipSync=!edge&&repository.audioLipSync()&&frames.size()>=2&&("reply".equals(action)||"talk".equals(action)||"speak".equals(action))&&SpeechMouthLevel.isFresh(now);
             int index=lipSync?SpeechMouthLevel.selectFrame(frames.size(),now):(useOriginalTiming(action)?FrameTiming.index(now,animationStart,renderedDelays,frames.size(),loadingFrames,repository.reduceMotion()):ActionPlayback.index(now,animationStart,displayFps(action),frames.size(),loadingFrames,repository.reduceMotion()));
             Bitmap frame = frames.get(index);
             if(!edge&&loadedEdge&&dragging&&previousFrame!=null&&!previousFrame.isRecycled()&&!hitSource.isEmpty()){
@@ -412,8 +412,9 @@ public final class PetView extends View {
             float w = frame.getWidth() * scale, h = frame.getHeight() * scale;
             float x=bodyOffsetX(w,bodyAnchorLeft,bodyAnchorRight);
             frameBounds.set(x,(logicalHeight()-h)/2,x+w,(logicalHeight()+h)/2);
-            canvas.drawBitmap(frame, null, frameBounds, paint);
-            boolean liveAnimate=repository.liveEffects()&&liveEffects.draw(canvas,frame,frameBounds,action,now,false,dragging,repository.reduceMotion());
+            int[] viewLoc=new int[2];getLocationOnScreen(viewLoc);
+            android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+            boolean liveAnimate=liveEffects.drawFrameAndEffects(canvas,frame,frameBounds,action,now,viewLoc[0],viewLoc[1],dm.widthPixels,dm.heightPixels,false,dragging,repository.reduceMotion(),repository.eyeTracking(),repository.expressionOverlay());
             bitmapHit(frame,null,frameBounds,0,0,0);
             if((liveAnimate||lipSync)&&isAttachedToWindow()&&getVisibility()==VISIBLE&&!repository.reduceMotion())postInvalidateOnAnimation();
         } else {

@@ -266,7 +266,7 @@ public final class PetRepository {
                 .put("overlayPermission", permission).put("native", true).put("journal", journal)
                 .put("size", prefs.getInt("size", 128)).put("opacity", prefs.getInt("opacity", 100))
                 .put("touchThrough",touchThrough()).put("petName",petName()).put("appearance", appearance()).put("edgeMode", edgeMode()).put("snap", prefs.getBoolean("snap", true)).put("wander", prefs.getBoolean("wander", false))
-                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects());
+                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync());
         } catch (Exception ignored) { return new JSONObject(); }
     }
     public synchronized void setting(String key, String value) {
@@ -281,7 +281,7 @@ public final class PetRepository {
                 if (!Appearance.valid(value)) throw new IllegalArgumentException("形象无效");
                 return; // One active library; legacy files remain available for rollback.
             case "edgeMode": editor.putString(key, EdgeDock.mode(value)); break;
-            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "liveEffects": editor.putBoolean(key, "true".equals(value)); break;
+            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "liveEffects": case "eyeTracking": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
             default: return;
         }
         if(!editor.commit())throw new IllegalArgumentException("设置保存失败，请检查存储空间");
@@ -305,6 +305,9 @@ public final class PetRepository {
     public boolean quiet() { return prefs.getBoolean("quiet", false); }
     public boolean reduceMotion() { return prefs.getBoolean("reduceMotion", false); }
     public boolean liveEffects() { return prefs.getBoolean("liveEffects", true); }
+    public boolean eyeTracking() { return prefs.getBoolean("eyeTracking", liveEffects()); }
+    public boolean expressionOverlay() { return prefs.getBoolean("expressionOverlay", liveEffects()); }
+    public boolean audioLipSync() { return prefs.getBoolean("audioLipSync", liveEffects()); }
     public void position(int x, int y) { prefs.edit().putInt("x", x).putInt("y", y).apply(); }
     public int x() { return prefs.getInt("x", 12); }
     public int y() { return prefs.getInt("y", 300); }
