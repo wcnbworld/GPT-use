@@ -338,6 +338,7 @@ final class OfflineChatSpeech {
                 SystemClock.sleep(10);
                 continue;
             }
+            SpeechMouthLevel.pushFloat(samples, offset, count);
             if (first && offset == 0) main.post(() -> { if (!cancelled) listener.started(); });
             deadline = SystemClock.elapsedRealtime() + 2500;
             offset += count;
@@ -347,6 +348,7 @@ final class OfflineChatSpeech {
 
     private void drain(AudioTrack track, long written) {
         long deadline = SystemClock.elapsedRealtime() + 2500;
+        SpeechMouthLevel.clear();
         while (!cancelled && Integer.toUnsignedLong(track.getPlaybackHeadPosition()) < written) {
             if (SystemClock.elapsedRealtime() >= deadline)
                 throw new IllegalStateException("Audio playback stalled");

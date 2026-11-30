@@ -189,6 +189,7 @@ final class DoubaoChatSpeech {
                 SystemClock.sleep(8);
                 continue;
             }
+            SpeechMouthLevel.pushPcm16(samples, position, count);
             if (written == 0) main.post(() -> { if (!cancelled) listener.started(); });
             written += count;
             position += count;
@@ -198,6 +199,7 @@ final class DoubaoChatSpeech {
 
     private void drain() throws IOException {
         long deadline = SystemClock.elapsedRealtime() + 3000;
+        SpeechMouthLevel.clear();
         while (!cancelled && Integer.toUnsignedLong(track.getPlaybackHeadPosition()) < written) {
             if (SystemClock.elapsedRealtime() >= deadline) throw new IOException("豆包朗读播放超时");
             SystemClock.sleep(15);
