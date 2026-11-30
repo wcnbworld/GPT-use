@@ -288,7 +288,7 @@ public final class PetService extends Service {
                 @Override public void onDrag(float dx, float dy) {
                     boolean starting=!moving;
                     moving = true; pet.dragging = true;
-                    if(starting){settleDockGesture();repository.cancelPointerAction();}
+                    if(starting){settleDockGesture();repository.cancelActionForDrag();}
                     if (docked) {
                         OverlayTrace.record("dragUndock","side",dockSide,"x",params.x,"y",params.y,"dx",dx,"dy",dy);
                         expandDock(false);

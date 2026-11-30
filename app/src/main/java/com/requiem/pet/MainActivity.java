@@ -711,7 +711,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void lookOutside(){runOnUiThread(()->OutsideCameraActivity.launch(MainActivity.this));}
         @JavascriptInterface public void gesture(String event,int duration){runOnUiThread(()->{
             ai.interacted();
-            if("drag".equals(event)||"hold".equals(event))repository.cancelPointerAction();
+            if("drag".equals(event))repository.cancelActionForDrag();else if("hold".equals(event))repository.cancelPointerAction();
             if("click4".equals(event)){OutsideCameraActivity.launch(MainActivity.this);push();return;}
             if("click1".equals(event)){repository.tapAction();ai.flavorInteraction();}
             else if(!repository.trigger(event,duration)) {

@@ -198,6 +198,9 @@ public final class PetRepository {
         JSONObject rule=catalog.item(appearance(),state.action);
         if(rule!=null&&rule.optString("trigger").matches("click[1-8]"))stopAction();
     }
+    public synchronized void cancelActionForDrag(){
+        if(!"idle".equals(state.action)||state.actionUntil>0)stopAction();
+    }
     public synchronized void tapAction(){
         tick();touchReply=touchReplies.next(state.focusDeadline>0,java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY));
         touchReplyAt=System.currentTimeMillis();trigger("click1",0);save();
