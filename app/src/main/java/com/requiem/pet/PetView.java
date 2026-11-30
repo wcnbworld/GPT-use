@@ -328,7 +328,8 @@ public final class PetView extends View {
         }
         if(dockRevealing&&(!edge||!loadedEdge||!ownsMaterial(pack,action)))finishDockReveal();
         if (!frames.isEmpty()) {
-            boolean lipSync=!edge&&repository.audioLipSync()&&frames.size()>=2&&("reply".equals(action)||"talk".equals(action)||"speak".equals(action))&&SpeechMouthLevel.isFresh(now);
+            String actionTrigger=repository.actionTrigger(action),actionName=repository.actionName(action);
+            boolean lipSync=!edge&&repository.audioLipSync()&&frames.size()>=2&&PetLiveEffects.isSpeaking(action,actionTrigger,actionName)&&SpeechMouthLevel.isFresh(now);
             int index=lipSync?SpeechMouthLevel.selectFrame(frames.size(),now):(useOriginalTiming(action)?FrameTiming.index(now,animationStart,renderedDelays,frames.size(),loadingFrames,repository.reduceMotion()):ActionPlayback.index(now,animationStart,displayFps(action),frames.size(),loadingFrames,repository.reduceMotion()));
             Bitmap frame = frames.get(index);
             if(!edge&&loadedEdge&&dragging&&previousFrame!=null&&!previousFrame.isRecycled()&&!hitSource.isEmpty()){
@@ -414,7 +415,7 @@ public final class PetView extends View {
             frameBounds.set(x,(logicalHeight()-h)/2,x+w,(logicalHeight()+h)/2);
             int[] viewLoc=new int[2];getLocationOnScreen(viewLoc);
             android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
-            boolean liveAnimate=liveEffects.drawFrameAndEffects(canvas,frame,frameBounds,action,now,viewLoc[0],viewLoc[1],dm.widthPixels,dm.heightPixels,false,dragging,repository.reduceMotion(),repository.eyeTracking(),repository.expressionOverlay());
+            boolean liveAnimate=liveEffects.drawFrameAndEffects(canvas,frame,frameBounds,action,actionTrigger,actionName,now,viewLoc[0],viewLoc[1],dm.widthPixels,dm.heightPixels,false,dragging,repository.reduceMotion(),repository.eyeTracking(),repository.expressionOverlay());
             bitmapHit(frame,null,frameBounds,0,0,0);
             if((liveAnimate||lipSync)&&isAttachedToWindow()&&getVisibility()==VISIBLE&&!repository.reduceMotion())postInvalidateOnAnimation();
         } else {

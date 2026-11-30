@@ -14,22 +14,18 @@ import java.util.Random;
 
 /**
  * Non-destructive Live2D-style visual enhancements layered directly on top of
- * the user's existing sprite sheets and GIFs (no body stretching, breathing, or spring bounce):
- * 1. Whole-screen eye gaze tracking + subtle neck head-tilt (±3.5 deg) on open idle eyes.
- * 2. Contextual expression overlays (blush & floating hearts on pat/happy, notes on talk, Zzz late at night).
+ * the user's existing sprite sheets and GIFs (zero body/head distortion or scissor cuts):
+ * 1. Agile whole-screen iris/pupil eye tracking on open idle eyes.
+ * 2. Contextual expression overlays matched by action ID, trigger, AND Chinese action name
+ *    (blush & hearts on pat/click/wave, notes on reply/talk, sparkles on eat, Zzz late at night).
  */
 final class PetLiveEffects {
     // Normalized eye centers & radii in 384x432 待机_修正版.png coordinate space
     private static final float L_EYE_X = 168.5f / 384f;
     private static final float R_EYE_X = 213.0f / 384f;
     private static final float EYE_Y = 115.3f / 432f;
-    private static final float EYE_RX = 8.2f / 384f;
-    private static final float EYE_RY = 7.6f / 432f;
-
-    // Neck pivot & head/body split seam in 384x432 space
-    private static final float NECK_X = 192f / 384f;
-    private static final float NECK_Y = 155f / 432f;
-    private static final float SPLIT_Y = 157f / 432f;
+    private static final float EYE_RX = 8.6f / 384f;
+    private static final float EYE_RY = 7.8f / 432f;
 
     // Normalized cheek centers in 384x432 space
     private static final float L_CHEEK_X = 156f / 384f;
@@ -65,27 +61,29 @@ final class PetLiveEffects {
         textPaint.setFakeBoldText(true);
     }
 
-    /** Gently glance toward where the user touched on the pet window. */
+    /** Quickly glance toward where the user touched on the pet window. */
     void onTouch(float localX, float localY, RectF bounds, long nowMs) {
         if (bounds == null || bounds.isEmpty()) return;
         float eyeMidX = bounds.left + bounds.width() * ((L_EYE_X + R_EYE_X) * 0.5f);
         float eyeMidY = bounds.top + bounds.height() * EYE_Y;
-        float nx = clamp((localX - eyeMidX) / Math.max(1f, bounds.width() * 0.35f), -1f, 1f);
-        float ny = clamp((localY - eyeMidY) / Math.max(1f, bounds.height() * 0.35f), -0.65f, 0.75f);
+        float nx = clamp((localX - eyeMidX) / Math.max(1f, bounds.width() * 0.22f), -1f, 1f);
+        float ny = clamp((localY - eyeMidY) / Math.max(1f, bounds.height() * 0.24f), -0.75f, 0.85f);
         targetGazeX = nx;
         targetGazeY = ny;
-        userGazeUntil = nowMs + 2600L;
+        userGazeUntil = nowMs + 2800L;
     }
 
     /**
-     * Draws the base frame with optional whole-screen eye gaze tracking & subtle head tilt (±3.5 deg).
-     * Returns true if continuous animation frames are needed.
+     * Draws the intact base frame, optional agile whole-screen eye gaze shift,
+     * and contextual expression overlays. Returns true if continuous frames are needed.
      */
     boolean drawFrameAndEffects(
             Canvas canvas,
             Bitmap frame,
             RectF bounds,
-            String action,
+            String actionId,
+            String actionTrigger,
+            String actionName,
             long nowMs,
             int viewScreenX,
             int viewScreenY,
@@ -98,33 +96,38 @@ final class PetLiveEffects {
             boolean expressionOverlayEnabled) {
         if (frame == null || frame.isRecycled() || bounds == null || bounds.isEmpty()) return false;
 
-        boolean canGaze = eyeTrackingEnabled && !reduceMotion && !edge && !dragging
-                && "idle".equals(action) && hasOpenBlueEyes(frame);
-        boolean needsNextFrame = false;
+        // Always draw the user's original sprite/GIF 100% intact (no head cut or body distortion)
+        canvas.drawBitmap(frame, null, bounds, paint);
+        if (reduceMotion || edge || dragging) return false;
 
-        if (canGaze) {
+        boolean needsNextFrame = false;
+        String id = actionId == null ? "" : actionId;
+        String trigger = actionTrigger == null ? "" : actionTrigger;
+        String name = actionName == null ? "" : actionName;
+
+        // 1. Agile whole-screen iris gaze tracking on open idle eyes (auto-skips blinking frames)
+        if (eyeTrackingEnabled && ("idle".equals(id) || "idle".equals(trigger)) && hasOpenBlueEyes(frame)) {
             updateGaze(nowMs, bounds, viewScreenX, viewScreenY, screenWidth, screenHeight);
-            float tiltDeg = gazeX * 3.5f;
-            if (Math.abs(tiltDeg) > 0.12f || Math.abs(gazeX) > 0.05f || Math.abs(gazeY) > 0.05f) {
-                drawTiltedHeadWithGaze(canvas, frame, bounds, gazeX, gazeY, tiltDeg);
-            } else {
-                canvas.drawBitmap(frame, null, bounds, paint);
+            if (Math.abs(gazeX) > 0.04f || Math.abs(gazeY) > 0.04f) {
+                drawEyeShift(canvas, frame, bounds, L_EYE_X, EYE_Y, gazeX, gazeY);
+                drawEyeShift(canvas, frame, bounds, R_EYE_X, EYE_Y, gazeX, gazeY);
             }
             needsNextFrame = true;
-        } else {
-            canvas.drawBitmap(frame, null, bounds, paint);
         }
 
-        if (expressionOverlayEnabled && !reduceMotion && !edge && !dragging) {
-            String act = action == null ? "" : action;
-            if (isAffectionAction(act)) {
-                drawBlush(canvas, bounds, 0.72f);
-                drawFloatingHearts(canvas, bounds, nowMs);
-                needsNextFrame = true;
-            } else if (isSpeakingAction(act)) {
+        // 2. Contextual Live2D-style expression overlays (works for both built-in and custom_* actions)
+        if (expressionOverlayEnabled) {
+            if (isSpeaking(id, trigger, name)) {
                 drawTalkingNotes(canvas, bounds, nowMs);
                 needsNextFrame = true;
-            } else if ("idle".equals(act) && isLateNight()) {
+            } else if (isEating(id, name)) {
+                drawEatingSparkles(canvas, bounds, nowMs);
+                needsNextFrame = true;
+            } else if (isAffection(id, trigger, name)) {
+                drawBlush(canvas, bounds, 0.82f);
+                drawFloatingHearts(canvas, bounds, nowMs);
+                needsNextFrame = true;
+            } else if (("idle".equals(id) || "idle".equals(trigger)) && isLateNight()) {
                 drawSleepyZzz(canvas, bounds, nowMs);
                 needsNextFrame = true;
             }
@@ -143,64 +146,30 @@ final class PetLiveEffects {
         if (gAt > 0L && nowMs >= gAt && (nowMs - gAt) < 3500L && globalTargetScreenX >= 0f) {
             float eyeScreenX = viewScreenX + bounds.left + bounds.width() * ((L_EYE_X + R_EYE_X) * 0.5f);
             float eyeScreenY = viewScreenY + bounds.top + bounds.height() * EYE_Y;
-            float normW = Math.max(240f, screenW * 0.45f);
-            float normH = Math.max(320f, screenH * 0.45f);
+            float normW = Math.max(160f, screenW * 0.25f);
+            float normH = Math.max(200f, screenH * 0.28f);
             targetGazeX = clamp((globalTargetScreenX - eyeScreenX) / normW, -1f, 1f);
-            targetGazeY = clamp((globalTargetScreenY - eyeScreenY) / normH, -0.65f, 0.75f);
+            targetGazeY = clamp((globalTargetScreenY - eyeScreenY) / normH, -0.75f, 0.85f);
         } else if (nowMs >= userGazeUntil && nowMs >= nextSaccadeAt) {
-            // Priority 2: Natural subtle idle glance pattern
+            // Priority 2: Lively natural idle eye glances
             float roll = random.nextFloat();
-            if (roll < 0.45f) {
+            if (roll < 0.35f) {
                 targetGazeX = 0f;
                 targetGazeY = 0f;
-            } else if (roll < 0.72f) {
-                targetGazeX = (random.nextBoolean() ? 1f : -1f) * (0.45f + random.nextFloat() * 0.45f);
-                targetGazeY = (random.nextFloat() - 0.5f) * 0.35f;
+            } else if (roll < 0.75f) {
+                targetGazeX = (random.nextBoolean() ? 1f : -1f) * (0.55f + random.nextFloat() * 0.45f);
+                targetGazeY = (random.nextFloat() - 0.5f) * 0.45f;
             } else {
-                targetGazeX = (random.nextFloat() - 0.5f) * 0.5f;
-                targetGazeY = -0.35f + random.nextFloat() * 0.55f;
+                targetGazeX = (random.nextFloat() - 0.5f) * 0.65f;
+                targetGazeY = -0.45f + random.nextFloat() * 0.70f;
             }
-            nextSaccadeAt = nowMs + 2200L + random.nextInt(2800);
+            nextSaccadeAt = nowMs + 1600L + random.nextInt(2200);
         }
 
-        float speed = Math.min(1f, dt * 7.2f);
+        // Agile eye saccade response
+        float speed = Math.min(1f, dt * 14.5f);
         gazeX += (targetGazeX - gazeX) * speed;
         gazeY += (targetGazeY - gazeY) * speed;
-    }
-
-    /**
-     * Draws body stationary below neck seam, and rotates only the head subtly around the neck pivot
-     * together with sclera-clipped iris shift so gaze and head tilt stay locked together.
-     */
-    private void drawTiltedHeadWithGaze(Canvas canvas, Bitmap frame, RectF bounds, float gx, float gy, float tiltDeg) {
-        float splitY = bounds.top + bounds.height() * SPLIT_Y;
-        float neckX = bounds.left + bounds.width() * NECK_X;
-        float neckY = bounds.top + bounds.height() * NECK_Y;
-        float overlap = bounds.height() * 0.008f;
-
-        // 1. Lower body stationary (below neck seam)
-        int saveBody = canvas.save();
-        try {
-            canvas.clipRect(bounds.left, splitY - overlap, bounds.right, bounds.bottom);
-            canvas.drawBitmap(frame, null, bounds, paint);
-        } finally {
-            canvas.restoreToCount(saveBody);
-        }
-
-        // 2. Upper head with gentle gaze tilt + shifted irises
-        int saveHead = canvas.save();
-        try {
-            canvas.rotate(tiltDeg, neckX, neckY);
-            canvas.clipRect(bounds.left - bounds.width() * 0.08f, bounds.top - bounds.height() * 0.06f,
-                    bounds.right + bounds.width() * 0.08f, splitY);
-            canvas.drawBitmap(frame, null, bounds, paint);
-            if (Math.abs(gx) > 0.05f || Math.abs(gy) > 0.05f) {
-                drawEyeShift(canvas, frame, bounds, L_EYE_X, EYE_Y, gx, gy);
-                drawEyeShift(canvas, frame, bounds, R_EYE_X, EYE_Y, gx, gy);
-            }
-        } finally {
-            canvas.restoreToCount(saveHead);
-        }
     }
 
     /** Checks whether the current frame has open blue irises (auto-skips blinking frames). */
@@ -221,7 +190,7 @@ final class PetLiveEffects {
                 int c = bmp.getPixel(x, y);
                 if (Color.alpha(c) < 180) continue;
                 int r = Color.red(c), b = Color.blue(c);
-                if (b > r + 28 && b > 105) blueHits++;
+                if (b > r + 24 && b > 95) blueHits++;
             }
         }
         return blueHits >= 2;
@@ -232,8 +201,8 @@ final class PetLiveEffects {
         float cy = bounds.top + bounds.height() * normCy;
         float rx = bounds.width() * EYE_RX;
         float ry = bounds.height() * EYE_RY;
-        float dx = gx * rx * 0.36f;
-        float dy = gy * ry * 0.26f;
+        float dx = gx * rx * 0.56f;
+        float dy = gy * ry * 0.40f;
 
         int save = canvas.save();
         try {
@@ -241,8 +210,9 @@ final class PetLiveEffects {
             clipPath.addOval(cx - rx, cy - ry, cx + rx, cy + ry, Path.Direction.CW);
             canvas.clipPath(clipPath);
 
+            // Clean sclera base inside clipped eye opening
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFF6F2F4);
+            paint.setColor(0xFFF8F4F6);
             canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, paint);
 
             int fw = frame.getWidth(), fh = frame.getHeight();
@@ -260,44 +230,57 @@ final class PetLiveEffects {
     }
 
     private void drawBlush(Canvas canvas, RectF bounds, float strength) {
-        float radius = bounds.width() * 0.055f;
+        float radius = bounds.width() * 0.062f;
         if (radius < 2f) return;
-        int alpha = Math.round(115 * clamp(strength, 0f, 1f));
+        int alpha = Math.round(135 * clamp(strength, 0f, 1f));
         drawCheekGlow(canvas, bounds.left + bounds.width() * L_CHEEK_X, bounds.top + bounds.height() * CHEEK_Y, radius, alpha);
         drawCheekGlow(canvas, bounds.left + bounds.width() * R_CHEEK_X, bounds.top + bounds.height() * CHEEK_Y, radius, alpha);
     }
 
     private void drawCheekGlow(Canvas canvas, float cx, float cy, float r, int alpha) {
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(cx, cy, r, Color.argb(alpha, 255, 118, 146), Color.argb(0, 255, 118, 146), Shader.TileMode.CLAMP));
+        paint.setShader(new RadialGradient(cx, cy, r, Color.argb(alpha, 255, 110, 140), Color.argb(0, 255, 110, 140), Shader.TileMode.CLAMP));
         canvas.drawCircle(cx, cy, r, paint);
         paint.setShader(null);
     }
 
     private void drawFloatingHearts(Canvas canvas, RectF bounds, long nowMs) {
-        float size = bounds.width() * 0.085f;
+        float size = bounds.width() * 0.095f;
         textPaint.setTextSize(size);
         for (int i = 0; i < 3; i++) {
-            float phase = ((nowMs + i * 520L) % 1600L) / 1600f;
+            float phase = ((nowMs + i * 500L) % 1500L) / 1500f;
             float alpha = (float) Math.sin(phase * Math.PI);
-            float baseX = bounds.left + bounds.width() * (i == 0 ? 0.24f : (i == 1 ? 0.78f : 0.66f));
-            float sway = (float) Math.sin(phase * Math.PI * 2.0 + i) * bounds.width() * 0.025f;
-            float y = bounds.top + bounds.height() * (0.20f - phase * 0.14f);
-            textPaint.setColor(Color.argb(Math.round(alpha * 220), 244, 108, 142));
+            float baseX = bounds.left + bounds.width() * (i == 0 ? 0.22f : (i == 1 ? 0.79f : 0.66f));
+            float sway = (float) Math.sin(phase * Math.PI * 2.0 + i) * bounds.width() * 0.028f;
+            float y = bounds.top + bounds.height() * (0.21f - phase * 0.15f);
+            textPaint.setColor(Color.argb(Math.round(alpha * 235), 246, 98, 136));
             canvas.drawText("♥", baseX + sway, y, textPaint);
         }
     }
 
     private void drawTalkingNotes(Canvas canvas, RectF bounds, long nowMs) {
-        float size = bounds.width() * 0.08f;
+        float size = bounds.width() * 0.09f;
         textPaint.setTextSize(size);
         for (int i = 0; i < 2; i++) {
-            float phase = ((nowMs + i * 750L) % 1500L) / 1500f;
+            float phase = ((nowMs + i * 700L) % 1400L) / 1400f;
             float alpha = (float) Math.sin(phase * Math.PI);
-            float x = bounds.left + bounds.width() * (0.76f + i * 0.09f) + (float) Math.sin(phase * 6.28f) * bounds.width() * 0.02f;
-            float y = bounds.top + bounds.height() * (0.19f - phase * 0.12f);
-            textPaint.setColor(Color.argb(Math.round(alpha * 215), 78, 158, 108));
+            float x = bounds.left + bounds.width() * (0.76f + i * 0.10f) + (float) Math.sin(phase * 6.28f) * bounds.width() * 0.025f;
+            float y = bounds.top + bounds.height() * (0.20f - phase * 0.13f);
+            textPaint.setColor(Color.argb(Math.round(alpha * 230), 66, 152, 98));
             canvas.drawText(i == 0 ? "♪" : "♫", x, y, textPaint);
+        }
+    }
+
+    private void drawEatingSparkles(Canvas canvas, RectF bounds, long nowMs) {
+        float size = bounds.width() * 0.085f;
+        textPaint.setTextSize(size);
+        for (int i = 0; i < 3; i++) {
+            float phase = ((nowMs + i * 530L) % 1600L) / 1600f;
+            float alpha = (float) Math.sin(phase * Math.PI);
+            float x = bounds.left + bounds.width() * (i == 0 ? 0.20f : (i == 1 ? 0.80f : 0.50f));
+            float y = bounds.top + bounds.height() * (0.24f - phase * 0.12f);
+            textPaint.setColor(Color.argb(Math.round(alpha * 230), 245, 178, 56));
+            canvas.drawText("✦", x, y, textPaint);
         }
     }
 
@@ -306,21 +289,27 @@ final class PetLiveEffects {
         for (int i = 0; i < 3; i++) {
             float phase = ((nowMs + i * 900L) % 2700L) / 2700f;
             float alpha = (float) Math.sin(phase * Math.PI);
-            textPaint.setTextSize(bounds.width() * (0.055f + i * 0.015f));
+            textPaint.setTextSize(bounds.width() * (0.06f + i * 0.016f));
             float x = bounds.left + bounds.width() * (0.74f + phase * 0.08f);
             float y = bounds.top + bounds.height() * (0.22f - phase * 0.15f);
-            textPaint.setColor(Color.argb(Math.round(alpha * 185), 118, 146, 186));
+            textPaint.setColor(Color.argb(Math.round(alpha * 195), 118, 146, 186));
             canvas.drawText(letters[i], x, y, textPaint);
         }
     }
 
-    private static boolean isAffectionAction(String action) {
-        return "touch".equals(action) || "happy".equals(action) || "pat".equals(action)
-                || action.contains("pat") || action.contains("touch") || action.contains("happy");
+    static boolean isSpeaking(String id, String trigger, String name) {
+        return ActionRules.REPLY.equals(trigger) || "reply".equals(id) || "talk".equals(id) || "speak".equals(id)
+                || name.contains("说") || name.contains("聊") || name.contains("讲") || name.contains("唱");
     }
 
-    private static boolean isSpeakingAction(String action) {
-        return "reply".equals(action) || "talk".equals(action) || "speak".equals(action);
+    private static boolean isEating(String id, String name) {
+        return "feed".equals(id) || "eat".equals(id) || name.contains("吃") || name.contains("饭") || name.contains("喂");
+    }
+
+    private static boolean isAffection(String id, String trigger, String name) {
+        if ("touch".equals(id) || "happy".equals(id) || "pat".equals(id)) return true;
+        if (trigger.startsWith("click") || "hold".equals(trigger)) return true;
+        return name.contains("摸") || name.contains("挥手") || name.contains("开心") || name.contains("笑") || name.contains("爱") || name.contains("互动");
     }
 
     private static boolean isLateNight() {

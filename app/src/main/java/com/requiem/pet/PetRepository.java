@@ -308,6 +308,8 @@ public final class PetRepository {
     public boolean eyeTracking() { return prefs.getBoolean("eyeTracking", liveEffects()); }
     public boolean expressionOverlay() { return prefs.getBoolean("expressionOverlay", liveEffects()); }
     public boolean audioLipSync() { return prefs.getBoolean("audioLipSync", liveEffects()); }
+    public synchronized String actionTrigger(String id) { JSONObject r = catalog.item(appearance(), id); return r == null ? "" : r.optString("trigger"); }
+    public synchronized String actionName(String id) { JSONObject r = catalog.item(appearance(), id); return r == null ? "" : r.optString("name"); }
     public void position(int x, int y) { prefs.edit().putInt("x", x).putInt("y", y).apply(); }
     public int x() { return prefs.getInt("x", 12); }
     public int y() { return prefs.getInt("y", 300); }
