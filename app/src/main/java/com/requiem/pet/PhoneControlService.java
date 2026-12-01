@@ -206,6 +206,11 @@ public final class PhoneControlService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event){
         if(event==null)return;
         int evType=event.getEventType();
+        CharSequence evPkgCs=event.getPackageName();
+        String evPkg=evPkgCs==null?"":evPkgCs.toString();
+        if(isLauncherPackage(evPkg)&&(evType==AccessibilityEvent.TYPE_VIEW_SCROLLED||evType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||evType==AccessibilityEvent.TYPE_WINDOWS_CHANGED)){
+            handleLauncherPageEvent(event);
+        }
         if(evType==AccessibilityEvent.TYPE_VIEW_CLICKED||evType==AccessibilityEvent.TYPE_VIEW_LONG_CLICKED||evType==AccessibilityEvent.TYPE_VIEW_FOCUSED||evType==AccessibilityEvent.TYPE_VIEW_SCROLLED||evType==AccessibilityEvent.TYPE_VIEW_SELECTED){
             try{AccessibilityNodeInfo src=event.getSource();if(src!=null){try{android.graphics.Rect r=new android.graphics.Rect();src.getBoundsInScreen(r);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();if(!r.isEmpty()&&!(r.left<=2&&r.top<=2&&r.width()>=dm.widthPixels-4&&r.height()>=dm.heightPixels-4))PetLiveEffects.setGlobalGazeScreenPoint(r.exactCenterX(),r.exactCenterY(),SystemClock.uptimeMillis());}finally{src.recycle();}}}catch(RuntimeException ignored){}
             return;
@@ -226,6 +231,121 @@ public final class PhoneControlService extends AccessibilityService {
         // Bound bursts without postponing the read indefinitely. No event object is retained.
         if(!foregroundRefreshPending){foregroundRefreshPending=true;main.postDelayed(refreshForeground,250);}
     }
+    private String cachedHomePackage;
+    private final Runnable inspectLauncherPageTask = this::inspectLauncherPageNow;
+
+    private boolean isLauncherPackage(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if ("com.miui.home".equals(pkg) || "com.mi.android.globallauncher".equals(pkg)
+                || "com.android.launcher".equals(pkg) || "com.android.launcher3".equals(pkg)) {
+            return true;
+        }
+        if (cachedHomePackage == null) {
+            try {
+                Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+                android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(home, 0);
+                cachedHomePackage = (ri != null && ri.activityInfo != null && ri.activityInfo.packageName != null)
+                        ? ri.activityInfo.packageName : "";
+            } catch (RuntimeException ignored) {
+                cachedHomePackage = "";
+            }
+        }
+        return !cachedHomePackage.isEmpty() && cachedHomePackage.equals(pkg);
+    }
+
+    private void handleLauncherPageEvent(AccessibilityEvent event) {
+        float ratio = -1f;
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            int maxX = event.getMaxScrollX();
+            int scrollX = event.getScrollX();
+            if (maxX > 0 && scrollX >= 0) {
+                ratio = Math.max(0f, Math.min(1f, (float) scrollX / maxX));
+            } else {
+                int count = event.getItemCount();
+                int from = event.getFromIndex();
+                if (count > 1 && from >= 0) {
+                    ratio = Math.max(0f, Math.min(1f, (float) from / (count - 1)));
+                }
+            }
+        }
+        if (ratio >= 0f) {
+            PetWallpaperService.updateLauncherPageFromAccessibility(ratio, null);
+        }
+        main.removeCallbacks(inspectLauncherPageTask);
+        main.postDelayed(inspectLauncherPageTask, 90L);
+    }
+
+    private void inspectLauncherPageNow() {
+        AccessibilityNodeInfo root = null;
+        try {
+            root = getRootInActiveWindow();
+            if (root == null) return;
+            CharSequence rpkg = root.getPackageName();
+            if (rpkg == null || !isLauncherPackage(rpkg.toString())) return;
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            int sw = dm.widthPixels, sh = dm.heightPixels;
+            int topCut = Math.round(sh * 0.08f);
+            int dockCut = Math.round(sh * 0.80f);
+
+            int mainAreaIcons = 0;
+            float indicatorRatio = -1f;
+            ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+            queue.add(root);
+            int visited = 0;
+            Rect r = new Rect();
+            java.util.regex.Pattern cnPage = java.util.regex.Pattern.compile("第\s*(\d+)\s*页.*?共\s*(\d+)\s*页");
+            java.util.regex.Pattern slashPage = java.util.regex.Pattern.compile("^(\d+)\s*/\s*(\d+)$");
+
+            while (!queue.isEmpty() && visited < 120) {
+                AccessibilityNodeInfo node = queue.poll();
+                visited++;
+                if (node == null) continue;
+                try {
+                    CharSequence desc = node.getContentDescription();
+                    CharSequence text = node.getText();
+                    String s = desc != null && desc.length() > 0 ? desc.toString().trim()
+                            : (text != null ? text.toString().trim() : "");
+                    if (indicatorRatio < 0f && !s.isEmpty() && s.length() <= 24) {
+                        java.util.regex.Matcher m = cnPage.matcher(s);
+                        if (!m.find()) m = slashPage.matcher(s);
+                        if (m.find()) {
+                            int cur = Integer.parseInt(m.group(1));
+                            int tot = Integer.parseInt(m.group(2));
+                            if (tot > 1 && cur >= 1 && cur <= tot) {
+                                indicatorRatio = (float) (cur - 1) / (tot - 1);
+                            }
+                        }
+                    }
+                    if (node.isVisibleToUser() && node.isClickable()) {
+                        node.getBoundsInScreen(r);
+                        int rw = r.width(), rh = r.height();
+                        if (rw > 20 && rh > 20 && rw < sw * 0.88f && rh < sh * 0.72f
+                                && r.top >= topCut && r.bottom <= dockCut) {
+                            mainAreaIcons++;
+                        }
+                    }
+                    int cc = node.getChildCount();
+                    for (int i = 0; i < cc && visited + queue.size() < 120; i++) {
+                        AccessibilityNodeInfo child = node.getChild(i);
+                        if (child != null) queue.add(child);
+                    }
+                } finally {
+                    if (node != root) node.recycle();
+                }
+            }
+            while (!queue.isEmpty()) {
+                AccessibilityNodeInfo rem = queue.poll();
+                if (rem != null && rem != root) rem.recycle();
+            }
+            PetWallpaperService.updateLauncherPageFromAccessibility(indicatorRatio, mainAreaIcons == 0);
+        } catch (RuntimeException ignored) {
+        } finally {
+            if (root != null) {
+                try { root.recycle(); } catch (RuntimeException ignored) {}
+            }
+        }
+    }
+
     @Override public void onInterrupt(){stop();}
     @Override public void onDestroy(){stop();foregroundReader.shutdownNow();appLabels.evictAll();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="手机操作服务已停止";}super.onDestroy();}
     static void noteOpenRequested(){lastCode="open_requested";lastAt=System.currentTimeMillis();lastStatus="已请求打开应用，请检查是否已显示";}

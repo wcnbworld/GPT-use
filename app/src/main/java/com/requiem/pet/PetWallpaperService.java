@@ -33,9 +33,28 @@ import java.io.InputStream;
  */
 public final class PetWallpaperService extends WallpaperService {
     static final String OTHER_BG_FILENAME = "wallpaper_other_bg.jpg";
+    private static volatile PetEngine activeEngine;
+    private static volatile float a11yPageRatio = -1f;
+    private static volatile Boolean a11yBlankPage = null;
 
     static File otherBgFile(Context context) {
         return new File(context.getApplicationContext().getFilesDir(), OTHER_BG_FILENAME);
+    }
+
+    static void updateLauncherPageFromAccessibility(float ratio, Boolean blankPage) {
+        boolean changed = false;
+        if (ratio >= 0f && ratio <= 1f) {
+            if (Math.abs(ratio - a11yPageRatio) > 0.01f) changed = true;
+            a11yPageRatio = ratio;
+        }
+        if (blankPage != null) {
+            if (a11yBlankPage == null || a11yBlankPage.booleanValue() != blankPage.booleanValue()) changed = true;
+            a11yBlankPage = blankPage;
+        }
+        if (changed) {
+            PetEngine eng = activeEngine;
+            if (eng != null) eng.onExternalPageUpdate();
+        }
     }
 
     @Override
@@ -93,6 +112,7 @@ public final class PetWallpaperService extends WallpaperService {
         private float minXOffset = 1.0f;
         private float maxXOffset = 0.0f;
         private boolean scrollableLauncher;
+        private float displayAlpha = 1.0f;
 
         private boolean pointerDown;
         private float pointerX, pointerY;
@@ -117,7 +137,14 @@ public final class PetWallpaperService extends WallpaperService {
             super.onCreate(surfaceHolder);
             setTouchEventsEnabled(true);
             setOffsetNotificationsEnabled(true);
+            if (!isPreview()) activeEngine = this;
             loadAssets();
+            displayAlpha = targetPageAlpha();
+        }
+
+        void onExternalPageUpdate() {
+            forceDrawOnce = true;
+            scheduleDraw();
         }
 
         @Override
@@ -198,6 +225,7 @@ public final class PetWallpaperService extends WallpaperService {
         @Override
         public void onDestroy() {
             visible = false;
+            if (activeEngine == this) activeEngine = null;
             handler.removeCallbacks(frameLoop);
             releaseAssets();
             super.onDestroy();
@@ -251,19 +279,30 @@ public final class PetWallpaperService extends WallpaperService {
             }
         }
 
-        private float petPageAlpha() {
+        private float targetPageAlpha() {
             if (isPreview()) return 1f;
             SharedPreferences prefs = getSharedPreferences("requiem", MODE_PRIVATE);
             String mode = prefs.getString("wallpaperPageMode", "right");
-            // Always show the pet when launcher does not scroll wallpapers
-            if ("all".equals(mode) || !scrollableLauncher) return 1f;
-            float span = maxXOffset - minXOffset;
-            float norm = span > 0.05f ? clamp((xOffset - minXOffset) / span, 0f, 1f) : xOffset;
-            if ("left".equals(mode)) {
-                return smoothstep(0.45f, 0.08f, norm);
+            if ("all".equals(mode)) return 1f;
+            if (scrollableLauncher) {
+                float span = maxXOffset - minXOffset;
+                float norm = span > 0.05f ? clamp((xOffset - minXOffset) / span, 0f, 1f) : xOffset;
+                if ("left".equals(mode)) return smoothstep(0.45f, 0.08f, norm);
+                return smoothstep(0.55f, 0.92f, norm);
             }
-            // Default: rightmost page
-            return smoothstep(0.55f, 0.92f, norm);
+            // Fallback for MIUI/HyperOS stock launcher via Accessibility page detection:
+            // prioritize explicit blank-page detection (empty dedicated page = pet, icon pages = static wallpaper),
+            // and fall back to Accessibility scroll/page-indicator ratio if available.
+            Boolean blank = a11yBlankPage;
+            if (blank != null) {
+                return blank ? 1f : 0f;
+            }
+            float ratio = a11yPageRatio;
+            if (ratio >= 0f && ratio <= 1f) {
+                if ("left".equals(mode)) return smoothstep(0.45f, 0.08f, ratio);
+                return smoothstep(0.55f, 0.92f, ratio);
+            }
+            return 1f;
         }
 
         private boolean drawFrame() {
@@ -278,11 +317,19 @@ public final class PetWallpaperService extends WallpaperService {
                 surfaceW = w;
                 surfaceH = h;
 
-                float alpha = petPageAlpha();
                 long nowMs = SystemClock.uptimeMillis();
                 if (lastTickMs <= 0L) lastTickMs = nowMs;
                 float dt = Math.min(0.05f, Math.max(0.008f, (nowMs - lastTickMs) / 1000f));
                 lastTickMs = nowMs;
+                float targetAlpha = targetPageAlpha();
+                if (scrollableLauncher || isPreview()) {
+                    displayAlpha = targetAlpha;
+                } else {
+                    float kAlpha = Math.min(1f, dt * 12.0f);
+                    displayAlpha += (targetAlpha - displayAlpha) * kAlpha;
+                    if (Math.abs(targetAlpha - displayAlpha) < 0.01f) displayAlpha = targetAlpha;
+                }
+                float alpha = displayAlpha;
 
                 // Compute centered full-screen pet bounds (384:432 aspect ratio)
                 float petW = Math.min(w * 0.72f, h * 0.42f * (384f / 432f));
@@ -344,6 +391,7 @@ public final class PetWallpaperService extends WallpaperService {
                 }
 
                 boolean moving = pointerDown
+                        || Math.abs(displayAlpha - targetAlpha) > 0.008f
                         || Math.abs(gazeX - targetGazeX) > 0.005f
                         || Math.abs(gazeY - targetGazeY) > 0.005f
                         || Math.abs(headX - targetGazeX) > 0.005f
