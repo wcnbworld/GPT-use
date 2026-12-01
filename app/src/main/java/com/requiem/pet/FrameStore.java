@@ -18,7 +18,10 @@ public final class FrameStore {
     private final SharedPreferences prefs;
     private final File directory;
     private final ActionCatalog catalog;
-    public FrameStore(Context context) {
+    private final int displaySizeOverride;
+    public FrameStore(Context context) { this(context,0); }
+    FrameStore(Context context,int displaySize) {
+        displaySizeOverride=Math.max(0,Math.min(512,displaySize));
         this.context=context.getApplicationContext();prefs=context.getSharedPreferences("frames",Context.MODE_PRIVATE);
         directory=new File(context.getFilesDir(),"frames");directory.mkdirs();catalog=new ActionCatalog(context);
     }
@@ -152,7 +155,7 @@ public final class FrameStore {
     }
     private List<Bitmap> loadPaths(JSONArray paths,int limit,String pack){
         synchronized(LOCK){
-            int size=context.getSharedPreferences("requiem",Context.MODE_PRIVATE).getInt("size",128);
+            int size=Math.max(displaySizeOverride,context.getSharedPreferences("requiem",Context.MODE_PRIVATE).getInt("size",128));
             int pixels=SheetDecodePlan.displayPixels(size,pack,context.getResources().getDisplayMetrics().density);
             int edge=Math.max(32,(pixels+1)/2);
             List<Bitmap> out=loadPathsAttempt(paths,limit,edge);

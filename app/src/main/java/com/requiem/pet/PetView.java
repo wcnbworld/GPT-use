@@ -8,6 +8,12 @@ import java.util.List;
 
 /** Placeholder vector puppet, or ordered imported frames at 8fps. */
 public final class PetView extends View {
+    private Runnable wallpaperInvalidator;
+    void wallpaperHost(Runnable redraw){wallpaperInvalidator=redraw;liveEffects.localTracking(redraw!=null);}
+    void wallpaperTouch(float x,float y){liveEffects.onTouch(x,y,frameBounds,android.os.SystemClock.uptimeMillis());}
+    @Override public void invalidate(){super.invalidate();if(wallpaperInvalidator!=null)wallpaperInvalidator.run();}
+    long wallpaperFrameDelay(){return repository.reduceMotion()?160:animationDelay(repository.action());}
+    void closeWallpaperHost(){releaseWindowResources();wallpaperInvalidator=null;}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF frameBounds = new RectF();
     private final Rect headSource = new Rect();
@@ -510,7 +516,7 @@ public final class PetView extends View {
                 if(stage==1&&visible&&(result.isEmpty()||usedIdle&&authoredVisible)){
                     for(Bitmap frame:result)frame.recycle();
                     main.post(()->{
-                        if(generation!=loadGeneration||!isAttachedToWindow()||revision!=store.revision())return;
+                        if(generation!=loadGeneration||(!isAttachedToWindow()&&wallpaperInvalidator==null)||revision!=store.revision())return;
                         long now=android.os.SystemClock.uptimeMillis();
                         if(presentedSequence==repository.actionSequence()){
                             long resumed=useOriginalTiming(action)?FrameTiming.resume(now,animationStart,renderedDelays,frames.size()):ActionPlayback.resumeStart(now,animationStart,displayFps(action),frames.size());
@@ -540,7 +546,7 @@ public final class PetView extends View {
                 long warmed=0;for(int i=0;i<result.size();i++){Bitmap bitmap=result.get(i);long bytes=bitmap.getAllocationByteCount();if(!FrameLoadPolicy.warm(i,warmed,bytes))break;try{bitmap.prepareToDraw();}catch(RuntimeException|OutOfMemoryError unavailable){break;}warmed+=bytes;}
                 final boolean authored=!usedIdle;
                 main.post(()->{
-                    if(generation!=loadGeneration||!isAttachedToWindow()||revision!=store.revision()){recycler.execute(()->{for(Bitmap frame:result)if(!frame.isRecycled())frame.recycle();});return;}
+                    if(generation!=loadGeneration||(!isAttachedToWindow()&&wallpaperInvalidator==null)||revision!=store.revision()){recycler.execute(()->{for(Bitmap frame:result)if(!frame.isRecycled())frame.recycle();});return;}
                     long now=android.os.SystemClock.uptimeMillis();
                     if(!first&&loadingFrames&&source.equals(renderedSourceAction)&&presentedSequence==repository.actionSequence()){
                         long resumed=useOriginalTiming(action)?FrameTiming.resume(now,animationStart,renderedDelays,frames.size()):ActionPlayback.resumeStart(now,animationStart,displayFps(action),frames.size());
@@ -591,6 +597,6 @@ public final class PetView extends View {
     public boolean resolvedFallback(String pack,String action){return framesInstalled&&pack.equals(loadedPack)&&action.equals(loadedAction)&&(!action.equals(renderedSourceAction)||frames.isEmpty());}
     public void release(){hitBitmap=null;warmClips.clear();if(activeClip!=null){activeClip.discard();activeClip=null;}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
     @Override public boolean performClick() { super.performClick(); return true; }
-    void releaseWindowResources(){removeCallbacks(animationFrame);repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();liveEffects.release();loadedAction="";}
+    void releaseWindowResources(){removeCallbacks(animationFrame);if(wallpaperInvalidator==null)repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();liveEffects.release();loadedAction="";}
     @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();releaseWindowResources();}
 }

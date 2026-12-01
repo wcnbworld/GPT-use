@@ -24,6 +24,8 @@ public final class PetRepository {
     private long timedReplySequence=-1, heldReplySequence, heldReplyStartedAt;
     private boolean heldReplyPresented;
     private String heldReply="";
+    private final java.util.Set<Object> wallpaperOwners=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    synchronized void wallpaperVisible(Object owner,boolean visible){if(visible)wallpaperOwners.add(owner);else wallpaperOwners.remove(owner);}
     private final PlaybackWait frameWait=new PlaybackWait();
     private final PetState state = new PetState();
     private final TouchReplies touchReplies;
@@ -67,7 +69,7 @@ public final class PetRepository {
 
     public synchronized void tick() {
         long now = System.currentTimeMillis();
-        boolean finished=frameWait.tick(state,appearance(),actionSequence,now,android.os.SystemClock.uptimeMillis(),overlayActive);
+        boolean finished=frameWait.tick(state,appearance(),actionSequence,now,android.os.SystemClock.uptimeMillis(),overlayActive||!wallpaperOwners.isEmpty());
         if (finished) {
             addEvent("完成了一段专注", "focus");
             save();
@@ -270,7 +272,7 @@ public final class PetRepository {
                 .put("overlayPermission", permission).put("native", true).put("journal", journal)
                 .put("size", prefs.getInt("size", 128)).put("opacity", prefs.getInt("opacity", 100))
                 .put("touchThrough",touchThrough()).put("petName",petName()).put("appearance", appearance()).put("edgeMode", edgeMode()).put("snap", prefs.getBoolean("snap", true)).put("wander", prefs.getBoolean("wander", false))
-                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("desktopLargePet", prefs.getBoolean("desktopLargePet", false)).put("desktopLargePetSize", prefs.getInt("desktopLargePetSize", 100)).put("desktopLargePetStatus", prefs.getBoolean("desktopLargePet", false) ? PhoneControlService.desktopPetStatus() : "已关闭");
+                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPetSize", prefs.getInt("wallpaperPetSize", prefs.getInt("desktopLargePetSize",100))).put("wallpaperBackground", PetWallpaperService.backgroundFile(widgetContext).isFile());
         } catch (Exception ignored) { return new JSONObject(); }
     }
     public synchronized void setting(String key, String value) {
@@ -284,13 +286,13 @@ public final class PetRepository {
             case "appearance":
                 if (!Appearance.valid(value)) throw new IllegalArgumentException("形象无效");
                 return; // One active library; legacy files remain available for rollback.
-            case "desktopLargePetSize": editor.putInt(key, Math.max(50, Math.min(150, Integer.parseInt(value)))); break;
+            case "wallpaperPetSize": editor.putInt(key, Math.max(50, Math.min(150, Integer.parseInt(value)))); break;
             case "edgeMode": editor.putString(key, EdgeDock.mode(value)); break;
-            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "desktopLargePet": case "liveEffects": case "eyeTracking": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
+            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "liveEffects": case "eyeTracking": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
             default: return;
         }
         if(!editor.commit())throw new IllegalArgumentException("设置保存失败，请检查存储空间");
-        if(key.startsWith("desktopLargePet")||"eyeTracking".equals(key)||"reduceMotion".equals(key))PhoneControlService.refreshDesktopPet();
+        if("wallpaperPetSize".equals(key)||"eyeTracking".equals(key)||"reduceMotion".equals(key))PetWallpaperService.changed();
         if("petName".equals(key)||"appearance".equals(key))PetWidgetProvider.refresh(widgetContext);
     }
     public String appearance() { return Appearance.normalize(prefs.getString("singleAppearancePack", "q")); }

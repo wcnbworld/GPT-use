@@ -456,6 +456,16 @@ public final class MainActivity extends Activity {
             }catch(Exception error){report("导出失败，原记录保留");}
             return;
         }
+        if(request==51){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null){
+                Uri uri=data.getData();
+                if(!importer.isShutdown())try{importer.execute(()->{
+                    try{PetWallpaperService.importBackground(this,uri);runOnUiThread(()->{report("壁纸背景已保存");push();});}
+                    catch(Exception|OutOfMemoryError failure){runOnUiThread(()->report("背景图片保存失败，原背景保留"));}
+                });}catch(RejectedExecutionException ignored){}
+            }
+            return;
+        }
         if (request == 40) {
             if (result == RESULT_OK && data != null && data.getData() != null) {
                 try {
@@ -781,6 +791,19 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void cloudLogin(){runOnUiThread(()->{if(cloud!=null)cloud.login();});}
         @JavascriptInterface public void cloudLogout(){runOnUiThread(()->{if(cloud!=null)cloud.logout();});}
         @JavascriptInterface public void cloudCancel(){runOnUiThread(()->{if(cloud!=null)cloud.cancel();});}
+        @JavascriptInterface public void openWallpaperPicker(){runOnUiThread(()->{
+            try{startActivity(new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(MainActivity.this,PetWallpaperService.class)));}
+            catch(RuntimeException unavailable){report("请在系统壁纸设置选择桌宠软件的互动动态壁纸");}
+        });}
+        @JavascriptInterface public void pickWallpaperBg(){runOnUiThread(()->{
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),51);}
+            catch(RuntimeException unavailable){report("系统图片选择器暂不可用");}
+        });}
+        @JavascriptInterface public void clearWallpaperBg(){runOnUiThread(()->{
+            File file=PetWallpaperService.backgroundFile(MainActivity.this);
+            if(file.exists()&&!file.delete()){report("背景未能清除，请重试");return;}
+            PetWallpaperService.changed();report("已恢复默认背景");push();
+        });}
         @JavascriptInterface public void cloudAction(String action,String file){runOnUiThread(()->{if(cloud!=null)cloud.action(action,file);});}
         @JavascriptInterface public void cloudRestore(String previewId,boolean settings){runOnUiThread(()->{if(cloud!=null)cloud.restore(previewId,settings);});}
         @JavascriptInterface public String watchAiConfigure(String payload){

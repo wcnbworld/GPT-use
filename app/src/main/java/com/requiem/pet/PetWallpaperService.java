@@ -1,0 +1,172 @@
+package com.requiem.pet;
+
+import android.content.*;
+import android.graphics.*;
+import android.net.Uri;
+import android.os.*;
+import android.service.wallpaper.WallpaperService;
+import android.view.*;
+import org.json.JSONObject;
+import java.io.*;
+import java.nio.file.*;
+import java.util.concurrent.*;
+
+/** Scene behind launcher icons; background selection never reads the user's system wallpaper. */
+public final class PetWallpaperService extends WallpaperService {
+    private static final CopyOnWriteArrayList<Runnable> refreshers = new CopyOnWriteArrayList<>();
+    static File backgroundFile(Context context) { return new File(context.getFilesDir(),"wallpaper_other_bg.jpg"); }
+    static void changed() { for(Runnable refresh:refreshers)refresh.run(); }
+    static void importBackground(Context context, Uri uri) throws IOException {
+        BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+        try(InputStream in=context.getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,bounds);}
+        if(bounds.outWidth<=0||bounds.outHeight<=0)throw new IOException("无法读取图片");
+        BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;
+        while(Math.max(bounds.outWidth,bounds.outHeight)/options.inSampleSize>2560)options.inSampleSize*=2;
+        Bitmap image;
+        try(InputStream in=context.getContentResolver().openInputStream(uri)){image=BitmapFactory.decodeStream(in,null,options);}
+        if(image==null)throw new IOException("无法读取图片");
+        File temporary=File.createTempFile("wallpaper-background-",".tmp",context.getFilesDir());
+        try {
+            try(FileOutputStream output=new FileOutputStream(temporary)){
+                if(!image.compress(Bitmap.CompressFormat.JPEG,92,output))throw new IOException("保存图片失败");
+                output.getFD().sync();
+            }
+            Files.move(temporary.toPath(),backgroundFile(context).toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+        } finally {image.recycle();temporary.delete();}
+        changed();
+    }
+    @Override public Engine onCreateEngine(){return new PetEngine();}
+
+    private final class PetEngine extends Engine {
+        private final Handler handler=new Handler(Looper.getMainLooper());
+        private final ExecutorService images=Executors.newSingleThreadExecutor();
+        private final PetRepository repository=PetRepository.get(PetWallpaperService.this);
+        private final FrameStore frames=new FrameStore(PetWallpaperService.this,320);
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        private final RectF destination=new RectF();
+        private final Runnable loop=this::draw;
+        private final Runnable refresh=()->handler.post(()->{if(!this.destroyed){reloadBackground();kick();}});
+        private PetView actionView;
+        private WallpaperIdleView idleView;
+        private Bitmap background;
+        private long backgroundStamp=Long.MIN_VALUE,backgroundGeneration,countsRevision=-1;
+        private String countsPack="";
+        private JSONObject counts=new JSONObject();
+        private boolean visible,destroyed,imported,headDown,gestureCanceled;
+        private int width,height;
+        private float transformScale=1f,translateX,translateY,downX,downY;
+        private long downAt,trackingUntil,lastTouchUpAt=-10000;
+
+        @Override public void onCreate(SurfaceHolder holder){
+            super.onCreate(holder);setTouchEventsEnabled(true);setOffsetNotificationsEnabled(false);
+            actionView=new PetView(PetWallpaperService.this,frames);
+            actionView.wallpaperHost(this::kick);
+            idleView=new WallpaperIdleView(PetWallpaperService.this);
+            refreshers.add(refresh);
+        }
+        private void kick(){if(visible&&!destroyed){handler.removeCallbacks(loop);handler.postDelayed(loop,16);}}
+        @Override public void onVisibilityChanged(boolean shown){
+            visible=shown;repository.wallpaperVisible(this,shown);
+            handler.removeCallbacks(loop);
+            if(shown){reloadBackground();kick();}else{headDown=false;gestureCanceled=true;idleView.resetGaze();}
+        }
+        @Override public void onSurfaceChanged(SurfaceHolder holder,int format,int w,int h){super.onSurfaceChanged(holder,format,w,h);width=w;height=h;kick();}
+        @Override public void onSurfaceRedrawNeeded(SurfaceHolder holder){kick();}
+        @Override public void onSurfaceDestroyed(SurfaceHolder holder){visible=false;repository.wallpaperVisible(this,false);handler.removeCallbacks(loop);super.onSurfaceDestroyed(holder);}
+        @Override public void onDestroy(){
+            destroyed=true;visible=false;repository.wallpaperVisible(this,false);refreshers.remove(refresh);
+            handler.removeCallbacksAndMessages(null);backgroundGeneration++;images.shutdownNow();
+            actionView.closeWallpaperHost();idleView.release();if(background!=null)background.recycle();background=null;
+            super.onDestroy();
+        }
+        private void reloadBackground(){
+            File file=backgroundFile(PetWallpaperService.this);long stamp=file.isFile()?file.lastModified():-1L;
+            if(stamp==backgroundStamp)return;
+            backgroundStamp=stamp;long generation=++backgroundGeneration;
+            if(stamp<0){if(background!=null)background.recycle();background=null;kick();return;}
+            images.submit(()->{
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                Bitmap decoded=null;
+                try{BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getPath(),o);int sample=1;while(Math.max(o.outWidth,o.outHeight)/sample>2560)sample*=2;o.inSampleSize=sample;o.inJustDecodeBounds=false;decoded=BitmapFactory.decodeFile(file.getPath(),o);}catch(RuntimeException|OutOfMemoryError ignored){}
+                final Bitmap result=decoded;
+                // Always post to main so bitmap ownership changes cannot race drawing.
+                handler.post(()->{if(destroyed||generation!=backgroundGeneration){if(result!=null)result.recycle();return;}if(result!=null){Bitmap old=background;background=result;if(old!=null)old.recycle();}kick();});
+            });
+        }
+        private void draw(){
+            if(!visible||destroyed)return;
+            Canvas canvas=null;
+            try{
+                canvas=getSurfaceHolder().lockCanvas();if(canvas==null)return;
+                width=canvas.getWidth();height=canvas.getHeight();
+                canvas.drawColor(0xFFE8F1EA);
+                if(background!=null&&!background.isRecycled()){
+                    float scale=Math.max(width/(float)background.getWidth(),height/(float)background.getHeight());
+                    float w=background.getWidth()*scale,h=background.getHeight()*scale;
+                    destination.set((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2);
+                    canvas.drawBitmap(background,null,destination,paint);
+                }
+                String pack=repository.appearance(),action=repository.action();long revision=frames.revision();
+                if(revision!=countsRevision||!pack.equals(countsPack)){counts=frames.counts(pack);countsRevision=revision;countsPack=pack;}
+                imported=counts.optInt(action)>0||counts.optInt("idle")>0;
+                int percent=getSharedPreferences("requiem",MODE_PRIVATE).getInt("wallpaperPetSize",getSharedPreferences("requiem",MODE_PRIVATE).getInt("desktopLargePetSize",100));
+                percent=Math.max(50,Math.min(150,percent));
+                if(imported){
+                    float density=getResources().getDisplayMetrics().density;
+                    float baseW=repository.size()*density,baseH=repository.bodyHeight()*density;
+                    int logicalW=Math.max(1,Math.round(baseW*2.2f)),logicalH=Math.max(1,Math.round(baseH*2.2f));
+                    actionView.windowViewport(logicalW,logicalH,OverlayCrop.of(logicalW,logicalH,0,0,logicalW,logicalH));
+                    actionView.layout(0,0,logicalW,logicalH);
+                    transformScale=Math.min(width*.72f/baseW,height*.42f/baseH)*percent/100f;
+                    translateX=width*.5f-logicalW*transformScale*.5f;translateY=height*.54f-logicalH*transformScale*.5f;
+                    int save=canvas.save();canvas.translate(translateX,translateY);canvas.scale(transformScale,transformScale);actionView.draw(canvas);canvas.restoreToCount(save);
+                }else{
+                    idleView.scale(percent);idleView.layout(0,0,width,height);idleView.draw(canvas);
+                }
+            }catch(RuntimeException ignored){}
+            finally{if(canvas!=null)try{getSurfaceHolder().unlockCanvasAndPost(canvas);}catch(RuntimeException ignored){}}
+            if(visible&&!destroyed){
+                handler.removeCallbacks(loop);
+                long now=SystemClock.uptimeMillis();
+                long delay=now<trackingUntil||repository.replying()?16:imported?actionView.wallpaperFrameDelay():160;
+                handler.postDelayed(loop,Math.max(16,Math.min(160,delay)));
+            }
+        }
+        private boolean headHit(float x,float y){
+            if(!imported)return idleView.headHit(x,y);
+            float localX=(x-translateX)/transformScale,localY=(y-translateY)/transformScale;
+            Rect bounds=actionView.freePaintedBounds(actionView.getWidth(),actionView.getHeight());
+            return bounds!=null&&localY<bounds.top+bounds.height()*.42f&&actionView.containsPet(localX,localY);
+        }
+        @Override public Bundle onCommand(String command,int x,int y,int z,Bundle extras,boolean resultRequested){
+            if("android.wallpaper.tap".equals(command)&&visible&&!destroyed){
+                long now=SystemClock.uptimeMillis();
+                idleView.gaze(x,y);actionView.wallpaperTouch((x-translateX)/transformScale,(y-translateY)/transformScale);
+                trackingUntil=now+1600;
+                // Some launchers only send wallpaper tap commands; others send both paths.
+                if(now-lastTouchUpAt>250&&headHit(x,y)){repository.interact("touch");PetService.invalidatePet();}
+                kick();
+            }
+            return super.onCommand(command,x,y,z,extras,resultRequested);
+        }
+        @Override public void onTouchEvent(MotionEvent event){
+            if(event==null||destroyed||!visible)return;
+            int action=event.getActionMasked();float x=event.getX(),y=event.getY();long now=SystemClock.uptimeMillis();
+            if(action==MotionEvent.ACTION_DOWN){downX=x;downY=y;downAt=now;headDown=headHit(x,y);gestureCanceled=false;}
+            if(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_UP){
+                idleView.gaze(x,y);actionView.wallpaperTouch((x-translateX)/transformScale,(y-translateY)/transformScale);trackingUntil=now+1600;kick();
+            }
+            float dx=x-downX,dy=y-downY,slop=ViewConfiguration.get(PetWallpaperService.this).getScaledTouchSlop();
+            if(dx*dx+dy*dy>slop*slop||event.getPointerCount()>1)gestureCanceled=true;
+            if(action==MotionEvent.ACTION_CANCEL){headDown=false;gestureCanceled=true;}
+            if(action==MotionEvent.ACTION_UP){
+                lastTouchUpAt=now;
+                long held=now-downAt;String trigger=WallpaperGesture.finish(headDown,headHit(x,y),dx,dy,slop,held,gestureCanceled);
+                headDown=false;
+                if("click1".equals(trigger)){repository.interact("touch");PetService.invalidatePet();}
+                else if("hold".equals(trigger)){repository.trigger("hold",held);PetService.invalidatePet();}
+                kick();
+            }
+        }
+    }
+}

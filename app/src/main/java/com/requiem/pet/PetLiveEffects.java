@@ -111,6 +111,8 @@ final class PetLiveEffects {
     private boolean layersAttempted;
     private boolean layersReady;
 
+    private boolean localOnly;
+    void localTracking(boolean enabled){localOnly=enabled;}
     private float gazeX, gazeY;
     private float headX, headY;
     private float targetGazeX, targetGazeY;
@@ -277,10 +279,10 @@ final class PetLiveEffects {
         float normY = Math.max(200f, screenH * 0.28f);
 
         long gAt = globalTargetAtMs;
-        if (activePointerDown && activePointerScreenX >= 0f) {
+        if (!localOnly && activePointerDown && activePointerScreenX >= 0f) {
             targetGazeX = clamp((activePointerScreenX - eyeScreenX) / normX, -1f, 1f);
             targetGazeY = clamp((activePointerScreenY - eyeScreenY) / normY, -0.85f, 0.85f);
-        } else if (gAt > 0L && nowMs >= gAt && (nowMs - gAt) < 650L && globalTargetScreenX >= 0f) {
+        } else if (!localOnly && gAt > 0L && nowMs >= gAt && (nowMs - gAt) < 650L && globalTargetScreenX >= 0f) {
             targetGazeX = clamp((globalTargetScreenX - eyeScreenX) / normX, -1f, 1f);
             targetGazeY = clamp((globalTargetScreenY - eyeScreenY) / normY, -0.85f, 0.85f);
         } else if (nowMs >= userGazeUntil) {

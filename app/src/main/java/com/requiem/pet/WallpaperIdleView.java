@@ -8,8 +8,8 @@ import android.view.View;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Transparent, non-interactive large pet. Only moving gaze schedules further frames. */
-final class DesktopPetView extends View {
+/** Built-in idle character for wallpaper when no imported idle exists. Only moving gaze schedules further frames. */
+final class WallpaperIdleView extends View {
         private static final float EYE_RANGE_SCALE = 1.24f;
         private static final float HEAD_FOLLOW_SCALE = 0.89f;
         private static final float GAZE_SPEED = 20.0f;
@@ -46,7 +46,7 @@ final class DesktopPetView extends View {
     private long targetUntil, lastTickMs;
     private int scale = 100;
 
-    DesktopPetView(Context context) {
+    WallpaperIdleView(Context context) {
         super(context);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setFocusable(false);
@@ -62,6 +62,12 @@ final class DesktopPetView extends View {
         } catch (RuntimeException | OutOfMemoryError unavailable) { release(); }
     }
 
+    boolean headHit(float x, float y) {
+        if(headLayer==null||headLayer.isRecycled()||!petBounds.contains(x,y)||y>=petBounds.top+petBounds.height()*.42f)return false;
+        int px=Math.min(headLayer.getWidth()-1,Math.max(0,(int)((x-petBounds.left)/petBounds.width()*headLayer.getWidth())));
+        int py=Math.min(headLayer.getHeight()-1,Math.max(0,(int)((y-petBounds.top)/petBounds.height()*headLayer.getHeight())));
+        return Color.alpha(headLayer.getPixel(px,py))>=32;
+    }
     boolean ready() { return headLayer != null && bodyLayer != null; }
     void scale(int value) { scale = Math.max(50, Math.min(150, value)); invalidate(); }
     void gaze(float x, float y) {
