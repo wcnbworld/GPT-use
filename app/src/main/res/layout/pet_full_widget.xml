@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true">
+    <ImageView
+        android:id="@+id/full_widget_scene"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:src="@drawable/widget_day_scene"
+        android:importantForAccessibility="no" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="16dp">
+        <TextView
+            android:id="@+id/full_widget_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:background="@drawable/widget_speech"
+            android:paddingStart="18dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:gravity="center_vertical"
+            android:text="@string/widget_empty_message"
+            android:textSize="13sp"
+            android:maxLines="3"
+            android:ellipsize="end"
+            android:textColor="@color/widget_day_ink" />
+        <ImageView
+            android:id="@+id/full_widget_pet"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="12dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/app_icon_wink"
+            android:contentDescription="@string/widget_pet_description" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical">
+            <Button
+                android:id="@+id/full_widget_pat"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/widget_button"
+                android:text="@string/full_widget_pat"
+                android:textSize="12sp"
+                android:textColor="@color/widget_day_button_ink"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp" />
+            <Button
+                android:id="@+id/full_widget_pose"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/widget_button"
+                android:text="@string/full_widget_pose"
+                android:textSize="12sp"
+                android:textColor="@color/widget_day_button_ink"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp" />
+            <Button
+                android:id="@+id/full_widget_chat"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/widget_button"
+                android:text="@string/full_widget_chat"
+                android:textSize="12sp"
+                android:textColor="@color/widget_day_button_ink"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp" />
+            <Button
+                android:id="@+id/full_widget_home"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/widget_button"
+                android:text="@string/full_widget_home"
+                android:textSize="12sp"
+                android:textColor="@color/widget_day_button_ink"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

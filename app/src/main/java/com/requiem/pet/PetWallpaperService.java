@@ -90,6 +90,8 @@ public final class PetWallpaperService extends WallpaperService {
         private boolean forceDrawOnce;
         private int surfaceW, surfaceH;
         private float xOffset = 1.0f;
+        private float minXOffset = 1.0f;
+        private float maxXOffset = 0.0f;
         private boolean scrollableLauncher;
 
         private boolean pointerDown;
@@ -158,12 +160,14 @@ public final class PetWallpaperService extends WallpaperService {
 
         @Override
         public void onOffsetsChanged(float xOff, float yOff, float xStep, float yStep, int xPixelOffset, int yPixelOffset) {
-            xOffset = clamp(xOff, 0f, 1f);
-            // Only enable multi-page switching when the launcher actually scrolls wallpapers across pages
-            if (xStep > 0.01f && xStep < 0.99f) {
+            float clamped = clamp(xOff, 0f, 1f);
+            xOffset = clamped;
+            if (clamped < minXOffset) minXOffset = clamped;
+            if (clamped > maxXOffset) maxXOffset = clamped;
+            // Detect multi-page scrolling via either valid xStep OR observed xOffset movement
+            // (MIUI/HyperOS often sends xStep=0 even when wallpaper scrolling is enabled and xOff moves)
+            if ((xStep > 0.01f && xStep < 0.99f) || (maxXOffset - minXOffset > 0.05f)) {
                 scrollableLauncher = true;
-            } else if (xStep <= 0.001f || xStep >= 0.999f) {
-                scrollableLauncher = false;
             }
             forceDrawOnce = true;
             scheduleDraw();
@@ -251,13 +255,15 @@ public final class PetWallpaperService extends WallpaperService {
             if (isPreview()) return 1f;
             SharedPreferences prefs = getSharedPreferences("requiem", MODE_PRIVATE);
             String mode = prefs.getString("wallpaperPageMode", "right");
-            // Always show the pet when launcher does not scroll wallpapers (e.g. HyperOS/MIUI default)
+            // Always show the pet when launcher does not scroll wallpapers
             if ("all".equals(mode) || !scrollableLauncher) return 1f;
+            float span = maxXOffset - minXOffset;
+            float norm = span > 0.05f ? clamp((xOffset - minXOffset) / span, 0f, 1f) : xOffset;
             if ("left".equals(mode)) {
-                return smoothstep(0.45f, 0.08f, xOffset);
+                return smoothstep(0.45f, 0.08f, norm);
             }
             // Default: rightmost page
-            return smoothstep(0.55f, 0.92f, xOffset);
+            return smoothstep(0.55f, 0.92f, norm);
         }
 
         private boolean drawFrame() {

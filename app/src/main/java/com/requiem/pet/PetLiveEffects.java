@@ -35,14 +35,14 @@ final class PetLiveEffects {
 
     // Normalized eye geometry in 384x432 待机_修正版.png coordinate space
     private static final float L_SCLERA_X = 166.5f / 384f;
-    private static final float R_SCLERA_X = 215.5f / 384f;
+    private static final float R_SCLERA_X = 214.5f / 384f;
     private static final float EYE_Y = 115.0f / 432f;
-    private static final float SCLERA_RX = 11.5f / 384f;
-    private static final float SCLERA_RY = 8.0f / 432f;
+    private static final float SCLERA_RX = 10.8f / 384f;
+    private static final float SCLERA_RY = 7.4f / 432f;
 
     private static final float L_IRIS_X = 168.5f / 384f;
-    private static final float R_IRIS_X = 213.5f / 384f;
-    private static final float IRIS_RX = 7.6f / 384f;
+    private static final float R_IRIS_X = 213.0f / 384f;
+    private static final float IRIS_RX = 8.0f / 384f;
     private static final float IRIS_RY = 8.0f / 432f;
 
     private static final float MAX_OUTER_X = 4.0f / 384f;

@@ -13,10 +13,10 @@ public final class PetWidgetProvider extends AppWidgetProvider {
  private static final String REFRESH="com.requiem.pet.REFRESH_WIDGET";
  private static final ExecutorService worker=Executors.newSingleThreadExecutor();
  private static ComponentName component(Context c){return new ComponentName(c,PetWidgetProvider.class);}
- static void refresh(Context c){try{if(AppWidgetManager.getInstance(c).getAppWidgetIds(component(c)).length>0)c.sendBroadcast(new Intent(c,PetWidgetProvider.class).setAction(REFRESH));}catch(RuntimeException ignored){}}
+ static void refresh(Context c){try{if(AppWidgetManager.getInstance(c).getAppWidgetIds(component(c)).length>0)c.sendBroadcast(new Intent(c,PetWidgetProvider.class).setAction(REFRESH));}catch(RuntimeException ignored){}PetFullWidgetProvider.refresh(c);}
  static boolean pin(Context c){AppWidgetManager manager=AppWidgetManager.getInstance(c);return manager.isRequestPinAppWidgetSupported()&&manager.requestPinAppWidget(component(c),null,null);}
  @Override public void onReceive(Context c,Intent intent){if(REFRESH.equals(intent.getAction()))updateAsync(c,AppWidgetManager.getInstance(c).getAppWidgetIds(component(c)));else super.onReceive(c,intent);}
- @Override public void onDisabled(Context c){WidgetThemeReceiver.cancel(c);}
+ @Override public void onDisabled(Context c){WidgetThemeReceiver.schedule(c);}
  @Override public void onUpdate(Context c,AppWidgetManager manager,int[] ids){updateAsync(c,ids);}
  @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager manager,int id,Bundle options){updateAsync(c,new int[]{id});}
  private void updateAsync(Context context,int[] ids){

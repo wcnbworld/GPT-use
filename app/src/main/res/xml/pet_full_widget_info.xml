@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="380dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="240dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="6"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/pet_full_widget"
+    android:previewLayout="@layout/pet_full_widget"
+    android:previewImage="@drawable/widget_day_scene"
+    android:description="@string/full_widget_description"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />

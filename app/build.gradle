@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-                versionCode 250
-        versionName '0.2.248-wallpaper-blackfix-eye'
+        versionCode 252
+        versionName '0.2.250-wallpaper-scroll-autodetect'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

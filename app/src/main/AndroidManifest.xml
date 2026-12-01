@@ -84,6 +84,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/pet_widget_info" />
         </receiver>
+        <receiver android:name=".PetFullWidgetProvider" android:exported="true" android:permission="android.permission.BIND_APPWIDGET" android:label="@string/full_widget_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/pet_full_widget_info" />
+        </receiver>
         <receiver android:name=".WidgetThemeReceiver" android:exported="false"><intent-filter>
             <action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" />
         </intent-filter></receiver>

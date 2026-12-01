@@ -10,7 +10,7 @@ public final class WidgetThemeReceiver extends BroadcastReceiver {
  private static PendingIntent alarm(Context c){return PendingIntent.getBroadcast(c,920,new Intent(c,WidgetThemeReceiver.class).setAction(CHANGE),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
  static void cancel(Context c){try{c.getSystemService(AlarmManager.class).cancel(alarm(c));}catch(RuntimeException ignored){}}
  static void schedule(Context c){
-  try{if(AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,PetWidgetProvider.class)).length==0){cancel(c);return;}
+  try{if(AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,PetWidgetProvider.class)).length==0&&!PetFullWidgetProvider.hasWidgets(c)){cancel(c);return;}
    AlarmManager manager=c.getSystemService(AlarmManager.class);long next=WidgetTheme.nextChange(System.currentTimeMillis(),ZoneId.systemDefault());PendingIntent pending=alarm(c);
    if(Build.VERSION.SDK_INT<31||manager.canScheduleExactAlarms())try{manager.setExact(AlarmManager.RTC,next,pending);return;}catch(SecurityException denied){}
    manager.set(AlarmManager.RTC,next,pending);
