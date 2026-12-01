@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 265
-        versionName '0.2.263-natural-blink'
+        versionCode 266
+        versionName '0.2.264-wallpaper-blink-eat'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

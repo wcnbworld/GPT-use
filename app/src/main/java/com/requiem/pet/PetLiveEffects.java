@@ -164,13 +164,15 @@ final class PetLiveEffects {
         String name = actionName == null ? "" : actionName;
 
         // Strictly isolate gaze & head-follow to pure idle state + verified open-eye frontal frame
+        boolean frontalIdle = isFrontalOpenIdleFrame(frame);
+        boolean isIdleAction = "idle".equals(id) || name.contains("待机") || name.toLowerCase(java.util.Locale.ROOT).contains("live2d");
         boolean canGaze = eyeTrackingEnabled && !reduceMotion && !edge && !dragging
-                && "idle".equals(id) && isFrontalOpenIdleFrame(frame);
+                && "idle".equals(id) && frontalIdle;
 
         boolean matchingLayers=false;
-        boolean blinkEligible=naturalBlinkEnabled&&!reduceMotion&&!edge&&!dragging&&"idle".equals(id);
+        boolean blinkEligible=naturalBlinkEnabled&&!reduceMotion&&!edge&&!dragging&&isIdleAction;
         if(canGaze||blinkEligible)matchingLayers=matchesBundledLayers(frame);
-        boolean blinking=blink.update(nowMs,blinkEligible&&(matchingLayers||blink.matches(frame)));
+        boolean blinking=blink.update(nowMs,blinkEligible&&(matchingLayers||blink.matches(frame)||frontalIdle));
         if (canGaze) {
             updateGaze(nowMs, bounds, viewScreenX, viewScreenY, screenWidth, screenHeight);
             if (matchingLayers && (Math.abs(headX) > 0.01f || Math.abs(headY) > 0.01f)) {

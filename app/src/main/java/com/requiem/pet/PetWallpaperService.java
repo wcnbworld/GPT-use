@@ -58,7 +58,7 @@ public final class PetWallpaperService extends WallpaperService {
         private long backgroundStamp=Long.MIN_VALUE,backgroundGeneration,countsRevision=-1;
         private String countsPack="";
         private JSONObject counts=new JSONObject();
-        private boolean visible,destroyed,imported,headDown,gestureCanceled,surfaceReady;
+        private boolean visible,destroyed,imported,headDown,bodyDown,gestureCanceled,surfaceReady;
         private boolean hardwareCanvas=true;
         private long renderedFrames,totalDrawNanos,maxDrawNanos,slowFrames,hardwareFrames,softwareFrames,touchEvents,drawErrors,postErrors,hardwareFallbacks;
         JSONObject performance(){return JsonData.object("active",visible,"preview",isPreview(),"frames",renderedFrames,"averageDrawMs",renderedFrames==0?0:totalDrawNanos/1000000.0/renderedFrames,"maxDrawMs",maxDrawNanos/1000000.0,"framesOver32Ms",slowFrames,"hardwareFrames",hardwareFrames,"softwareFrames",softwareFrames,"touchEvents",touchEvents,"drawErrors",drawErrors,"postErrors",postErrors,"hardwareFallbacks",hardwareFallbacks,"surfaceReady",surfaceReady,"action",player.action(),"linkedToSmall",linked(),"autonomy",settings.getString("wallpaperAutonomy","balanced"));}
@@ -85,7 +85,7 @@ public final class PetWallpaperService extends WallpaperService {
         @Override public void onVisibilityChanged(boolean shown){
             visible=shown;repository.wallpaperVisible(this,shown&&surfaceReady);
             stopFrames();
-            if(shown){reloadBackground();kick();}else{headDown=false;gestureCanceled=true;idleView.resetGaze();actionView.resetBlink();}
+            if(shown){reloadBackground();kick();}else{headDown=false;bodyDown=false;gestureCanceled=true;idleView.resetGaze();actionView.resetBlink();}
         }
         @Override public void onSurfaceChanged(SurfaceHolder holder,int format,int w,int h){super.onSurfaceChanged(holder,format,w,h);width=w;height=h;kick();}
         @Override public void onSurfaceRedrawNeeded(SurfaceHolder holder){kick();}
@@ -181,13 +181,25 @@ public final class PetWallpaperService extends WallpaperService {
             Rect bounds=actionView.freePaintedBounds(actionView.getWidth(),actionView.getHeight());
             return bounds!=null&&localY<bounds.top+bounds.height()*.42f&&actionView.containsPet(localX,localY);
         }
+        private void eat(){
+            if(repository.replying())return;
+            player.eat(repository.catalog().items(repository.appearance()),counts,SystemClock.uptimeMillis());
+            PetService.invalidatePet();
+        }
+        private boolean bodyHit(float x,float y){
+            if(!imported)return idleView.bodyHit(x,y);
+            float localX=(x-translateX)/transformScale,localY=(y-translateY)/transformScale;
+            actionView.wallpaperHitRegions();
+            Rect bounds=actionView.freePaintedBounds(actionView.getWidth(),actionView.getHeight());
+            return bounds!=null&&localY>=bounds.top+bounds.height()*.42f&&actionView.containsPet(localX,localY);
+        }
         @Override public Bundle onCommand(String command,int x,int y,int z,Bundle extras,boolean resultRequested){
             if("android.wallpaper.tap".equals(command)&&visible&&!destroyed){
                 long now=SystemClock.uptimeMillis();
                 idleView.gaze(x,y);actionView.wallpaperTouch((x-translateX)/transformScale,(y-translateY)/transformScale);
                 trackingUntil=now+1600;
                 // Some launchers only send wallpaper tap commands; others send both paths.
-                if(now-lastTouchUpAt>250&&headHit(x,y)){pat();}
+                if(now-lastTouchUpAt>250){if(headHit(x,y)){pat();}else if(bodyHit(x,y)){eat();}}
                 kick();
             }
             return super.onCommand(command,x,y,z,extras,resultRequested);
@@ -196,19 +208,21 @@ public final class PetWallpaperService extends WallpaperService {
             if(event==null||destroyed||!visible)return;
             touchEvents++;
             int action=event.getActionMasked();float x=event.getX(),y=event.getY();long now=SystemClock.uptimeMillis();
-            if(action==MotionEvent.ACTION_DOWN){downX=x;downY=y;downAt=now;headDown=headHit(x,y);gestureCanceled=false;}
+            if(action==MotionEvent.ACTION_DOWN){downX=x;downY=y;downAt=now;headDown=headHit(x,y);bodyDown=!headDown&&bodyHit(x,y);gestureCanceled=false;}
             if(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_UP){
                 idleView.gaze(x,y);actionView.wallpaperTouch((x-translateX)/transformScale,(y-translateY)/transformScale);trackingUntil=now+1600;kick();
             }
             float dx=x-downX,dy=y-downY,slop=ViewConfiguration.get(PetWallpaperService.this).getScaledTouchSlop();
             if(dx*dx+dy*dy>slop*slop||event.getPointerCount()>1)gestureCanceled=true;
-            if(action==MotionEvent.ACTION_CANCEL){headDown=false;gestureCanceled=true;}
+            if(action==MotionEvent.ACTION_CANCEL){headDown=false;bodyDown=false;gestureCanceled=true;}
             if(action==MotionEvent.ACTION_UP){
                 lastTouchUpAt=now;
                 long held=now-downAt;String trigger=WallpaperGesture.finish(headDown,headHit(x,y),dx,dy,slop,held,gestureCanceled);
-                headDown=false;
+                boolean bodyTap=bodyDown&&bodyHit(x,y)&&!gestureCanceled&&dx*dx+dy*dy<=slop*slop;
+                headDown=false;bodyDown=false;
                 if("click1".equals(trigger)){pat();}
                 else if("hold".equals(trigger)){pat();}
+                else if(bodyTap){eat();}
                 kick();
             }
         }

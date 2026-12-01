@@ -38,7 +38,8 @@ final class WallpaperActionPlayer {
  private String choose(String role,JSONArray catalog,JSONObject counts){
   int total=0;for(int i=0;i<catalog.length();i++){JSONObject r=catalog.optJSONObject(i);if(role.equals(category(catalog,r.optString("id")))&&counts.optInt(r.optString("id"))>0)total+=r.optInt("probability",100);}
   if(total<=0)return idle(catalog,counts);
-  int roll=random.nextInt(Math.max(100,total));
+  int bound="eat".equals(role)?total:Math.max(100,total);
+  int roll=random.nextInt(bound);
   for(int i=0;i<catalog.length();i++){JSONObject r=catalog.optJSONObject(i);if(role.equals(category(catalog,r.optString("id")))&&counts.optInt(r.optString("id"))>0){roll-=r.optInt("probability",100);if(roll<0)return r.optString("id");}}
   return idle(catalog,counts);
  }
@@ -46,6 +47,7 @@ final class WallpaperActionPlayer {
  void presented(long shownSequence,long now){if(shownSequence==sequence&&awaiting){awaiting=false;until=now+Math.max(300,duration.applyAsLong(action));}}
  void extend(long delay){until+=Math.max(0,delay);}
  String pat(JSONArray catalog,JSONObject counts,long now){if(!reply)play(choose("pat",catalog,counts),now);return action;}
+ String eat(JSONArray catalog,JSONObject counts,long now){if(!reply){String picked=choose("eat",catalog,counts);if("eat".equals(category(catalog,picked)))play(picked,now);}return action;}
  void update(JSONArray catalog,JSONObject counts,String small,long smallSequence,boolean linked,boolean speaking,String preset,long now){
   String nextMode=linked?"linked":"independent";
   if(!nextMode.equals(mode)){mode=nextMode;syncKey="";if(!speaking||!reply){reply=false;play(idle(catalog,counts),now);}nextAuto=now+interval(preset);}
@@ -68,10 +70,10 @@ final class WallpaperActionPlayer {
   }
   if(now<nextAuto)return;
   nextAuto=now+interval(preset);
-  int idleChance="quiet".equals(preset)?90:"lively".equals(preset)?50:70;
+  int idleChance="quiet".equals(preset)?80:"lively".equals(preset)?38:52;
   int roll=random.nextInt(100);
   if(roll<idleChance)return;
-  play(choose(roll<idleChance+(100-idleChance)/2?"pat":"eat",catalog,counts),now);
+  play(choose(roll<idleChance+(100-idleChance)/3?"pat":"eat",catalog,counts),now);
  }
  private static long interval(String preset){return "quiet".equals(preset)?30000:"lively".equals(preset)?12000:20000;}
 }

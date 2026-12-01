@@ -72,6 +72,12 @@ final class WallpaperIdleView extends View {
         int py=Math.min(headLayer.getHeight()-1,Math.max(0,(int)((y-petBounds.top)/petBounds.height()*headLayer.getHeight())));
         return Color.alpha(headLayer.getPixel(px,py))>=32;
     }
+    boolean bodyHit(float x, float y) {
+        if(bodyLayer==null||bodyLayer.isRecycled()||!petBounds.contains(x,y)||y<petBounds.top+petBounds.height()*.42f)return false;
+        int px=Math.min(bodyLayer.getWidth()-1,Math.max(0,(int)((x-petBounds.left)/petBounds.width()*bodyLayer.getWidth())));
+        int py=Math.min(bodyLayer.getHeight()-1,Math.max(0,(int)((y-petBounds.top)/petBounds.height()*bodyLayer.getHeight())));
+        return Color.alpha(bodyLayer.getPixel(px,py))>=32;
+    }
     boolean ready() { return headLayer != null && bodyLayer != null; }
     void scale(int value) { int next=Math.max(50,Math.min(150,value));if(next!=scale){scale=next;invalidate();} }
     void gaze(float x, float y) {
