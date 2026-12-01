@@ -50,7 +50,7 @@ function mutate(kind, ...args) {
   const now = Date.now();
   if (kind === 'interact') PetModel.interact(browserState, args[0], now);
   if (kind === 'focus') PetModel.focus(browserState, args[0], args[1], now);
-  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName'].includes(args[0]) ? args[1] : ['size', 'opacity'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
+  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName', 'wallpaperPageMode'].includes(args[0]) ? args[1] : ['size', 'opacity'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
   if(kind==='playAction') { browserState.appearance=args[0]; playBrowserAction(args[1]); }
   if (kind === 'overlay') {
     PetModel.tick(browserState, now); browserState.lastTick = now;
@@ -82,6 +82,7 @@ function renderedAction() {
 }
 function render() {
   if(!state)return;
+  if($('wallpaper-page-status'))$('wallpaper-page-status').textContent=state.wallpaperPageStatus||'指定页显示取决于系统桌面的页码支持';
   const floatingRead=$('floating-chat-read');
   if(typeof state.floatingChatRead==='boolean')floatingRead.checked=state.floatingChatRead;
   floatingRead.disabled=!nativeMode||typeof Native.floatingChatRead!=='function'||typeof state.floatingChatRead!=='boolean';
@@ -170,7 +171,7 @@ function render() {
   $('size-output').textContent = state.size + ' dp'; $('opacity-output').textContent = state.opacity + '%';
   for (const el of document.querySelectorAll('[data-setting]')) {
     const value = state[el.dataset.setting];
-    if (el.matches('input')) { if (document.activeElement !== el) el.value = value; }
+    if (el.matches('input,select')) { if (document.activeElement !== el) el.value = value ?? (el.dataset.setting==='wallpaperPageMode'?'right':''); }
     else el.setAttribute('aria-checked', String(value));
   }
   libraryPack=state.appearance||'q';
@@ -512,7 +513,9 @@ document.querySelectorAll('[data-action]').forEach(button => button.addEventList
 $('overlay-switch').addEventListener('click', () => mutate('overlay', $('overlay-switch').getAttribute('aria-checked')!=='true'));
 $('close-floating').addEventListener('click', () => mutate('overlay', false));
 document.querySelectorAll('[data-setting]').forEach(el => {
-  if (el.matches('input')) {
+  if (el.matches('select')) {
+    el.addEventListener('change', () => mutate('setting', el.dataset.setting, el.value));
+  } else if (el.matches('input')) {
     el.addEventListener('input', () => $(el.dataset.setting + '-output').textContent = el.value + (el.dataset.setting === 'size' ? ' dp' : '%'));
     el.addEventListener('change', () => mutate('setting', el.dataset.setting, el.value));
   } else el.addEventListener('click', () => mutate('setting', el.dataset.setting, String(!state[el.dataset.setting])));

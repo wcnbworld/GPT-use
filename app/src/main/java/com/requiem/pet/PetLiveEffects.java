@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Calendar;
 import java.util.Random;
+import java.lang.ref.WeakReference;
 
 /**
  * Non-destructive Live2D-style visual enhancements layered directly on top of
@@ -99,6 +100,12 @@ final class PetLiveEffects {
 
     private Bitmap headLayer;
     private Bitmap bodyLayer;
+    private Bitmap layerReference;
+    // Bitmap identity alone is insufficient: mutable frames can change in place.
+    private final LiveFrameIdentityCache<Bitmap> layerMatches = new LiveFrameIdentityCache<>();
+    private WeakReference<Bitmap> irisSource = new WeakReference<>(null);
+    private int irisSourceGeneration;
+
     private Bitmap leftIris;
     private Bitmap rightIris;
     private boolean layersAttempted;
@@ -155,9 +162,9 @@ final class PetLiveEffects {
 
         if (canGaze) {
             updateGaze(nowMs, bounds, viewScreenX, viewScreenY, screenWidth, screenHeight);
-            ensureLayers(frame);
-            if (layersReady && (Math.abs(headX) > 0.01f || Math.abs(headY) > 0.01f)) {
-                drawHarmoniousHeadAndEyes(canvas, frame, bounds);
+            boolean matchingLayers = matchesBundledLayers(frame);
+            if (matchingLayers && (Math.abs(headX) > 0.01f || Math.abs(headY) > 0.01f)) {
+                drawHarmoniousHeadAndEyes(canvas, bounds);
             } else {
                 canvas.drawBitmap(frame, null, bounds, paint);
                 drawBothEyes(canvas, frame, bounds);
@@ -188,21 +195,57 @@ final class PetLiveEffects {
         return needsNextFrame;
     }
 
-    private void ensureLayers(Bitmap idleFrame) {
-        if (layersReady && headLayer != null && !headLayer.isRecycled() && bodyLayer != null && !bodyLayer.isRecycled()) {
-            return;
-        }
-        if (!layersAttempted) {
-            layersAttempted = true;
+    private void ensureLayers() {
+        if (layersAttempted) return;
+        layersAttempted = true;
+        try {
             AssetManager assets = appContext.getAssets();
             headLayer = loadBitmap(assets, ASSET_DIR + "head.png");
             bodyLayer = loadBitmap(assets, ASSET_DIR + "body.png");
-            if (headLayer != null && bodyLayer != null) {
-                leftIris = extractIris(headLayer, L_IRIS_X);
-                rightIris = extractIris(headLayer, R_IRIS_X);
-                layersReady = leftIris != null && rightIris != null;
+            if (headLayer != null && bodyLayer != null
+                    && headLayer.getWidth() == bodyLayer.getWidth()
+                    && headLayer.getHeight() == bodyLayer.getHeight()) {
+                layerReference = Bitmap.createBitmap(headLayer.getWidth(), headLayer.getHeight(), Bitmap.Config.ARGB_8888);
+                Canvas referenceCanvas = new Canvas(layerReference);
+                referenceCanvas.drawBitmap(bodyLayer, 0f, 0f, paint);
+                referenceCanvas.drawBitmap(headLayer, 0f, 0f, paint);
+                layersReady = true;
             }
-            if (!layersReady) release();
+        } catch (RuntimeException | OutOfMemoryError ignored) {
+            layersReady = false;
+        }
+        if (!layersReady) {
+            release();
+            layersAttempted = true; // Failed assets must not be re-decoded every draw.
+        }
+    }
+
+    private boolean matchesBundledLayers(Bitmap frame) {
+        ensureLayers();
+        if (!layersReady) return false;
+        // Eye colors/geometry do not prove character identity. Only an exact full-frame
+        // match may replace the frame with this particular bundled head/body rig.
+        return layerMatches.matches(frame, frame.getGenerationId(), () ->
+                frame.getWidth() == layerReference.getWidth()
+                && frame.getHeight() == layerReference.getHeight()
+                && frame.sameAs(layerReference));
+    }
+
+    private void ensureIrises(Bitmap source) {
+        int generation = source.getGenerationId();
+        if (irisSource.get() == source && irisSourceGeneration == generation) return;
+        recycleQuietly(leftIris);
+        recycleQuietly(rightIris);
+        leftIris = rightIris = null;
+        irisSource = new WeakReference<>(source);
+        irisSourceGeneration = generation;
+        try {
+            leftIris = extractIris(source, L_IRIS_X);
+            rightIris = extractIris(source, R_IRIS_X);
+        } catch (RuntimeException | OutOfMemoryError ignored) {
+            recycleQuietly(leftIris);
+            recycleQuietly(rightIris);
+            leftIris = rightIris = null;
         }
     }
 
@@ -254,7 +297,7 @@ final class PetLiveEffects {
         headY += (targetGazeY - headY) * kHead;
     }
 
-    private void drawHarmoniousHeadAndEyes(Canvas canvas, Bitmap frame, RectF bounds) {
+    private void drawHarmoniousHeadAndEyes(Canvas canvas, RectF bounds) {
         float bodyLeanDeg = headX * 1.25f * HEAD_FOLLOW_SCALE;
         float headTiltDeg = headX * 3.4f * HEAD_FOLLOW_SCALE;
         float headShiftX = headX * (2.4f / 384f) * bounds.width() * HEAD_FOLLOW_SCALE;
@@ -290,6 +333,7 @@ final class PetLiveEffects {
 
     private void drawBothEyes(Canvas canvas, Bitmap eyeSource, RectF bounds) {
         if (Math.abs(gazeX) <= 0.03f && Math.abs(gazeY) <= 0.03f) return;
+        ensureIrises(eyeSource);
         drawSingleEye(canvas, eyeSource, bounds, true);
         drawSingleEye(canvas, eyeSource, bounds, false);
     }
@@ -325,8 +369,8 @@ final class PetLiveEffects {
             // Clean isolated circular iris
             Bitmap irisBmp = isLeft ? leftIris : rightIris;
             if (irisBmp != null && !irisBmp.isRecycled()) {
-                float drawW = (irisBmp.getWidth() / 384f) * bounds.width();
-                float drawH = (irisBmp.getHeight() / 432f) * bounds.height();
+                float drawW = (irisBmp.getWidth() / (float) eyeSource.getWidth()) * bounds.width();
+                float drawH = (irisBmp.getHeight() / (float) eyeSource.getHeight()) * bounds.height();
                 dstRect.set(ix - drawW * 0.5f + dx, iy - drawH * 0.5f + dy,
                         ix + drawW * 0.5f + dx, iy + drawH * 0.5f + dy);
                 canvas.drawBitmap(irisBmp, null, dstRect, paint);
@@ -464,6 +508,11 @@ final class PetLiveEffects {
         recycleQuietly(rightIris);
         recycleQuietly(headLayer);
         recycleQuietly(bodyLayer);
+        recycleQuietly(layerReference);
+        layerReference = null;
+        layerMatches.clear();
+        irisSource.clear();
+        irisSourceGeneration = 0;
         leftIris = null;
         rightIris = null;
         headLayer = null;

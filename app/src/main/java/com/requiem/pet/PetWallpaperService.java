@@ -1,7 +1,6 @@
 package com.requiem.pet;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -35,26 +34,44 @@ public final class PetWallpaperService extends WallpaperService {
     static final String OTHER_BG_FILENAME = "wallpaper_other_bg.jpg";
     private static volatile PetEngine activeEngine;
     private static volatile float a11yPageRatio = -1f;
-    private static volatile Boolean a11yBlankPage = null;
 
     static File otherBgFile(Context context) {
         return new File(context.getApplicationContext().getFilesDir(), OTHER_BG_FILENAME);
     }
 
-    static void updateLauncherPageFromAccessibility(float ratio, Boolean blankPage) {
-        boolean changed = false;
-        if (ratio >= 0f && ratio <= 1f) {
-            if (Math.abs(ratio - a11yPageRatio) > 0.01f) changed = true;
-            a11yPageRatio = ratio;
-        }
-        if (blankPage != null) {
-            if (a11yBlankPage == null || a11yBlankPage.booleanValue() != blankPage.booleanValue()) changed = true;
-            a11yBlankPage = blankPage;
-        }
+    static void updateLauncherPageFromAccessibility(float ratio) {
+        float next = WallpaperPagePolicy.validRatio(ratio) ? ratio : -1f;
+        boolean changed = Float.compare(next, a11yPageRatio) != 0;
+        a11yPageRatio = next;
         if (changed) {
             PetEngine eng = activeEngine;
             if (eng != null) eng.onExternalPageUpdate();
         }
+    }
+
+    static boolean needsPageDetection() {
+        PetEngine engine = activeEngine;
+        return engine != null && engine.visible && !engine.scrollableLauncher
+                && !"all".equals(engine.pageMode());
+    }
+
+    static void settingsChanged() {
+        PetEngine engine = activeEngine;
+        if (engine != null) engine.handler.post(() -> {
+            engine.onExternalPageUpdate();
+            PhoneControlService.refreshWallpaperPage();
+        });
+    }
+
+    static String pageDetectionStatus() {
+        PetEngine engine = activeEngine;
+        if (engine == null) return "动态壁纸未启用";
+        if ("all".equals(engine.pageMode())) return "全部桌面页显示";
+        if (engine.scrollableLauncher) return "按桌面壁纸偏移识别页面";
+        if (WallpaperPagePolicy.validRatio(a11yPageRatio)) return "按无障碍页码识别页面";
+        return PhoneControlService.available()
+                ? "桌面未提供有效页码，当前只显示背景"
+                : "请开启手机操作权限以检测桌面页码";
     }
 
     @Override
@@ -175,8 +192,10 @@ public final class PetWallpaperService extends WallpaperService {
             visible = isVisible;
             handler.removeCallbacks(frameLoop);
             if (visible) {
+                if (!isPreview()) a11yPageRatio = -1f;
                 reloadOtherBgIfChanged();
                 lastTickMs = SystemClock.uptimeMillis();
+                if (!isPreview()) PhoneControlService.refreshWallpaperPage();
                 scheduleDraw();
             } else {
                 pointerDown = false;
@@ -279,30 +298,22 @@ public final class PetWallpaperService extends WallpaperService {
             }
         }
 
+        private String pageMode() {
+            return getSharedPreferences("requiem", MODE_PRIVATE).getString("wallpaperPageMode", "right");
+        }
+
         private float targetPageAlpha() {
             if (isPreview()) return 1f;
-            SharedPreferences prefs = getSharedPreferences("requiem", MODE_PRIVATE);
-            String mode = prefs.getString("wallpaperPageMode", "right");
+            String mode = pageMode();
             if ("all".equals(mode)) return 1f;
             if (scrollableLauncher) {
                 float span = maxXOffset - minXOffset;
                 float norm = span > 0.05f ? clamp((xOffset - minXOffset) / span, 0f, 1f) : xOffset;
-                if ("left".equals(mode)) return smoothstep(0.45f, 0.08f, norm);
-                return smoothstep(0.55f, 0.92f, norm);
+                return WallpaperPagePolicy.alpha(mode, norm);
             }
-            // Fallback for MIUI/HyperOS stock launcher via Accessibility page detection:
-            // prioritize explicit blank-page detection (empty dedicated page = pet, icon pages = static wallpaper),
-            // and fall back to Accessibility scroll/page-indicator ratio if available.
-            Boolean blank = a11yBlankPage;
-            if (blank != null) {
-                return blank ? 1f : 0f;
-            }
-            float ratio = a11yPageRatio;
-            if (ratio >= 0f && ratio <= 1f) {
-                if ("left".equals(mode)) return smoothstep(0.45f, 0.08f, ratio);
-                return smoothstep(0.55f, 0.92f, ratio);
-            }
-            return 1f;
+            // An empty page does not identify the leftmost/rightmost page.
+            // Use actual page information; unknown pages keep the static backdrop.
+            return WallpaperPagePolicy.alpha(mode, a11yPageRatio);
         }
 
         private boolean drawFrame() {

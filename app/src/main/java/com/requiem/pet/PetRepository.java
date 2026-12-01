@@ -270,7 +270,7 @@ public final class PetRepository {
                 .put("overlayPermission", permission).put("native", true).put("journal", journal)
                 .put("size", prefs.getInt("size", 128)).put("opacity", prefs.getInt("opacity", 100))
                 .put("touchThrough",touchThrough()).put("petName",petName()).put("appearance", appearance()).put("edgeMode", edgeMode()).put("snap", prefs.getBoolean("snap", true)).put("wander", prefs.getBoolean("wander", false))
-                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPageMode", wallpaperPageMode());
+                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPageMode", wallpaperPageMode()).put("wallpaperPageStatus", PetWallpaperService.pageDetectionStatus());
         } catch (Exception ignored) { return new JSONObject(); }
     }
     public synchronized void setting(String key, String value) {
@@ -290,6 +290,7 @@ public final class PetRepository {
             default: return;
         }
         if(!editor.commit())throw new IllegalArgumentException("设置保存失败，请检查存储空间");
+        if("wallpaperPageMode".equals(key))PetWallpaperService.settingsChanged();
         if("petName".equals(key)||"appearance".equals(key))PetWidgetProvider.refresh(widgetContext);
     }
     public String appearance() { return Appearance.normalize(prefs.getString("singleAppearancePack", "q")); }
