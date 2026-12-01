@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 262
-        versionName '0.2.260-eye-sclera-clean'
+        versionCode 263
+        versionName '0.2.261-eye-sclera-perfect'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
