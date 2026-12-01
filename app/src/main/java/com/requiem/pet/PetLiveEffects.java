@@ -38,8 +38,8 @@ final class PetLiveEffects {
     private static final float L_SCLERA_X = 167.0f / 384f;
     private static final float R_SCLERA_X = 214.5f / 384f;
     private static final float EYE_Y = 115.0f / 432f;
-    private static final float SCLERA_RX = 11.4f / 384f;
-    private static final float SCLERA_RY = 8.6f / 432f;
+    private static final float SCLERA_RX = 11.8f / 384f;
+    private static final float SCLERA_RY = 9.0f / 432f;
 
     private static final float L_IRIS_X = 168.5f / 384f;
     private static final float R_IRIS_X = 213.0f / 384f;
@@ -342,7 +342,7 @@ final class PetLiveEffects {
 
     private void drawSingleEye(Canvas canvas, Bitmap eyeSource, RectF bounds, boolean isLeft) {
         float sx = bounds.left + bounds.width() * (isLeft ? L_SCLERA_X : R_SCLERA_X);
-        float sy = bounds.top + bounds.height() * (115.6f / 432f);
+        float sy = bounds.top + bounds.height() * (115.8f / 432f);
         float srx = bounds.width() * SCLERA_RX;
         float sry = bounds.height() * SCLERA_RY;
 
