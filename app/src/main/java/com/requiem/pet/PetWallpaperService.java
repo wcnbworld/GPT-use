@@ -85,11 +85,11 @@ public final class PetWallpaperService extends WallpaperService {
         @Override public void onVisibilityChanged(boolean shown){
             visible=shown;repository.wallpaperVisible(this,shown&&surfaceReady);
             stopFrames();
-            if(shown){reloadBackground();kick();}else{headDown=false;gestureCanceled=true;idleView.resetGaze();}
+            if(shown){reloadBackground();kick();}else{headDown=false;gestureCanceled=true;idleView.resetGaze();actionView.resetBlink();}
         }
         @Override public void onSurfaceChanged(SurfaceHolder holder,int format,int w,int h){super.onSurfaceChanged(holder,format,w,h);width=w;height=h;kick();}
         @Override public void onSurfaceRedrawNeeded(SurfaceHolder holder){kick();}
-        @Override public void onSurfaceDestroyed(SurfaceHolder holder){surfaceReady=false;repository.wallpaperVisible(this,false);stopFrames();super.onSurfaceDestroyed(holder);}
+        @Override public void onSurfaceDestroyed(SurfaceHolder holder){surfaceReady=false;idleView.resetGaze();actionView.resetBlink();repository.wallpaperVisible(this,false);stopFrames();super.onSurfaceDestroyed(holder);}
         @Override public void onDestroy(){
             destroyed=true;visible=false;repository.wallpaperVisible(this,false);refreshers.remove(refresh);
             stopFrames();if(activeEngine==this)activeEngine=null;handler.removeCallbacksAndMessages(null);backgroundGeneration++;images.shutdownNow();
@@ -163,7 +163,7 @@ public final class PetWallpaperService extends WallpaperService {
             if(visible&&surfaceReady&&!destroyed){
                 long now=SystemClock.uptimeMillis();
                 boolean following=now<trackingUntil||repository.replying();
-                long delay=following?0:imported?actionView.wallpaperFrameDelay():160;
+                long delay=following?0:Math.min(imported?actionView.wallpaperFrameDelay():160,imported?actionView.blinkDelay(now):idleView.blinkDelay(now));
                 requestFrame(following?0:Math.max(16,Math.min(160,delay)));
             }
         }

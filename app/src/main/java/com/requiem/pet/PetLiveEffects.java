@@ -90,6 +90,9 @@ final class PetLiveEffects {
     }
 
     private final Context appContext;
+    private final NaturalBlink blink;
+    void resetBlink(){blink.reset();}
+    long blinkDelay(long now){return blink.delay(now);}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint scleraPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -122,6 +125,7 @@ final class PetLiveEffects {
 
     PetLiveEffects(Context context) {
         this.appContext = context.getApplicationContext();
+        blink=new NaturalBlink(context);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setFakeBoldText(true);
     }
@@ -151,7 +155,8 @@ final class PetLiveEffects {
             boolean dragging,
             boolean reduceMotion,
             boolean eyeTrackingEnabled,
-            boolean expressionOverlayEnabled) {
+            boolean expressionOverlayEnabled,
+            boolean naturalBlinkEnabled) {
         if (frame == null || frame.isRecycled() || bounds == null || bounds.isEmpty()) return false;
 
         String id = actionId == null ? "" : actionId;
@@ -162,20 +167,24 @@ final class PetLiveEffects {
         boolean canGaze = eyeTrackingEnabled && !reduceMotion && !edge && !dragging
                 && "idle".equals(id) && isFrontalOpenIdleFrame(frame);
 
+        boolean matchingLayers=false;
+        boolean blinkEligible=naturalBlinkEnabled&&!reduceMotion&&!edge&&!dragging&&"idle".equals(id);
+        if(canGaze||blinkEligible)matchingLayers=matchesBundledLayers(frame);
+        boolean blinking=blink.update(nowMs,blinkEligible&&(matchingLayers||blink.matches(frame)));
         if (canGaze) {
             updateGaze(nowMs, bounds, viewScreenX, viewScreenY, screenWidth, screenHeight);
-            boolean matchingLayers = matchesBundledLayers(frame);
             if (matchingLayers && (Math.abs(headX) > 0.01f || Math.abs(headY) > 0.01f)) {
                 drawHarmoniousHeadAndEyes(canvas, bounds);
             } else {
                 canvas.drawBitmap(frame, null, bounds, paint);
-                drawBothEyes(canvas, frame, bounds);
+                if(!blink.draw(canvas,bounds,paint))drawBothEyes(canvas, frame, bounds);
             }
         } else {
             canvas.drawBitmap(frame, null, bounds, paint);
+            blink.draw(canvas,bounds,paint);
         }
 
-        boolean needsNextFrame = canGaze;
+        boolean needsNextFrame = canGaze||blinking;
 
         if (expressionOverlayEnabled && !reduceMotion && !edge && !dragging) {
             if (isSpeaking(id, trigger, name)) {
@@ -324,7 +333,7 @@ final class PetLiveEffects {
                 canvas.scale(headScaleX, headScaleY);
                 canvas.translate(-neckX, -neckY);
                 canvas.drawBitmap(headLayer, null, bounds, paint);
-                drawBothEyes(canvas, headLayer, bounds);
+                if(!blink.draw(canvas,bounds,paint))drawBothEyes(canvas, headLayer, bounds);
             } finally {
                 canvas.restoreToCount(saveHead);
             }
@@ -504,6 +513,7 @@ final class PetLiveEffects {
     }
 
     void release() {
+        blink.release();
         layersReady = false;
         layersAttempted = false;
         recycleQuietly(leftIris);

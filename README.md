@@ -1,8 +1,8 @@
-# 桌宠软件 · 当前源码 v0.2.257
+# 桌宠软件 · 当前源码 v0.2.263
 
-当前版本以 `app/build.gradle` 为准：v0.2.257，versionCode 259。包名 `com.requiem.pet`。
+当前版本以 `app/build.gradle` 为准：v0.2.263，versionCode 265。包名 `com.requiem.pet`。
 
-动态壁纸新增布局预览，可拖动位置、双指或滑块缩放，保存后生效。大形象限定为原地待机/Live2D、摸头、说话和吃饭；小形象自由状态同步，贴边后独立按概率播放，真实回复优先。见 [v0.2.257 布局与动作策略](WALLPAPER-LAYOUT-ACTIONS-v0.2.257.md)。
+基于GitHub v0.2.262眼白修正版增加自然眨眼，使用Google Drive“桌宠相关”中的匹配素材。保持现有壁纸布局、原地动作策略及眼白边缘修正。见 [v0.2.263 自然眨眼](NATURAL-BLINK-v0.2.263.md) 和 [壁纸布局与动作](WALLPAPER-LAYOUT-ACTIONS-v0.2.257.md)。
 
 下文保留v0.2.239交接资料及其历史验证记录。
 

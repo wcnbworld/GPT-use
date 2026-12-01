@@ -20,6 +20,8 @@ public final class PetView extends View {
     void wallpaperHitRegions(){refreshTouchRegion();}
     void wallpaperTouch(float x,float y){liveEffects.onTouch(x,y,frameBounds,android.os.SystemClock.uptimeMillis());}
     @Override public void invalidate(){super.invalidate();if(wallpaperInvalidator!=null)wallpaperInvalidator.run();}
+    void resetBlink(){liveEffects.resetBlink();}
+    long blinkDelay(long now){return liveEffects.blinkDelay(now);}
     long wallpaperFrameDelay(){return repository.reduceMotion()?160:animationDelay(viewAction());}
     void closeWallpaperHost(){releaseWindowResources();wallpaperInvalidator=null;}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -283,7 +285,8 @@ public final class PetView extends View {
     private boolean ownsMaterial(String pack,String action){return materialShown()&&pack.equals(activeClip.pack)&&action.equals(activeClip.source);}
     private int displayFps(String action){return materialShown()?repository.actionFps(displayPack(),activeClip.source):repository.actionFps(action);}
     private boolean useOriginalTiming(String action){return renderedDelays.length>0&&materialShown()&&repository.originalGif(displayPack(),activeClip.source);}
-    private long animationDelay(String action){return repository.reduceMotion()?1000:useOriginalTiming(action)?FrameTiming.delay(android.os.SystemClock.uptimeMillis(),animationStart,renderedDelays,frames.size(),loadingFrames):Math.max(16,1000/displayFps(action));}
+    private long animationDelay(String action){return Math.min(liveEffects.blinkDelay(android.os.SystemClock.uptimeMillis()),baseAnimationDelay(action));}
+    private long baseAnimationDelay(String action){return repository.reduceMotion()?1000:useOriginalTiming(action)?FrameTiming.delay(android.os.SystemClock.uptimeMillis(),animationStart,renderedDelays,frames.size(),loadingFrames):Math.max(16,1000/displayFps(action));}
     private void scheduleAnimation(long delay){removeCallbacks(animationFrame);postDelayed(animationFrame,delay);}
     private long traceDrawAt;
     private String traceDrawState="";
@@ -430,7 +433,7 @@ public final class PetView extends View {
             frameBounds.set(x,(logicalHeight()-h)/2,x+w,(logicalHeight()+h)/2);
             int[] viewLoc=new int[2];getLocationOnScreen(viewLoc);
             android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
-            boolean liveAnimate=liveEffects.drawFrameAndEffects(canvas,frame,frameBounds,action,actionTrigger,actionName,now,viewLoc[0],viewLoc[1],dm.widthPixels,dm.heightPixels,false,dragging,repository.reduceMotion(),repository.eyeTracking(),repository.expressionOverlay());
+            boolean liveAnimate=liveEffects.drawFrameAndEffects(canvas,frame,frameBounds,action,actionTrigger,actionName,now,viewLoc[0],viewLoc[1],dm.widthPixels,dm.heightPixels,false,dragging,repository.reduceMotion(),repository.eyeTracking(),repository.expressionOverlay(),repository.naturalBlink()&&frames.size()==1);
             bitmapHit(frame,null,frameBounds,0,0,0);
             if((liveAnimate||lipSync)&&isAttachedToWindow()&&getVisibility()==VISIBLE&&!repository.reduceMotion())postInvalidateOnAnimation();
         } else {

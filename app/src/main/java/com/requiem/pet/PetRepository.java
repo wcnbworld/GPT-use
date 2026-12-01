@@ -277,7 +277,7 @@ public final class PetRepository {
                 .put("overlayPermission", permission).put("native", true).put("journal", journal)
                 .put("size", prefs.getInt("size", 128)).put("opacity", prefs.getInt("opacity", 100))
                 .put("touchThrough",touchThrough()).put("petName",petName()).put("appearance", appearance()).put("edgeMode", edgeMode()).put("snap", prefs.getBoolean("snap", true)).put("wander", prefs.getBoolean("wander", false))
-                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPetSize", prefs.getInt("wallpaperPetSize", prefs.getInt("desktopLargePetSize",100))).put("wallpaperPetX",prefs.getInt("wallpaperPetX",50)).put("wallpaperPetY",prefs.getInt("wallpaperPetY",54)).put("wallpaperAutonomy",prefs.getString("wallpaperAutonomy","balanced")).put("wallpaperBackground", PetWallpaperService.backgroundFile(widgetContext).isFile());
+                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("naturalBlink",naturalBlink()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPetSize", prefs.getInt("wallpaperPetSize", prefs.getInt("desktopLargePetSize",100))).put("wallpaperPetX",prefs.getInt("wallpaperPetX",50)).put("wallpaperPetY",prefs.getInt("wallpaperPetY",54)).put("wallpaperAutonomy",prefs.getString("wallpaperAutonomy","balanced")).put("wallpaperBackground", PetWallpaperService.backgroundFile(widgetContext).isFile());
         } catch (Exception ignored) { return new JSONObject(); }
     }
     public synchronized void wallpaperLayout(int x,int y,int size){
@@ -299,11 +299,11 @@ public final class PetRepository {
             case "wallpaperAutonomy": editor.putString(key,Arrays.asList("quiet","balanced","lively").contains(value)?value:"balanced");break;
             case "wallpaperPetSize": editor.putInt(key, Math.max(50, Math.min(150, Integer.parseInt(value)))); break;
             case "edgeMode": editor.putString(key, EdgeDock.mode(value)); break;
-            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "liveEffects": case "eyeTracking": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
+            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "liveEffects": case "eyeTracking": case "naturalBlink": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
             default: return;
         }
         if(!editor.commit())throw new IllegalArgumentException("设置保存失败，请检查存储空间");
-        if(key.startsWith("wallpaper")||"eyeTracking".equals(key)||"reduceMotion".equals(key))PetWallpaperService.changed();
+        if(key.startsWith("wallpaper")||"eyeTracking".equals(key)||"naturalBlink".equals(key)||"reduceMotion".equals(key))PetWallpaperService.changed();
         if("petName".equals(key)||"appearance".equals(key))PetWidgetProvider.refresh(widgetContext);
     }
     public String appearance() { return Appearance.normalize(prefs.getString("singleAppearancePack", "q")); }
@@ -324,6 +324,7 @@ public final class PetRepository {
     public boolean quiet() { return prefs.getBoolean("quiet", false); }
     public boolean reduceMotion() { return prefs.getBoolean("reduceMotion", false); }
     public boolean liveEffects() { return prefs.getBoolean("liveEffects", true); }
+    public boolean naturalBlink(){return prefs.getBoolean("naturalBlink",true);}
     public boolean eyeTracking() { return prefs.getBoolean("eyeTracking", liveEffects()); }
     public boolean expressionOverlay() { return prefs.getBoolean("expressionOverlay", liveEffects()); }
     public boolean audioLipSync() { return prefs.getBoolean("audioLipSync", liveEffects()); }

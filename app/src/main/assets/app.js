@@ -172,7 +172,7 @@ function render() {
   if (document.activeElement !== $('edge-mode')) $('edge-mode').value = state.edgeMode || 'head';
   $('size-output').textContent = state.size + ' dp'; $('opacity-output').textContent = state.opacity + '%';
   for (const el of document.querySelectorAll('[data-setting]')) {
-    const value = state[el.dataset.setting];
+    const value = state[el.dataset.setting]??(el.dataset.setting==='naturalBlink'?true:undefined);
     if (el.matches('input,select')) { if (document.activeElement !== el) el.value = value ?? (el.dataset.setting==='wallpaperPetSize'?100:el.dataset.setting==='wallpaperAutonomy'?'balanced':''); }
     else el.setAttribute('aria-checked', String(value));
   }
@@ -520,7 +520,7 @@ document.querySelectorAll('[data-setting]').forEach(el => {
   } else if (el.matches('input')) {
     el.addEventListener('input', () => $(el.dataset.setting + '-output').textContent = el.value + (el.dataset.setting === 'size' ? ' dp' : '%'));
     el.addEventListener('change', () => mutate('setting', el.dataset.setting, el.value));
-  } else el.addEventListener('click', () => mutate('setting', el.dataset.setting, String(!state[el.dataset.setting])));
+  } else el.addEventListener('click', () => mutate('setting', el.dataset.setting, String(!(state[el.dataset.setting]??(el.dataset.setting==='naturalBlink')))));
 });
 installDrag($('hero-pet'), $('hero-pet'), true);
 installDrag($('floating-pet'), $('floating-pet-touch'), false);

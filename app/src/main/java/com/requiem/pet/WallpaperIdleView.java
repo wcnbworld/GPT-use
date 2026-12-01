@@ -36,6 +36,8 @@ final class WallpaperIdleView extends View {
         private static final float FOOT_Y = 0.94f;
 
 
+    private final NaturalBlink blink;
+    long blinkDelay(long now){return blink.delay(now);}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint scleraPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clipPath = new Path();
@@ -49,6 +51,7 @@ final class WallpaperIdleView extends View {
 
     WallpaperIdleView(Context context) {
         super(context);
+        blink=new NaturalBlink(context);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setFocusable(false);
         setClickable(false);
@@ -77,7 +80,7 @@ final class WallpaperIdleView extends View {
         targetUntil = SystemClock.uptimeMillis() + 850L;
         postInvalidateOnAnimation();
     }
-    void resetGaze() { targetUntil = 0L; lastTickMs = 0L; gazeX = gazeY = headX = headY = 0f; }
+    void resetGaze() { blink.reset(); targetUntil = 0L; lastTickMs = 0L; gazeX = gazeY = headX = headY = 0f; }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -99,6 +102,7 @@ final class WallpaperIdleView extends View {
         float kEye = Math.min(1f, dt * GAZE_SPEED), kHead = Math.min(1f, dt * GAZE_SPEED * .42f);
         gazeX += (tx - gazeX) * kEye; gazeY += (ty - gazeY) * kEye;
         headX += (tx - headX) * kHead; headY += (ty - headY) * kHead;
+        blink.update(now,repository.naturalBlink()&&!repository.reduceMotion());
         drawPet(canvas, petBounds);
         if (now < targetUntil || Math.abs(gazeX - tx) > .005f || Math.abs(gazeY - ty) > .005f
                 || Math.abs(headX - tx) > .005f || Math.abs(headY - ty) > .005f) postInvalidateOnAnimation();
@@ -129,7 +133,7 @@ final class WallpaperIdleView extends View {
                     canvas.scale(headScaleX, headScaleY);
                     canvas.translate(-neckX, -neckY);
                     canvas.drawBitmap(headLayer, null, bounds, paint);
-                    if (Math.abs(gazeX) > 0.02f || Math.abs(gazeY) > 0.02f) {
+                    if (!blink.draw(canvas,bounds,paint)&&(Math.abs(gazeX) > 0.02f || Math.abs(gazeY) > 0.02f)) {
                         drawSingleEye(canvas, bounds, true);
                         drawSingleEye(canvas, bounds, false);
                     }
@@ -212,6 +216,7 @@ final class WallpaperIdleView extends View {
 
 
     void release() {
+        blink.release();
         for (Bitmap b : new Bitmap[]{headLayer, bodyLayer, leftIris, rightIris})
             if (b != null && !b.isRecycled()) b.recycle();
         headLayer = bodyLayer = leftIris = rightIris = null;
