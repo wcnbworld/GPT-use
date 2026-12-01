@@ -791,6 +791,19 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void cloudLogin(){runOnUiThread(()->{if(cloud!=null)cloud.login();});}
         @JavascriptInterface public void cloudLogout(){runOnUiThread(()->{if(cloud!=null)cloud.logout();});}
         @JavascriptInterface public void cloudCancel(){runOnUiThread(()->{if(cloud!=null)cloud.cancel();});}
+        @JavascriptInterface public String wallpaperLayout(String raw){
+            try{JSONObject value=new JSONObject(raw);repository.wallpaperLayout(value.getInt("x"),value.getInt("y"),value.getInt("size"));runOnUiThread(MainActivity.this::push);return "";}
+            catch(Exception failure){return "布局保存失败，请重试";}
+        }
+        @JavascriptInterface public void wallpaperPreview(int ticket){
+            android.util.DisplayMetrics display=new android.util.DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(display);
+            if(!importer.isShutdown())try{importer.execute(()->{
+                JSONObject value;
+                try{value=WallpaperPreview.create(MainActivity.this,frames,repository,display.widthPixels,display.heightPixels);}
+                catch(Exception|OutOfMemoryError failure){value=JsonData.object("error","预览读取失败，请重试或使用系统预览");}
+                String json=value.toString();runOnUiThread(()->{if(web!=null)web.evaluateJavascript("window.receiveWallpaperPreview&&window.receiveWallpaperPreview("+ticket+","+json+")",null);});
+            });}catch(RejectedExecutionException ignored){}
+        }
         @JavascriptInterface public void openWallpaperPicker(){runOnUiThread(()->{
             try{startActivity(new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(MainActivity.this,PetWallpaperService.class)));}
             catch(RuntimeException unavailable){report("请在系统壁纸设置选择桌宠软件的互动动态壁纸");}

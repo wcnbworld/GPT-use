@@ -19,8 +19,12 @@ public final class FrameStore {
     private final File directory;
     private final ActionCatalog catalog;
     private final int displaySizeOverride;
+    private final boolean stationaryOnly;
+    String fallbackAction(String pack,String action){if(!stationaryOnly)return FrameFallback.choose(counts(pack),action);return !"idle".equals(action)&&frameCount(pack,"idle")>0&&"idle".equals(WallpaperActionPlayer.role(catalog.item(pack,"idle")))?"idle":"";}
     public FrameStore(Context context) { this(context,0); }
-    FrameStore(Context context,int displaySize) {
+    FrameStore(Context context,int displaySize) {this(context,displaySize,false);}
+    FrameStore(Context context,int displaySize,boolean stationary) {
+        stationaryOnly=stationary;
         displaySizeOverride=Math.max(0,Math.min(512,displaySize));
         this.context=context.getApplicationContext();prefs=context.getSharedPreferences("frames",Context.MODE_PRIVATE);
         directory=new File(context.getFilesDir(),"frames");directory.mkdirs();catalog=new ActionCatalog(context);

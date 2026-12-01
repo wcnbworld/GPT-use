@@ -9,11 +9,18 @@ import java.util.List;
 /** Placeholder vector puppet, or ordered imported frames at 8fps. */
 public final class PetView extends View {
     private Runnable wallpaperInvalidator;
+    private WallpaperActionPlayer wallpaperPlayer;
+    void wallpaperPlayer(WallpaperActionPlayer player){wallpaperPlayer=player;}
+    private String viewAction(){return wallpaperPlayer==null?repository.action():wallpaperPlayer.action();}
+    private long viewSequence(){return wallpaperPlayer==null?repository.actionSequence():wallpaperPlayer.sequence();}
+    private void viewReady(String action,long sequence,int count){if(wallpaperPlayer==null)repository.framesReady(action,sequence,count);else wallpaperPlayer.presented(sequence,android.os.SystemClock.uptimeMillis());}
+    private void viewWaiting(String action,long sequence){if(wallpaperPlayer==null)repository.awaitingFrames(action,sequence);}
+    private void viewExtend(String action,String pack,long sequence,long delay){if(wallpaperPlayer==null)repository.extendPlayback(action,pack,sequence,delay);else wallpaperPlayer.extend(delay);}
     void wallpaperHost(Runnable redraw){wallpaperInvalidator=redraw;liveEffects.localTracking(redraw!=null);}
     void wallpaperHitRegions(){refreshTouchRegion();}
     void wallpaperTouch(float x,float y){liveEffects.onTouch(x,y,frameBounds,android.os.SystemClock.uptimeMillis());}
     @Override public void invalidate(){super.invalidate();if(wallpaperInvalidator!=null)wallpaperInvalidator.run();}
-    long wallpaperFrameDelay(){return repository.reduceMotion()?160:animationDelay(repository.action());}
+    long wallpaperFrameDelay(){return repository.reduceMotion()?160:animationDelay(viewAction());}
     void closeWallpaperHost(){releaseWindowResources();wallpaperInvalidator=null;}
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF frameBounds = new RectF();
@@ -314,7 +321,7 @@ public final class PetView extends View {
             canvas.drawText(dockSide == 0 ? "›" : "‹", logicalWidth() / 2f, logicalHeight() / 2f + paint.getTextSize() * .35f, paint);
             paint.setTextAlign(Paint.Align.LEFT); return;
         }
-        String action = dragging ? repository.passiveAction("drag") : repository.action();
+        String action = dragging ? repository.passiveAction("drag") : viewAction();
         String pack = repository.appearance();
         boolean normal = "normal".equals(pack);
         boolean edge = EdgeDock.usesEdgeArtwork(dockMode);
@@ -326,13 +333,13 @@ public final class PetView extends View {
         int visualScale=displayScale();String visualPack=displayPack();
         if(visualScale!=lastDrawingScale||!visualPack.equals(lastDrawingPack)){lastDrawingScale=visualScale;lastDrawingPack=visualPack;PetService.actionSizeChanged(this);}
         long now = android.os.SystemClock.uptimeMillis();
-        if(loadedSequence!=repository.actionSequence()){loadedSequence=repository.actionSequence();if(!edge&&framesInstalled&&ownsMaterial(pack,action))animationStart=now;}
+        if(loadedSequence!=viewSequence()){loadedSequence=viewSequence();if(!edge&&framesInstalled&&ownsMaterial(pack,action))animationStart=now;}
         // Start the action's dwell only when its frames (or explicit fallback) can be drawn.
-        long sequence=repository.actionSequence();
+        long sequence=viewSequence();
         if(!edge&&!dragging&&framesInstalled&&action.equals(loadedAction)&&sequence!=presentedSequence){
-            repository.framesReady(action,sequence,installedAuthoredCount);
+            viewReady(action,sequence,installedAuthoredCount);
             presentedSequence=sequence;if(ownsMaterial(pack,action)||!materialShown())animationStart=now;
-            if(loadingFrames&&installedAuthoredCount>0)repository.awaitingFrames(action,sequence);
+            if(loadingFrames&&installedAuthoredCount>0)viewWaiting(action,sequence);
         }
         if(dockRevealing&&(!edge||!loadedEdge||!ownsMaterial(pack,action)))finishDockReveal();
         if (!frames.isEmpty()) {
@@ -477,7 +484,7 @@ public final class PetView extends View {
     }
 
     private void scheduleFrames(String pack,String action,boolean edge,long revision){
-        long sequence=repository.actionSequence();repository.awaitingFrames(action,sequence);framesInstalled=false;
+        long sequence=viewSequence();viewWaiting(action,sequence);framesInstalled=false;
         org.json.JSONObject rule=repository.catalog().item(pack,action);
         final boolean completeAction=ActionPlayback.requiresComplete(rule==null?"":rule.optString("trigger"));
         long generation=++loadGeneration;if(loadTask!=null)loadTask.cancel(true);
@@ -486,7 +493,7 @@ public final class PetView extends View {
         final String clipKey=identity+":"+action+":"+edge;
         if(activeClip!=null&&activeClip.complete&&activeClip.key.startsWith(identity+":")&&activeClip.key.endsWith(":"+edge)&&pack.equals(activeClip.pack)){
             int authored=store.frameCount(pack,action);
-            String source=authored>0?action:FrameFallback.choose(store.counts(pack),action);
+            String source=authored>0?action:store.fallbackAction(pack,action);
             if(source.equals(activeClip.source)){framesInstalled=true;loadingFrames=false;installedAuthoredCount=authored;cacheHits++;lastFullLoadMs=0;invalidate();return;}
         }
         Clip ready=warmClips.take(clipKey);if(ready!=null){cacheHits++;installClip(ready,false);animationStart=android.os.SystemClock.uptimeMillis();lastFullLoadMs=0;invalidate();return;}
@@ -508,7 +515,7 @@ public final class PetView extends View {
                 if(ActionPlayback.needsFullProbe(initial,next.size(),store.frameCount(pack,action)))continue;
                 boolean specific=edge&&EdgeDock.dedicatedArtwork(action)&&!next.isEmpty(),usedIdle=false;String fallback="idle";
                 if(next.isEmpty()&&!Thread.currentThread().isInterrupted()){
-                    fallback=FrameFallback.choose(store.counts(pack),action);
+                    fallback=store.fallbackAction(pack,action);
                     if(!fallback.isEmpty()){usedIdle=true;next=initial?store.loadInitial(pack,fallback,false):store.load(pack,fallback,false);timing=store.frameDurations(pack,fallback);regions=measureFrames(next,"normal".equals(pack),timing.length>0,edge);if(!FrameLoadPolicy.wholeGifReady(timing.length,next.size())){for(Bitmap bitmap:next)bitmap.recycle();next.clear();regions.clear();}}
                 }
                 List<Bitmap> result=next;java.util.Map<Bitmap,Regions> measured=regions;final int[] decodedDelays=timing;
@@ -519,9 +526,9 @@ public final class PetView extends View {
                     main.post(()->{
                         if(generation!=loadGeneration||(!isAttachedToWindow()&&wallpaperInvalidator==null)||revision!=store.revision())return;
                         long now=android.os.SystemClock.uptimeMillis();
-                        if(presentedSequence==repository.actionSequence()){
+                        if(presentedSequence==viewSequence()){
                             long resumed=useOriginalTiming(action)?FrameTiming.resume(now,animationStart,renderedDelays,frames.size()):ActionPlayback.resumeStart(now,animationStart,displayFps(action),frames.size());
-                            repository.extendPlayback(action,pack,repository.actionSequence(),Math.max(0,resumed-animationStart));animationStart=resumed;
+                            viewExtend(action,pack,viewSequence(),Math.max(0,resumed-animationStart));animationStart=resumed;
                         }
                         loadingFrames=false;invalidate();
                     });
@@ -549,9 +556,9 @@ public final class PetView extends View {
                 main.post(()->{
                     if(generation!=loadGeneration||(!isAttachedToWindow()&&wallpaperInvalidator==null)||revision!=store.revision()){recycler.execute(()->{for(Bitmap frame:result)if(!frame.isRecycled())frame.recycle();});return;}
                     long now=android.os.SystemClock.uptimeMillis();
-                    if(!first&&loadingFrames&&source.equals(renderedSourceAction)&&presentedSequence==repository.actionSequence()){
+                    if(!first&&loadingFrames&&source.equals(renderedSourceAction)&&presentedSequence==viewSequence()){
                         long resumed=useOriginalTiming(action)?FrameTiming.resume(now,animationStart,renderedDelays,frames.size()):ActionPlayback.resumeStart(now,animationStart,displayFps(action),frames.size());
-                        repository.extendPlayback(action,pack,repository.actionSequence(),Math.max(0,resumed-animationStart));animationStart=resumed;
+                        viewExtend(action,pack,viewSequence(),Math.max(0,resumed-animationStart));animationStart=resumed;
                     }
                     if(result.isEmpty()&&FrameFallback.retain(!frames.isEmpty(),pack.equals(renderedPack),FrameFallback.imported(store.counts(pack)))){
                         // A transient decode failure must not erase a working custom role.

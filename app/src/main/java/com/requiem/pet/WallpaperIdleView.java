@@ -44,7 +44,8 @@ final class WallpaperIdleView extends View {
     private float gazeX, gazeY, headX, headY;
     private float targetScreenX, targetScreenY;
     private long targetUntil, lastTickMs;
-    private int scale = 100;
+    private int scale = 100,positionX=50,positionY=54;
+    void position(int x,int y){positionX=WallpaperLayout.percent(x);positionY=WallpaperLayout.percent(y);}
 
     WallpaperIdleView(Context context) {
         super(context);
@@ -87,7 +88,7 @@ final class WallpaperIdleView extends View {
         float w = getWidth(), h = getHeight();
         float petW = Math.min(w * .72f, h * .42f * (384f / 432f)) * scale / 100f;
         float petH = petW * 432f / 384f;
-        float x = (w - petW) * .5f, y = h * .54f - petH * .5f;
+        float x = WallpaperLayout.position(w,positionX)-petW*.5f, y = WallpaperLayout.position(h,positionY)-petH*.5f;
         petBounds.set(x, y, x + petW, y + petH);
         float tx = 0f, ty = 0f;
         PetRepository repository = PetRepository.get(getContext());

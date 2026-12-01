@@ -43,7 +43,8 @@ public final class PetWallpaperService extends WallpaperService {
         private final Handler handler=new Handler(Looper.getMainLooper());
         private final ExecutorService images=Executors.newSingleThreadExecutor();
         private final PetRepository repository=PetRepository.get(PetWallpaperService.this);
-        private final FrameStore frames=new FrameStore(PetWallpaperService.this,320);
+        private final FrameStore frames=new FrameStore(PetWallpaperService.this,320,true);
+        private final WallpaperActionPlayer player=new WallpaperActionPlayer(new java.util.Random(),id->{JSONObject rule=repository.catalog().item(repository.appearance(),id);return frames.actionDuration(repository.appearance(),id,rule==null?id:rule.optString("name"),rule==null?4500:rule.optLong("durationMs",4500),repository.actionFps(id),frames.frameCount(repository.appearance(),id));});
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private final RectF destination=new RectF();
         private final Choreographer choreographer=Choreographer.getInstance();
@@ -60,7 +61,7 @@ public final class PetWallpaperService extends WallpaperService {
         private boolean visible,destroyed,imported,headDown,gestureCanceled,surfaceReady;
         private boolean hardwareCanvas=true;
         private long renderedFrames,totalDrawNanos,maxDrawNanos,slowFrames,hardwareFrames,softwareFrames,touchEvents,drawErrors,postErrors,hardwareFallbacks;
-        JSONObject performance(){return JsonData.object("active",visible,"preview",isPreview(),"frames",renderedFrames,"averageDrawMs",renderedFrames==0?0:totalDrawNanos/1000000.0/renderedFrames,"maxDrawMs",maxDrawNanos/1000000.0,"framesOver32Ms",slowFrames,"hardwareFrames",hardwareFrames,"softwareFrames",softwareFrames,"touchEvents",touchEvents,"drawErrors",drawErrors,"postErrors",postErrors,"hardwareFallbacks",hardwareFallbacks,"surfaceReady",surfaceReady);}
+        JSONObject performance(){return JsonData.object("active",visible,"preview",isPreview(),"frames",renderedFrames,"averageDrawMs",renderedFrames==0?0:totalDrawNanos/1000000.0/renderedFrames,"maxDrawMs",maxDrawNanos/1000000.0,"framesOver32Ms",slowFrames,"hardwareFrames",hardwareFrames,"softwareFrames",softwareFrames,"touchEvents",touchEvents,"drawErrors",drawErrors,"postErrors",postErrors,"hardwareFallbacks",hardwareFallbacks,"surfaceReady",surfaceReady,"action",player.action(),"linkedToSmall",linked(),"autonomy",settings.getString("wallpaperAutonomy","balanced"));}
         private int width,height;
         private float transformScale=1f,translateX,translateY,downX,downY;
         private long downAt,trackingUntil,lastTouchUpAt=-10000;
@@ -68,7 +69,7 @@ public final class PetWallpaperService extends WallpaperService {
         @Override public void onCreate(SurfaceHolder holder){
             super.onCreate(holder);setTouchEventsEnabled(true);setOffsetNotificationsEnabled(false);
             actionView=new PetView(PetWallpaperService.this,frames);
-            actionView.wallpaperHost(this::kick);
+            actionView.wallpaperHost(this::kick);actionView.wallpaperPlayer(player);
             idleView=new WallpaperIdleView(PetWallpaperService.this);
             refreshers.add(refresh);if(!isPreview())activeEngine=this;
         }
@@ -129,9 +130,11 @@ public final class PetWallpaperService extends WallpaperService {
                     destination.set((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2);
                     canvas.drawBitmap(background,null,destination,paint);
                 }
-                String pack=repository.appearance(),action=repository.action();long revision=frames.revision();
+                String pack=repository.appearance();long revision=frames.revision();
                 if(revision!=countsRevision||!pack.equals(countsPack)){counts=frames.counts(pack);countsRevision=revision;countsPack=pack;}
-                imported=counts.optInt(action)>0||counts.optInt("idle")>0;
+                player.update(repository.catalog().items(pack),counts,repository.action(),repository.actionSequence(),linked(),repository.replying(),settings.getString("wallpaperAutonomy","balanced"),SystemClock.uptimeMillis());
+                String action=player.action();
+                imported=!WallpaperActionPlayer.BUILTIN_IDLE.equals(action)&&(counts.optInt(action)>0||counts.optInt("idle")>0&&"idle".equals(WallpaperActionPlayer.role(repository.catalog().item(pack,"idle"))));
                 int percent=settings.getInt("wallpaperPetSize",settings.getInt("desktopLargePetSize",100));
                 percent=Math.max(50,Math.min(150,percent));
                 if(imported){
@@ -143,10 +146,12 @@ public final class PetWallpaperService extends WallpaperService {
                         actionView.layout(0,0,logicalW,logicalH);
                     }
                     transformScale=Math.min(width*.72f/baseW,height*.42f/baseH)*percent/100f;
-                    translateX=width*.5f-logicalW*transformScale*.5f;translateY=height*.54f-logicalH*transformScale*.5f;
+                    float centerX=WallpaperLayout.position(width,settings.getInt("wallpaperPetX",50));
+                    float centerY=WallpaperLayout.position(height,settings.getInt("wallpaperPetY",54));
+                    translateX=centerX-logicalW*transformScale*.5f;translateY=centerY-logicalH*transformScale*.5f;
                     int save=canvas.save();canvas.translate(translateX,translateY);canvas.scale(transformScale,transformScale);actionView.draw(canvas);canvas.restoreToCount(save);
                 }else{
-                    idleView.scale(percent);if(idleView.getWidth()!=width||idleView.getHeight()!=height)idleView.layout(0,0,width,height);idleView.draw(canvas);
+                    idleView.scale(percent);idleView.position(settings.getInt("wallpaperPetX",50),settings.getInt("wallpaperPetY",54));if(idleView.getWidth()!=width||idleView.getHeight()!=height)idleView.layout(0,0,width,height);idleView.draw(canvas);
                 }
             }catch(RuntimeException ignored){drawErrors++;}
             finally{
@@ -162,6 +167,13 @@ public final class PetWallpaperService extends WallpaperService {
                 requestFrame(following?0:Math.max(16,Math.min(160,delay)));
             }
         }
+        private boolean linked(){return repository.overlayActive&&repository.dockSide()<0;}
+        private void pat(){
+            if(repository.replying())return;
+            String id=player.pat(repository.catalog().items(repository.appearance()),counts,SystemClock.uptimeMillis());
+            if(linked()&&"pat".equals(WallpaperActionPlayer.role(repository.catalog().item(repository.appearance(),id))))repository.wallpaperPat(id);
+            PetService.invalidatePet();
+        }
         private boolean headHit(float x,float y){
             if(!imported)return idleView.headHit(x,y);
             float localX=(x-translateX)/transformScale,localY=(y-translateY)/transformScale;
@@ -175,7 +187,7 @@ public final class PetWallpaperService extends WallpaperService {
                 idleView.gaze(x,y);actionView.wallpaperTouch((x-translateX)/transformScale,(y-translateY)/transformScale);
                 trackingUntil=now+1600;
                 // Some launchers only send wallpaper tap commands; others send both paths.
-                if(now-lastTouchUpAt>250&&headHit(x,y)){repository.interact("touch");PetService.invalidatePet();}
+                if(now-lastTouchUpAt>250&&headHit(x,y)){pat();}
                 kick();
             }
             return super.onCommand(command,x,y,z,extras,resultRequested);
@@ -195,8 +207,8 @@ public final class PetWallpaperService extends WallpaperService {
                 lastTouchUpAt=now;
                 long held=now-downAt;String trigger=WallpaperGesture.finish(headDown,headHit(x,y),dx,dy,slop,held,gestureCanceled);
                 headDown=false;
-                if("click1".equals(trigger)){repository.interact("touch");PetService.invalidatePet();}
-                else if("hold".equals(trigger)){repository.trigger("hold",held);PetService.invalidatePet();}
+                if("click1".equals(trigger)){pat();}
+                else if("hold".equals(trigger)){pat();}
                 kick();
             }
         }

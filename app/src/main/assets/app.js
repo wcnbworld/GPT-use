@@ -50,7 +50,7 @@ function mutate(kind, ...args) {
   const now = Date.now();
   if (kind === 'interact') PetModel.interact(browserState, args[0], now);
   if (kind === 'focus') PetModel.focus(browserState, args[0], args[1], now);
-  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName'].includes(args[0]) ? args[1] : ['size', 'opacity', 'wallpaperPetSize'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
+  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName', 'wallpaperAutonomy'].includes(args[0]) ? args[1] : ['size', 'opacity', 'wallpaperPetSize'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
   if(kind==='playAction') { browserState.appearance=args[0]; playBrowserAction(args[1]); }
   if (kind === 'overlay') {
     PetModel.tick(browserState, now); browserState.lastTick = now;
@@ -82,6 +82,7 @@ function renderedAction() {
 }
 function render() {
   if(!state)return;
+  if(document.activeElement!==$('wallpaper-autonomy'))$('wallpaper-autonomy').value=state.wallpaperAutonomy||'balanced';
   $('wallpaper-bg-status').textContent=state.wallpaperBackground?'已设置自选背景':'使用默认背景';
   $('wallpaperPetSize-output').textContent=(state.wallpaperPetSize??100)+'%';
   const floatingRead=$('floating-chat-read');
@@ -172,7 +173,7 @@ function render() {
   $('size-output').textContent = state.size + ' dp'; $('opacity-output').textContent = state.opacity + '%';
   for (const el of document.querySelectorAll('[data-setting]')) {
     const value = state[el.dataset.setting];
-    if (el.matches('input,select')) { if (document.activeElement !== el) el.value = value ?? (el.dataset.setting==='wallpaperPetSize'?100:''); }
+    if (el.matches('input,select')) { if (document.activeElement !== el) el.value = value ?? (el.dataset.setting==='wallpaperPetSize'?100:el.dataset.setting==='wallpaperAutonomy'?'balanced':''); }
     else el.setAttribute('aria-checked', String(value));
   }
   libraryPack=state.appearance||'q';
