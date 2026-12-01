@@ -293,8 +293,8 @@ public final class PhoneControlService extends AccessibilityService {
             queue.add(root);
             int visited = 0;
             Rect r = new Rect();
-            java.util.regex.Pattern cnPage = java.util.regex.Pattern.compile("第\s*(\d+)\s*页.*?共\s*(\d+)\s*页");
-            java.util.regex.Pattern slashPage = java.util.regex.Pattern.compile("^(\d+)\s*/\s*(\d+)$");
+            java.util.regex.Pattern cnPage = java.util.regex.Pattern.compile("第\\s*(\\d+)\\s*页.*?共\\s*(\\d+)\\s*页");
+            java.util.regex.Pattern slashPage = java.util.regex.Pattern.compile("^(\\d+)\\s*/\\s*(\\d+)$");
 
             while (!queue.isEmpty() && visited < 120) {
                 AccessibilityNodeInfo node = queue.poll();
@@ -307,8 +307,12 @@ public final class PhoneControlService extends AccessibilityService {
                             : (text != null ? text.toString().trim() : "");
                     if (indicatorRatio < 0f && !s.isEmpty() && s.length() <= 24) {
                         java.util.regex.Matcher m = cnPage.matcher(s);
-                        if (!m.find()) m = slashPage.matcher(s);
-                        if (m.find()) {
+                        boolean matched = m.find();
+                        if (!matched) {
+                            m = slashPage.matcher(s);
+                            matched = m.find();
+                        }
+                        if (matched) {
                             int cur = Integer.parseInt(m.group(1));
                             int tot = Integer.parseInt(m.group(2));
                             if (tot > 1 && cur >= 1 && cur <= tot) {
