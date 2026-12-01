@@ -69,7 +69,7 @@ final class WallpaperIdleView extends View {
         return Color.alpha(headLayer.getPixel(px,py))>=32;
     }
     boolean ready() { return headLayer != null && bodyLayer != null; }
-    void scale(int value) { scale = Math.max(50, Math.min(150, value)); invalidate(); }
+    void scale(int value) { int next=Math.max(50,Math.min(150,value));if(next!=scale){scale=next;invalidate();} }
     void gaze(float x, float y) {
         targetScreenX = x;
         targetScreenY = y;

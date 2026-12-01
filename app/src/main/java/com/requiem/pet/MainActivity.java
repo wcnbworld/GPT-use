@@ -474,7 +474,7 @@ public final class MainActivity extends Activity {
                         .put("manufacturer", Build.MANUFACTURER).put("deviceModel", Build.MODEL)
                         .put("overlayPermission", Settings.canDrawOverlays(this)).put("overlayActive", repository.overlayActive).put("appearance", repository.appearance()).put("edgeMode", repository.edgeMode()).put("dockSide", repository.dockSide())
                         .put("screenActive", ScreenService.active).put("screenReady", ScreenService.frameReady()).put("screenStatus", ScreenService.status).put("screenCapture", ScreenService.diagnostics())
-                        .put("overlayLifecycle",PetService.lifecycle(this)).put("phoneControl",PhoneControlService.diagnostics(this))
+                        .put("wallpaperPerformance",PetWallpaperService.performance()).put("overlayLifecycle",PetService.lifecycle(this)).put("phoneControl",PhoneControlService.diagnostics(this))
                         .put("aiConfigured", ai.settings.ready()).put("aiModel", ai.settings.model()).put("aiBusy", ai.busy())
                         .put("aiError", ai.snapshot().optString("error")).put("aiReplyNotice", ai.snapshot().optString("notice")).put("proactiveStatus", ai.proactiveStatus());
                     try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {

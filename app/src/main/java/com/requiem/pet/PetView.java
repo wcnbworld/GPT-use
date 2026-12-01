@@ -10,6 +10,7 @@ import java.util.List;
 public final class PetView extends View {
     private Runnable wallpaperInvalidator;
     void wallpaperHost(Runnable redraw){wallpaperInvalidator=redraw;liveEffects.localTracking(redraw!=null);}
+    void wallpaperHitRegions(){refreshTouchRegion();}
     void wallpaperTouch(float x,float y){liveEffects.onTouch(x,y,frameBounds,android.os.SystemClock.uptimeMillis());}
     @Override public void invalidate(){super.invalidate();if(wallpaperInvalidator!=null)wallpaperInvalidator.run();}
     long wallpaperFrameDelay(){return repository.reduceMotion()?160:animationDelay(repository.action());}
@@ -301,7 +302,7 @@ public final class PetView extends View {
             else if(cameraAngle==180){canvas.translate(viewportWidth,viewportHeight);canvas.rotate(180);}
             else if(cameraAngle==270){canvas.translate(0,viewportHeight);canvas.rotate(270);}
             drawPet(canvas);
-        }finally{canvas.restoreToCount(save);refreshTouchRegion();traceDraw(began);}
+        }finally{canvas.restoreToCount(save);if(wallpaperInvalidator==null){refreshTouchRegion();traceDraw(began);}}
     }
     private void drawPet(Canvas canvas) {
         Bitmap previousFrame=hitBitmap;

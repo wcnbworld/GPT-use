@@ -13,6 +13,8 @@ import java.util.concurrent.*;
 
 /** Scene behind launcher icons; background selection never reads the user's system wallpaper. */
 public final class PetWallpaperService extends WallpaperService {
+    private static volatile PetEngine activeEngine;
+    static JSONObject performance(){PetEngine engine=activeEngine;return engine==null?JsonData.object("active",false):engine.performance();}
     private static final CopyOnWriteArrayList<Runnable> refreshers = new CopyOnWriteArrayList<>();
     static File backgroundFile(Context context) { return new File(context.getFilesDir(),"wallpaper_other_bg.jpg"); }
     static void changed() { for(Runnable refresh:refreshers)refresh.run(); }
@@ -44,7 +46,10 @@ public final class PetWallpaperService extends WallpaperService {
         private final FrameStore frames=new FrameStore(PetWallpaperService.this,320);
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private final RectF destination=new RectF();
-        private final Runnable loop=this::draw;
+        private final Choreographer choreographer=Choreographer.getInstance();
+        private final WallpaperFrameSchedule frameSchedule=new WallpaperFrameSchedule();
+        private final Choreographer.FrameCallback loop=time->{frameSchedule.consumed();draw();};
+        private final SharedPreferences settings=getSharedPreferences("requiem",MODE_PRIVATE);
         private final Runnable refresh=()->handler.post(()->{if(!this.destroyed){reloadBackground();kick();}});
         private PetView actionView;
         private WallpaperIdleView idleView;
@@ -52,7 +57,10 @@ public final class PetWallpaperService extends WallpaperService {
         private long backgroundStamp=Long.MIN_VALUE,backgroundGeneration,countsRevision=-1;
         private String countsPack="";
         private JSONObject counts=new JSONObject();
-        private boolean visible,destroyed,imported,headDown,gestureCanceled;
+        private boolean visible,destroyed,imported,headDown,gestureCanceled,surfaceReady;
+        private boolean hardwareCanvas=true;
+        private long renderedFrames,totalDrawNanos,maxDrawNanos,slowFrames,hardwareFrames,softwareFrames,touchEvents,drawErrors,postErrors,hardwareFallbacks;
+        JSONObject performance(){return JsonData.object("active",visible,"preview",isPreview(),"frames",renderedFrames,"averageDrawMs",renderedFrames==0?0:totalDrawNanos/1000000.0/renderedFrames,"maxDrawMs",maxDrawNanos/1000000.0,"framesOver32Ms",slowFrames,"hardwareFrames",hardwareFrames,"softwareFrames",softwareFrames,"touchEvents",touchEvents,"drawErrors",drawErrors,"postErrors",postErrors,"hardwareFallbacks",hardwareFallbacks,"surfaceReady",surfaceReady);}
         private int width,height;
         private float transformScale=1f,translateX,translateY,downX,downY;
         private long downAt,trackingUntil,lastTouchUpAt=-10000;
@@ -62,20 +70,28 @@ public final class PetWallpaperService extends WallpaperService {
             actionView=new PetView(PetWallpaperService.this,frames);
             actionView.wallpaperHost(this::kick);
             idleView=new WallpaperIdleView(PetWallpaperService.this);
-            refreshers.add(refresh);
+            refreshers.add(refresh);if(!isPreview())activeEngine=this;
         }
-        private void kick(){if(visible&&!destroyed){handler.removeCallbacks(loop);handler.postDelayed(loop,16);}}
+        private void kick(){requestFrame(0);}
+        private void requestFrame(long delay){
+            if(visible&&surfaceReady&&!destroyed&&frameSchedule.request(SystemClock.uptimeMillis(),delay)){
+                choreographer.removeFrameCallback(loop);
+                choreographer.postFrameCallbackDelayed(loop,Math.max(0,delay));
+            }
+        }
+        private void stopFrames(){choreographer.removeFrameCallback(loop);frameSchedule.stop();}
+        @Override public void onSurfaceCreated(SurfaceHolder holder){super.onSurfaceCreated(holder);surfaceReady=true;repository.wallpaperVisible(this,visible);kick();}
         @Override public void onVisibilityChanged(boolean shown){
-            visible=shown;repository.wallpaperVisible(this,shown);
-            handler.removeCallbacks(loop);
+            visible=shown;repository.wallpaperVisible(this,shown&&surfaceReady);
+            stopFrames();
             if(shown){reloadBackground();kick();}else{headDown=false;gestureCanceled=true;idleView.resetGaze();}
         }
         @Override public void onSurfaceChanged(SurfaceHolder holder,int format,int w,int h){super.onSurfaceChanged(holder,format,w,h);width=w;height=h;kick();}
         @Override public void onSurfaceRedrawNeeded(SurfaceHolder holder){kick();}
-        @Override public void onSurfaceDestroyed(SurfaceHolder holder){visible=false;repository.wallpaperVisible(this,false);handler.removeCallbacks(loop);super.onSurfaceDestroyed(holder);}
+        @Override public void onSurfaceDestroyed(SurfaceHolder holder){surfaceReady=false;repository.wallpaperVisible(this,false);stopFrames();super.onSurfaceDestroyed(holder);}
         @Override public void onDestroy(){
             destroyed=true;visible=false;repository.wallpaperVisible(this,false);refreshers.remove(refresh);
-            handler.removeCallbacksAndMessages(null);backgroundGeneration++;images.shutdownNow();
+            stopFrames();if(activeEngine==this)activeEngine=null;handler.removeCallbacksAndMessages(null);backgroundGeneration++;images.shutdownNow();
             actionView.closeWallpaperHost();idleView.release();if(background!=null)background.recycle();background=null;
             super.onDestroy();
         }
@@ -94,10 +110,17 @@ public final class PetWallpaperService extends WallpaperService {
             });
         }
         private void draw(){
-            if(!visible||destroyed)return;
+            if(!visible||!surfaceReady||destroyed)return;
+            long began=System.nanoTime();
             Canvas canvas=null;
             try{
-                canvas=getSurfaceHolder().lockCanvas();if(canvas==null)return;
+                if(hardwareCanvas){
+                    try{canvas=getSurfaceHolder().lockHardwareCanvas();}
+                    catch(RuntimeException unavailable){hardwareCanvas=false;hardwareFallbacks++;}
+                }
+                if(canvas==null)canvas=getSurfaceHolder().lockCanvas();
+                if(canvas==null){requestFrame(32);return;}
+                if(canvas.isHardwareAccelerated())hardwareFrames++;else softwareFrames++;
                 width=canvas.getWidth();height=canvas.getHeight();
                 canvas.drawColor(0xFFE8F1EA);
                 if(background!=null&&!background.isRecycled()){
@@ -109,32 +132,40 @@ public final class PetWallpaperService extends WallpaperService {
                 String pack=repository.appearance(),action=repository.action();long revision=frames.revision();
                 if(revision!=countsRevision||!pack.equals(countsPack)){counts=frames.counts(pack);countsRevision=revision;countsPack=pack;}
                 imported=counts.optInt(action)>0||counts.optInt("idle")>0;
-                int percent=getSharedPreferences("requiem",MODE_PRIVATE).getInt("wallpaperPetSize",getSharedPreferences("requiem",MODE_PRIVATE).getInt("desktopLargePetSize",100));
+                int percent=settings.getInt("wallpaperPetSize",settings.getInt("desktopLargePetSize",100));
                 percent=Math.max(50,Math.min(150,percent));
                 if(imported){
                     float density=getResources().getDisplayMetrics().density;
                     float baseW=repository.size()*density,baseH=repository.bodyHeight()*density;
                     int logicalW=Math.max(1,Math.round(baseW*2.2f)),logicalH=Math.max(1,Math.round(baseH*2.2f));
-                    actionView.windowViewport(logicalW,logicalH,OverlayCrop.of(logicalW,logicalH,0,0,logicalW,logicalH));
-                    actionView.layout(0,0,logicalW,logicalH);
+                    if(actionView.getWidth()!=logicalW||actionView.getHeight()!=logicalH){
+                        actionView.windowViewport(logicalW,logicalH,OverlayCrop.of(logicalW,logicalH,0,0,logicalW,logicalH));
+                        actionView.layout(0,0,logicalW,logicalH);
+                    }
                     transformScale=Math.min(width*.72f/baseW,height*.42f/baseH)*percent/100f;
                     translateX=width*.5f-logicalW*transformScale*.5f;translateY=height*.54f-logicalH*transformScale*.5f;
                     int save=canvas.save();canvas.translate(translateX,translateY);canvas.scale(transformScale,transformScale);actionView.draw(canvas);canvas.restoreToCount(save);
                 }else{
-                    idleView.scale(percent);idleView.layout(0,0,width,height);idleView.draw(canvas);
+                    idleView.scale(percent);if(idleView.getWidth()!=width||idleView.getHeight()!=height)idleView.layout(0,0,width,height);idleView.draw(canvas);
                 }
-            }catch(RuntimeException ignored){}
-            finally{if(canvas!=null)try{getSurfaceHolder().unlockCanvasAndPost(canvas);}catch(RuntimeException ignored){}}
-            if(visible&&!destroyed){
-                handler.removeCallbacks(loop);
+            }catch(RuntimeException ignored){drawErrors++;}
+            finally{
+                if(canvas!=null){
+                    try{getSurfaceHolder().unlockCanvasAndPost(canvas);}catch(RuntimeException ignored){postErrors++;}
+                    long elapsed=System.nanoTime()-began;renderedFrames++;totalDrawNanos+=elapsed;maxDrawNanos=Math.max(maxDrawNanos,elapsed);if(elapsed>32000000L)slowFrames++;
+                }
+            }
+            if(visible&&surfaceReady&&!destroyed){
                 long now=SystemClock.uptimeMillis();
-                long delay=now<trackingUntil||repository.replying()?16:imported?actionView.wallpaperFrameDelay():160;
-                handler.postDelayed(loop,Math.max(16,Math.min(160,delay)));
+                boolean following=now<trackingUntil||repository.replying();
+                long delay=following?0:imported?actionView.wallpaperFrameDelay():160;
+                requestFrame(following?0:Math.max(16,Math.min(160,delay)));
             }
         }
         private boolean headHit(float x,float y){
             if(!imported)return idleView.headHit(x,y);
             float localX=(x-translateX)/transformScale,localY=(y-translateY)/transformScale;
+            actionView.wallpaperHitRegions();
             Rect bounds=actionView.freePaintedBounds(actionView.getWidth(),actionView.getHeight());
             return bounds!=null&&localY<bounds.top+bounds.height()*.42f&&actionView.containsPet(localX,localY);
         }
@@ -151,6 +182,7 @@ public final class PetWallpaperService extends WallpaperService {
         }
         @Override public void onTouchEvent(MotionEvent event){
             if(event==null||destroyed||!visible)return;
+            touchEvents++;
             int action=event.getActionMasked();float x=event.getX(),y=event.getY();long now=SystemClock.uptimeMillis();
             if(action==MotionEvent.ACTION_DOWN){downX=x;downY=y;downAt=now;headDown=headHit(x,y);gestureCanceled=false;}
             if(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_UP){
