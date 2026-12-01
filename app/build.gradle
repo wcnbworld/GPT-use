@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 255
-        versionName '0.2.253-wallpaper-frame-fix'
+        versionCode 256
+        versionName '0.2.254-desktop-overlay'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

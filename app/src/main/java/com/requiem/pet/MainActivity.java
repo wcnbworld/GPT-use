@@ -456,24 +456,6 @@ public final class MainActivity extends Activity {
             }catch(Exception error){report("导出失败，原记录保留");}
             return;
         }
-        if (request == 51) {
-            if (result == RESULT_OK && data != null && data.getData() != null) {
-                Uri chosen = data.getData();
-                if (!importer.isShutdown()) try { importer.execute(() -> {
-                    try (InputStream in = getContentResolver().openInputStream(chosen)) {
-                        android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(in);
-                        if (bmp == null) throw new IOException("无法读取所选图片");
-                        try (FileOutputStream out = new FileOutputStream(PetWallpaperService.otherBgFile(this))) {
-                            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out);
-                        } finally { bmp.recycle(); }
-                        runOnUiThread(() -> { report("已保存其他桌面页的背景图，切回桌面即可生效"); push(); });
-                    } catch (Exception | OutOfMemoryError failure) {
-                        runOnUiThread(() -> report("保存壁纸背景图失败，请换一张图片重试"));
-                    }
-                }); } catch (RejectedExecutionException ignored) {}
-            }
-            return;
-        }
         if (request == 40) {
             if (result == RESULT_OK && data != null && data.getData() != null) {
                 try {
@@ -799,17 +781,6 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void cloudLogin(){runOnUiThread(()->{if(cloud!=null)cloud.login();});}
         @JavascriptInterface public void cloudLogout(){runOnUiThread(()->{if(cloud!=null)cloud.logout();});}
         @JavascriptInterface public void cloudCancel(){runOnUiThread(()->{if(cloud!=null)cloud.cancel();});}
-        @JavascriptInterface public void openWallpaperPicker(){runOnUiThread(()->{
-            try{startActivity(new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(MainActivity.this,PetWallpaperService.class)));}
-            catch(RuntimeException fallback){try{startActivity(new Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));}catch(RuntimeException unavailable){report("当前系统不支持直接打开动态壁纸设置，请在系统壁纸设置中选择「桌宠软件 · 满屏动态壁纸」");}}
-        });}
-        @JavascriptInterface public void pickWallpaperBg(){runOnUiThread(()->{
-            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),51);}
-            catch(RuntimeException unavailable){report("系统相册选择器暂不可用");}
-        });}
-        @JavascriptInterface public void clearWallpaperBg(){runOnUiThread(()->{
-            java.io.File f=PetWallpaperService.otherBgFile(MainActivity.this);if(f.exists())f.delete();report("已清除其他页面自定义背景图");push();
-        });}
         @JavascriptInterface public void cloudAction(String action,String file){runOnUiThread(()->{if(cloud!=null)cloud.action(action,file);});}
         @JavascriptInterface public void cloudRestore(String previewId,boolean settings){runOnUiThread(()->{if(cloud!=null)cloud.restore(previewId,settings);});}
         @JavascriptInterface public String watchAiConfigure(String payload){

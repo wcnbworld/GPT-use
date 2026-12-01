@@ -270,7 +270,7 @@ public final class PetRepository {
                 .put("overlayPermission", permission).put("native", true).put("journal", journal)
                 .put("size", prefs.getInt("size", 128)).put("opacity", prefs.getInt("opacity", 100))
                 .put("touchThrough",touchThrough()).put("petName",petName()).put("appearance", appearance()).put("edgeMode", edgeMode()).put("snap", prefs.getBoolean("snap", true)).put("wander", prefs.getBoolean("wander", false))
-                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPageMode", wallpaperPageMode()).put("wallpaperPageStatus", PetWallpaperService.pageDetectionStatus());
+                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("desktopLargePet", prefs.getBoolean("desktopLargePet", false)).put("desktopLargePetSize", prefs.getInt("desktopLargePetSize", 100)).put("desktopLargePetStatus", prefs.getBoolean("desktopLargePet", false) ? PhoneControlService.desktopPetStatus() : "已关闭");
         } catch (Exception ignored) { return new JSONObject(); }
     }
     public synchronized void setting(String key, String value) {
@@ -284,13 +284,13 @@ public final class PetRepository {
             case "appearance":
                 if (!Appearance.valid(value)) throw new IllegalArgumentException("形象无效");
                 return; // One active library; legacy files remain available for rollback.
-            case "wallpaperPageMode": editor.putString(key, Arrays.asList("right","left","all").contains(value) ? value : "right"); break;
+            case "desktopLargePetSize": editor.putInt(key, Math.max(50, Math.min(150, Integer.parseInt(value)))); break;
             case "edgeMode": editor.putString(key, EdgeDock.mode(value)); break;
-            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "liveEffects": case "eyeTracking": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
+            case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "desktopLargePet": case "liveEffects": case "eyeTracking": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
             default: return;
         }
         if(!editor.commit())throw new IllegalArgumentException("设置保存失败，请检查存储空间");
-        if("wallpaperPageMode".equals(key))PetWallpaperService.settingsChanged();
+        if(key.startsWith("desktopLargePet")||"eyeTracking".equals(key)||"reduceMotion".equals(key))PhoneControlService.refreshDesktopPet();
         if("petName".equals(key)||"appearance".equals(key))PetWidgetProvider.refresh(widgetContext);
     }
     public String appearance() { return Appearance.normalize(prefs.getString("singleAppearancePack", "q")); }
@@ -314,7 +314,6 @@ public final class PetRepository {
     public boolean eyeTracking() { return prefs.getBoolean("eyeTracking", liveEffects()); }
     public boolean expressionOverlay() { return prefs.getBoolean("expressionOverlay", liveEffects()); }
     public boolean audioLipSync() { return prefs.getBoolean("audioLipSync", liveEffects()); }
-    public String wallpaperPageMode() { String m = prefs.getString("wallpaperPageMode", "right"); return Arrays.asList("right","left","all").contains(m) ? m : "right"; }
     public synchronized String actionTrigger(String id) { JSONObject r = catalog.item(appearance(), id); return r == null ? "" : r.optString("trigger"); }
     public synchronized String actionName(String id) { JSONObject r = catalog.item(appearance(), id); return r == null ? "" : r.optString("name"); }
     public void position(int x, int y) { prefs.edit().putInt("x", x).putInt("y", y).apply(); }

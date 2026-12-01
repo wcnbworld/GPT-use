@@ -201,18 +201,17 @@ public final class PhoneControlService extends AccessibilityService {
             else nodeCacheMode="当前安卓不支持切换节点缓存";
         }catch(RuntimeException unavailable){nodeCacheMode="缓存切换不可用，使用系统默认";}
     }
-    @Override protected void onServiceConnected(){current=this;try{screenshotEnabled=android.os.Build.VERSION.SDK_INT>=30&&(getServiceInfo().getCapabilities()&android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT)!=0;}catch(RuntimeException unavailable){screenshotEnabled=false;}operationCache(false);lastStatus="无障碍服务已连接，手机操作与前台识别可用";refreshWallpaperPage();foregroundCache.invalidate();refreshForegroundAsync();AiController.get(this).foregroundChanged();PetService.resumeWanted(this);}
-    @Override public boolean onUnbind(Intent intent){stop();foregroundCache.invalidate();if(current==this){PetWallpaperService.updateLauncherPageFromAccessibility(-1f);current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="无障碍服务暂未连接";}AiController.get(this).gameQuietWake();return super.onUnbind(intent);}
+    @Override protected void onServiceConnected(){current=this;try{screenshotEnabled=android.os.Build.VERSION.SDK_INT>=30&&(getServiceInfo().getCapabilities()&android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT)!=0;}catch(RuntimeException unavailable){screenshotEnabled=false;}operationCache(false);lastStatus="无障碍服务已连接，手机操作与前台识别可用";connectDesktopPet();foregroundCache.invalidate();refreshForegroundAsync();AiController.get(this).foregroundChanged();PetService.resumeWanted(this);}
+    @Override public boolean onUnbind(Intent intent){closeDesktopPet();stop();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="无障碍服务暂未连接";}AiController.get(this).gameQuietWake();return super.onUnbind(intent);}
     @Override public void onAccessibilityEvent(AccessibilityEvent event){
         if(event==null)return;
         int evType=event.getEventType();
         CharSequence evPkgCs=event.getPackageName();
         String evPkg=evPkgCs==null?"":evPkgCs.toString();
-        if(PetWallpaperService.needsPageDetection()&&isLauncherPackage(evPkg)&&(evType==AccessibilityEvent.TYPE_VIEW_SCROLLED||evType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||evType==AccessibilityEvent.TYPE_WINDOWS_CHANGED||evType==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED||evType==AccessibilityEvent.TYPE_VIEW_SELECTED)){
-            handleLauncherPageEvent(event);
-        }
+        if (desktopPet != null && (evType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || evType == AccessibilityEvent.TYPE_WINDOWS_CHANGED))
+            desktopPet.windowChanged(event);
         if(evType==AccessibilityEvent.TYPE_VIEW_CLICKED||evType==AccessibilityEvent.TYPE_VIEW_LONG_CLICKED||evType==AccessibilityEvent.TYPE_VIEW_FOCUSED||evType==AccessibilityEvent.TYPE_VIEW_SCROLLED||evType==AccessibilityEvent.TYPE_VIEW_SELECTED){
-            try{AccessibilityNodeInfo src=event.getSource();if(src!=null){try{android.graphics.Rect r=new android.graphics.Rect();src.getBoundsInScreen(r);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();if(!r.isEmpty()&&!(r.left<=2&&r.top<=2&&r.width()>=dm.widthPixels-4&&r.height()>=dm.heightPixels-4))PetLiveEffects.setGlobalGazeScreenPoint(r.exactCenterX(),r.exactCenterY(),SystemClock.uptimeMillis());}finally{src.recycle();}}}catch(RuntimeException ignored){}
+            try{AccessibilityNodeInfo src=event.getSource();if(src!=null){try{android.graphics.Rect r=new android.graphics.Rect();src.getBoundsInScreen(r);android.util.DisplayMetrics dm=getResources().getDisplayMetrics();if(!r.isEmpty()&&!(r.left<=2&&r.top<=2&&r.width()>=dm.widthPixels-4&&r.height()>=dm.heightPixels-4)){PetLiveEffects.setGlobalGazeScreenPoint(r.exactCenterX(),r.exactCenterY(),SystemClock.uptimeMillis());if(desktopPet!=null&&isLauncherPackage(evPkg))desktopPet.gaze(r.exactCenterX(),r.exactCenterY());}}finally{src.recycle();}}}catch(RuntimeException ignored){}
             return;
         }
         if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOWS_CHANGED)return;
@@ -232,25 +231,25 @@ public final class PhoneControlService extends AccessibilityService {
         if(!foregroundRefreshPending){foregroundRefreshPending=true;main.postDelayed(refreshForeground,250);}
     }
     private String cachedHomePackage;
-    private final Runnable inspectLauncherPageTask = () -> {
-        launcherInspectionPending = false;
-        if (PetWallpaperService.needsPageDetection()) inspectLauncherPageNow();
-    };
-    private boolean launcherInspectionPending;
-
-    static void refreshWallpaperPage() {
+    private DesktopPetOverlay desktopPet;
+    private void connectDesktopPet() {
+        closeDesktopPet();
+        desktopPet = new DesktopPetOverlay(this);
+        desktopPet.start();
+    }
+    private void closeDesktopPet() {
+        if (desktopPet != null) { desktopPet.close(); desktopPet = null; }
+    }
+    static void refreshDesktopPet() {
         PhoneControlService service = current;
-        if (service != null) service.main.post(service::scheduleLauncherInspection);
+        if (service != null) service.main.post(() -> { if(service.desktopPet!=null)service.desktopPet.refresh(); });
+    }
+    static String desktopPetStatus() {
+        PhoneControlService service = current;
+        return service == null ? "需开启手机操作权限" : service.desktopPet == null ? "准备中" : service.desktopPet.status();
     }
 
-    private void scheduleLauncherInspection() {
-        if (!launcherInspectionPending && PetWallpaperService.needsPageDetection()) {
-            launcherInspectionPending = true;
-            main.postDelayed(inspectLauncherPageTask, 120L);
-        }
-    }
-
-    private boolean isLauncherPackage(String pkg) {
+    boolean isLauncherPackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         if ("com.miui.home".equals(pkg) || "com.mi.android.globallauncher".equals(pkg)
                 || "com.android.launcher".equals(pkg) || "com.android.launcher3".equals(pkg)) {
@@ -269,87 +268,8 @@ public final class PhoneControlService extends AccessibilityService {
         return !cachedHomePackage.isEmpty() && cachedHomePackage.equals(pkg);
     }
 
-    private void handleLauncherPageEvent(AccessibilityEvent event) {
-        float ratio = -1f;
-        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            int maxX = event.getMaxScrollX();
-            int scrollX = event.getScrollX();
-            if (maxX > 0 && scrollX >= 0 && scrollX <= maxX) {
-                ratio = Math.max(0f, Math.min(1f, (float) scrollX / maxX));
-            } else {
-                int count = event.getItemCount();
-                int from = event.getFromIndex();
-                if (count > 1 && from >= 0 && from < count) {
-                    ratio = Math.max(0f, Math.min(1f, (float) from / (count - 1)));
-                }
-            }
-        }
-        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            // An unreported position must not retain the previous page's ratio.
-            PetWallpaperService.updateLauncherPageFromAccessibility(ratio);
-        }
-        if (ratio < 0f) {
-            float described = WallpaperPagePolicy.pageRatio(event.getContentDescription());
-            if (described < 0f) {
-                for (CharSequence label : event.getText()) {
-                    described = WallpaperPagePolicy.pageRatio(label);
-                    if (described >= 0f) break;
-                }
-            }
-            if (described >= 0f) PetWallpaperService.updateLauncherPageFromAccessibility(described);
-        }
-        scheduleLauncherInspection();
-    }
-
-    private void inspectLauncherPageNow() {
-        AccessibilityNodeInfo root = null;
-        try {
-            root = getRootInActiveWindow();
-            if (root == null) return;
-            CharSequence rpkg = root.getPackageName();
-            if (rpkg == null || !isLauncherPackage(rpkg.toString())) return;
-            float indicatorRatio = -1f;
-            ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
-            queue.add(root);
-            int visited = 0;
-
-            while (!queue.isEmpty() && visited < 120) {
-                AccessibilityNodeInfo node = queue.poll();
-                visited++;
-                if (node == null) continue;
-                try {
-                    CharSequence desc = node.getContentDescription();
-                    CharSequence text = node.getText();
-                    if (indicatorRatio < 0f && node.isVisibleToUser()) {
-                        indicatorRatio = WallpaperPagePolicy.pageRatio(desc);
-                        if (indicatorRatio < 0f) indicatorRatio = WallpaperPagePolicy.pageRatio(text);
-                    }
-                    int cc = node.getChildCount();
-                    for (int i = 0; i < cc && visited + queue.size() < 120; i++) {
-                        AccessibilityNodeInfo child = node.getChild(i);
-                        if (child != null) queue.add(child);
-                    }
-                } finally {
-                    if (node != root) node.recycle();
-                }
-            }
-            while (!queue.isEmpty()) {
-                AccessibilityNodeInfo rem = queue.poll();
-                if (rem != null && rem != root) rem.recycle();
-            }
-            if (indicatorRatio >= 0f) {
-                PetWallpaperService.updateLauncherPageFromAccessibility(indicatorRatio);
-            }
-        } catch (RuntimeException ignored) {
-        } finally {
-            if (root != null) {
-                try { root.recycle(); } catch (RuntimeException ignored) {}
-            }
-        }
-    }
-
     @Override public void onInterrupt(){stop();}
-    @Override public void onDestroy(){stop();foregroundReader.shutdownNow();appLabels.evictAll();foregroundCache.invalidate();if(current==this){PetWallpaperService.updateLauncherPageFromAccessibility(-1f);current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="手机操作服务已停止";}super.onDestroy();}
+    @Override public void onDestroy(){closeDesktopPet();stop();foregroundReader.shutdownNow();appLabels.evictAll();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="手机操作服务已停止";}super.onDestroy();}
     static void noteOpenRequested(){lastCode="open_requested";lastAt=System.currentTimeMillis();lastStatus="已请求打开应用，请检查是否已显示";}
     static org.json.JSONObject diagnostics(android.content.Context context){
         PhoneControlService service=current;
