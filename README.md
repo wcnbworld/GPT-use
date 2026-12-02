@@ -1,6 +1,8 @@
-# 桌宠软件 · 当前源码 v0.2.266
+# 桌宠软件 · 当前源码 v0.2.267
 
-当前版本以 `app/build.gradle` 为准：v0.2.266，versionCode 268。包名 `com.requiem.pet`。
+当前版本以 `app/build.gradle` 为准：v0.2.267，versionCode 269。包名 `com.requiem.pet`。
+
+聊天与一起看接口新增 Google · Gemini 服务商，支持自动填入官方地址、图片输入和分别保存密钥。见 [Google 接口](GOOGLE-API-v0.2.267.md)。
 
 新增贴边 A/B 窗口尺寸异常后的恢复，见 [贴边窗口恢复](DOCK-LAYOUT-RECOVERY-v0.2.266.md)。保留可选的动作脚底定位点与头顶大小基准、大形象固定动作选择、单次桌面测试及异步动画预览。旧动作默认保持原显示。见 [动作定位与大形象预览](ACTION-ALIGNMENT-v0.2.265.md)。保留 [自然眨眼](NATURAL-BLINK-v0.2.263.md) 和既有功能。
 

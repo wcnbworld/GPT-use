@@ -2,10 +2,11 @@ const providerPresets = {
   deepseek: {endpoint:'https://api.deepseek.com/chat/completions',model:'deepseek-flash',vision:true},
   doubao: {endpoint:'https://ark.cn-beijing.volces.com/api/v3/chat/completions',model:'',vision:false},
   openai: {endpoint:'https://api.openai.com/v1/chat/completions',model:'gpt-4o-mini',vision:true},
+  google: {endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'gemini-flash-latest',vision:true},
   custom: {}
 };
 function providerFor(endpoint) {
-  try { const host=new URL(endpoint).hostname; return host==='api.deepseek.com'?'deepseek':host==='api.openai.com'?'openai':host==='ark.cn-beijing.volces.com'?'doubao':'custom'; } catch { return 'custom'; }
+  try { const host=new URL(endpoint).hostname; return host==='api.deepseek.com'?'deepseek':host==='api.openai.com'?'openai':host==='generativelanguage.googleapis.com'?'google':host==='ark.cn-beijing.volces.com'?'doubao':'custom'; } catch { return 'custom'; }
 }
 const savedAiProfiles={daily:{},watch:{}};
 function profileAt(prefix){

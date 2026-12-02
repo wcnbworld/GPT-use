@@ -10,6 +10,7 @@ final class AiProvider {
         if(host.equals("api.deepseek.com"))return "deepseek";
         if(host.equals("api.openai.com"))return "openai";
         if(host.equals("ark.cn-beijing.volces.com"))return "doubao";
+        if(host.equals("generativelanguage.googleapis.com"))return "google";
         return "custom";
     }
 }

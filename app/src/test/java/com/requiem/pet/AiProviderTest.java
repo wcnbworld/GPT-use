@@ -28,4 +28,22 @@ public class AiProviderTest {
         assertEquals("ep-202610120001-abc",body.getString("model"));assertFalse(body.has("thinking"));
         assertTrue(body.getJSONArray("messages").getJSONObject(1).get("content") instanceof JSONArray);
     }
+    @Test public void googleUsesOfficialCompatibleEndpointAndIsolatedCredentialScope() {
+        String base="https://generativelanguage.googleapis.com/v1beta/openai/";
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",AiProtocol.endpoint(base));
+        assertEquals("google",AiProvider.identify(base));
+        assertEquals("custom",AiProvider.identify("https://generativelanguage.googleapis.com.example.com/v1"));
+        assertNotEquals(AiProvider.scope(base),AiProvider.scope("https://api.openai.com/v1"));
+    }
+    @Test public void googleChatAndScreenRequestsUseCompatibleMessagesWithoutVendorOptions() throws Exception {
+        JSONObject chat=AiProtocol.request("gemini-flash-latest","角色",new JSONArray(),"你好",null,false,"",false,true);
+        assertEquals("gemini-flash-latest",chat.getString("model"));
+        assertEquals("你好",chat.getJSONArray("messages").getJSONObject(1).getString("content"));
+        assertFalse(chat.has("thinking"));assertFalse(chat.has("reasoning_effort"));
+        JSONObject screen=AiProtocol.request("gemini-flash-latest","角色",new JSONArray(),"看看画面","abc",false,"",false,true);
+        JSONArray content=screen.getJSONArray("messages").getJSONObject(1).getJSONArray("content");
+        assertEquals("image_url",content.getJSONObject(1).getString("type"));
+        assertEquals("data:image/jpeg;base64,abc",content.getJSONObject(1).getJSONObject("image_url").getString("url"));
+        assertFalse(screen.has("thinking"));
+    }
 }
