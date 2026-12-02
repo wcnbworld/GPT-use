@@ -175,7 +175,7 @@ public final class PetWallpaperService extends WallpaperService {
         }
         private boolean linked(){return repository.overlayActive&&repository.dockSide()<0;}
         private void pat(){
-            if(repository.replying())return;
+            if(repository.replying()||player.manuallyControlled())return;
             String id=player.pat(repository.catalog().items(repository.appearance()),counts,SystemClock.uptimeMillis());
             if(linked()&&"pat".equals(WallpaperActionPlayer.role(repository.catalog().item(repository.appearance(),id))))repository.wallpaperPat(id);
             PetService.invalidatePet();

@@ -58,6 +58,7 @@ final class WallpaperActionPlayer {
  }
  void stopTest(){if(testing){testing=false;mode="";syncKey="";}}
  boolean testing(){return testing;}
+ boolean manuallyControlled(){return testing||"fixed".equals(mode);}
  void update(JSONArray catalog,JSONObject counts,String small,long smallSequence,boolean linked,boolean speaking,String preset,long now,String selected){
   if(testing){if(allowed(catalog,counts,action)&&now<until)return;stopTest();}
   if(!"auto".equals(selected)&&allowed(catalog,counts,selected)){
