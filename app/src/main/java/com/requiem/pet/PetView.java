@@ -41,7 +41,8 @@ public final class PetView extends View {
     String dockWindowMode(){return dockMode;}
     int dockWindowSide(){return dockSide;}
     int dockWindowAngle(){return cameraAngle;}
-    private Runnable boundsChanged;
+    private Runnable boundsChanged,layoutMismatch;
+    void windowLayoutMismatch(Runnable listener){layoutMismatch=listener;}
     private final Rect windowCrop=new Rect();
     private int viewportWidth,viewportHeight;
     void windowBoundsChanged(Runnable listener){boundsChanged=listener;}
@@ -260,8 +261,11 @@ public final class PetView extends View {
         repository = PetRepository.get(context);
         touchWindow=new TouchableWindowRegion(this,this::physicalWindowTouch);
         // A crop offset and its surface size must become visible in the same frame.
-        getViewTreeObserver().addOnPreDrawListener(()->getWidth()==windowCrop.width()
-            &&getHeight()==windowCrop.height());
+        getViewTreeObserver().addOnPreDrawListener(()->{
+            boolean ready=getWidth()==windowCrop.width()&&getHeight()==windowCrop.height();
+            if(!ready&&layoutMismatch!=null)layoutMismatch.run();
+            return ready;
+        });
         setContentDescription(repository.petName()+"桌宠。单击互动，双击悬浮聊天，连续四击打开看看外面，长按执行所选功能，拖动移动。");
         cloak.moveTo(58, 129); cloak.cubicTo(31, 155, 33, 183, 28, 192);
         cloak.quadTo(52, 212, 71, 190); cloak.quadTo(100, 214, 124, 191);

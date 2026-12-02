@@ -11,6 +11,12 @@ final class OverlayCrop {
  }
  // A blank measurement must leave enough room for the next draw to report artwork.
  OverlayCrop drawingViewport(int width,int height){return empty?of(width,height,0,0,width,height):this;}
+ // Match the logical canvas to the measured surface's actual screen origin.
+ // Negative offsets are valid when an old larger surface remains after shrinking.
+ static OverlayCrop measuredViewportAt(int logicalX,int logicalY,int actualX,int actualY,int width,int height){
+  if(width<1||height<1)throw new IllegalArgumentException("窗口尚未测量");
+  return new OverlayCrop(actualX-logicalX,actualY-logicalY,width,height,false);
+ }
  static int rightOffset(int screenWidth,int x,int width){return screenWidth-x-width;}
  int screenX(int logicalX){return logicalX+left;}int screenY(int logicalY){return logicalY+top;}
  boolean covers(int logicalX,int logicalY,int screenX,int screenY){return !empty&&screenX>=screenX(logicalX)&&screenX<screenX(logicalX)+width&&screenY>=screenY(logicalY)&&screenY<screenY(logicalY)+height;}
