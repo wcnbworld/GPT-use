@@ -34,5 +34,12 @@ final class WebSearchSettings {
     synchronized void clearKey(){prefs.edit().remove("secret").remove("iv").putBoolean("enabled",false).apply();}
     boolean enabled(){return prefs.getBoolean("enabled",true);}String backend(){return prefs.getString("backend","deepseek");}String mode(){return prefs.getString("mode","auto");}
     JSONObject snapshot(){return JsonData.object("enabled",enabled(),"backend",backend(),"mode",mode(),"hasKey",prefs.contains("secret"));}
-    synchronized void assertNoKeyIn(String payload)throws Exception{String value=key();if(!value.isEmpty()&&payload.contains(value))throw new IllegalArgumentException("备份文本含搜索Key，未上传；请先清理文字中的凭证");}
+    synchronized void assertNoKeyIn(String payload)throws Exception{
+        for(String field:prefs.getAll().keySet())if(field.equals("secret")||field.startsWith("secret:")){
+            String suffix=field.substring(6);if(!prefs.contains("iv"+suffix))continue;
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,secret(),new GCMParameterSpec(128,Base64.decode(prefs.getString("iv"+suffix,""),Base64.NO_WRAP)));
+            String value=new String(c.doFinal(Base64.decode(prefs.getString(field,""),Base64.NO_WRAP)),StandardCharsets.UTF_8);
+            if(!value.isEmpty()&&payload.contains(value))throw new IllegalArgumentException("备份文本含搜索Key，未上传；请先清理文字中的凭证");
+        }
+    }
 }

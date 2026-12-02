@@ -773,7 +773,11 @@ public final class MainActivity extends Activity {
             }catch(IllegalArgumentException error){return error.getMessage();}
             catch(Exception error){return "人设保存失败，请稍后重试";}
         }
-        @JavascriptInterface public String aiConfigure(String payload) {
+        @JavascriptInterface public String apiSchemeChange(String payload){
+            try{String result=ai.apiSchemeChange(new JSONObject(payload));runOnUiThread(MainActivity.this::push);return result;}
+            catch(Exception failure){return "接口方案操作失败，请重试";}
+        }
+        @JavascriptInterface public String aiConfigure(String payload) { synchronized(ai){
             try {
                 if (ai.busy()) return "桌宠正在回复，请等回复完成再修改配置";
                 JSONObject config = new JSONObject(payload);
@@ -786,7 +790,7 @@ public final class MainActivity extends Activity {
                 return "";
             } catch (IllegalArgumentException invalid) { return invalid.getMessage(); }
             catch (Exception error) { return "设置保存失败，请确认输入或重新保存密钥"; }
-        }
+        } }
         @JavascriptInterface public void cloudConfigure(String clientId){runOnUiThread(()->{if(cloud!=null)cloud.configure(clientId);});}
         @JavascriptInterface public void cloudLogin(){runOnUiThread(()->{if(cloud!=null)cloud.login();});}
         @JavascriptInterface public void cloudLogout(){runOnUiThread(()->{if(cloud!=null)cloud.logout();});}
@@ -837,7 +841,7 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public void cloudAction(String action,String file){runOnUiThread(()->{if(cloud!=null)cloud.action(action,file);});}
         @JavascriptInterface public void cloudRestore(String previewId,boolean settings){runOnUiThread(()->{if(cloud!=null)cloud.restore(previewId,settings);});}
-        @JavascriptInterface public String watchAiConfigure(String payload){
+        @JavascriptInterface public String watchAiConfigure(String payload){ synchronized(ai){
             try{
                 if(ai.busy())return "桌宠正在回复，请等回复完成再修改配置";
                 JSONObject config=new JSONObject(payload);
@@ -846,7 +850,7 @@ public final class MainActivity extends Activity {
                 if(ai.togetherActive()&&(!ai.watchSettings.ready()||!ai.watchSettings.vision()))ai.stopTogether();
                 ai.settingsSaved();runOnUiThread(()->{resetCapabilityTests();push();});return "";
             }catch(IllegalArgumentException invalid){return invalid.getMessage();}catch(Exception failure){return "一起看接口保存失败，请检查输入或重新保存密钥";}
-        }
+        } }
         @JavascriptInterface public void watchAiClearKey(){runOnUiThread(()->{ai.stopTogether();ai.watchSettings.clearKey();push();report("一起看密钥已移除，日常沟通配置保留");});}
         @JavascriptInterface public void phoneControlSettings(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}catch(RuntimeException failure){report("请在系统设置搜索无障碍，开启桌宠软件的手机操作服务");}});}
         @JavascriptInterface public void phoneOperation(String command){runOnUiThread(()->requestPhoneOperation(command));}

@@ -340,6 +340,7 @@ window.renderAI = function (snapshot) {
   $('daily-interface-summary').textContent=config.model+' · '+(config.hasKey?'已配置':'未配置');
   $('watch-interface-summary').textContent=(aiState.watchConfig||config).model+' · '+((aiState.watchConfig||config).hasKey?'已配置':'未配置');
   if(window.renderWebSearch)window.renderWebSearch(aiState.search);
+  window.renderApiSchemes?.(aiState.apiSchemes);
   $('purchase-learning').checked=aiState.purchaseLearning!==false;
   $('purchase-status').textContent=aiState.purchaseStatus||'等待看到结算信息或明确的付款成功画面';
   $('watch-status').textContent=aiState.watchStatus||'一起看未开启';

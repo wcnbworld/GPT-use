@@ -37,7 +37,7 @@ public final class PetWidgetProvider extends AppWidgetProvider {
    view.setImageViewResource(R.id.widget_scene,day?R.drawable.widget_day_scene:R.drawable.widget_night_scene);
    view.setInt(R.id.widget_message,"setBackgroundResource",day?R.drawable.widget_speech:R.drawable.widget_speech_night);
    view.setTextColor(R.id.widget_message,c.getResources().getColor(day?R.color.widget_day_ink:R.color.widget_night_ink,null));
-   for(int button:new int[]{R.id.widget_notes,R.id.widget_clock}){view.setInt(button,"setBackgroundResource",day?R.drawable.widget_button:R.drawable.widget_button_night);view.setTextColor(button,c.getResources().getColor(day?R.color.widget_day_button_ink:R.color.widget_night_button_ink,null));}
+   for(int button:new int[]{R.id.widget_notes,R.id.widget_clock,R.id.widget_api_scheme}){view.setInt(button,"setBackgroundResource",day?R.drawable.widget_button:R.drawable.widget_button_night);view.setTextColor(button,c.getResources().getColor(day?R.color.widget_day_button_ink:R.color.widget_night_button_ink,null));}
    int height=manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140);
    view.setInt(R.id.widget_message,"setMaxLines",WidgetModel.messageLines(height,c.getResources().getConfiguration().fontScale));
    view.setTextViewText(R.id.widget_message,message);
@@ -46,6 +46,7 @@ public final class PetWidgetProvider extends AppWidgetProvider {
    if(image!=null)view.setImageViewBitmap(R.id.widget_pet,image);else view.setImageViewResource(R.id.widget_pet,R.drawable.app_icon_wink);
    view.setOnClickPendingIntent(R.id.widget_pet,open(c,id,"home"));view.setOnClickPendingIntent(R.id.widget_message,open(c,id,"home"));
    view.setOnClickPendingIntent(R.id.widget_notes,open(c,id,"notes"));view.setOnClickPendingIntent(R.id.widget_clock,open(c,id,"clock"));
+   ApiSchemeReceiver.bind(c,view,R.id.widget_api_scheme);
    manager.updateAppWidget(id,view);
   }}catch(RuntimeException ignored){/* A launcher may remove a widget during a queued update. */}finally{if(image!=null)image.recycle();WidgetThemeReceiver.schedule(c);}
  }

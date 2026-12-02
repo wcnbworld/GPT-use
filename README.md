@@ -1,6 +1,8 @@
-# 桌宠软件 · 当前源码 v0.2.268
+# 桌宠软件 · 当前源码 v0.2.269
 
-当前版本以 `app/build.gradle` 为准：v0.2.268，versionCode 270。包名 `com.requiem.pet`。
+当前版本以 `app/build.gradle` 为准：v0.2.269，versionCode 271。包名 `com.requiem.pet`。
+
+新增两套接口方案和现有桌面小部件的切换按钮。聊天、一起看、联网搜索可一起切换，回复过程中排队，不切换人设或记忆。见 [接口方案与小部件切换](API-SCHEMES-v0.2.269.md)。
 
 联网搜索新增 Google · Gemini，复用 Google 模型与密钥，支持聊天检索和自动事件追踪。见 [Gemini 联网搜索](GEMINI-SEARCH-v0.2.268.md)。
 

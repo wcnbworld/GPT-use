@@ -20,6 +20,36 @@ public final class AiController {
         if (instance == null) instance = new AiController(context.getApplicationContext());
         return instance;
     }
+    private final ApiSchemeStore apiSchemes;
+    private volatile boolean apiSchemeRecovery;
+    private volatile String apiSchemeStatus="";
+    private final Runnable apiSchemeTick=new Runnable(){public void run(){
+        if(!apiSchemeRecovery&&!apiSchemes.pending())return;
+        synchronized(AiController.this){if((!apiSchemeRecovery&&busy())||flavorRunning||!busy.compareAndSet(false,true)){main.postDelayed(this,1000);return;}}
+        worker.execute(()->{
+            try{
+                if(apiSchemeRecovery){apiSchemes.recover();apiSchemes.initialize();apiSchemeRecovery=false;}
+                String status=apiSchemes.applyPending();
+                if(!status.isEmpty()){apiSchemeStatus=status;searchSources=new JSONArray();searchStatus="接口方案已切换，等待搜索请求";settingsSaved();if(togetherActive()&&(!watchSettings.ready()||!watchSettings.vision()))stopTogether();}
+            }catch(Exception failure){apiSchemeStatus="切换未完成，原方案保留；请重试";apiSchemeRecovery=apiSchemes.recoveryPending();}
+            finally{busy.set(false);main.post(()->{PetWidgetProvider.refresh(context);if(apiSchemeRecovery||apiSchemes.pending())main.postDelayed(this,5000);});}
+        });
+    }};
+    public synchronized String apiSchemeChange(JSONObject change){
+        try{
+            String operation=change.optString("operation");
+            if(operation.equals("save")){
+                if(busy())return "正在回复或同步，请完成后保存接口方案";
+                apiSchemes.save(change.getInt("slot"),change.getString("name"));apiSchemeStatus="当前接口已保存为方案"+(change.getInt("slot")+1);
+            }else if(operation.equals("switch")||operation.equals("toggle")){
+                if(cloudRestoring||apiSchemeRecovery)return "正在恢复设置，请稍后切换";
+                apiSchemeStatus=apiSchemes.request(operation.equals("toggle")?-1:change.getInt("slot"));
+                main.removeCallbacks(apiSchemeTick);main.post(apiSchemeTick);
+            }else return "未知接口方案操作";
+            PetWidgetProvider.refresh(context);return "";
+        }catch(IllegalArgumentException invalid){return invalid.getMessage();}catch(Exception failure){return "接口方案未保存，请检查配置后重试";}
+    }
+    private JSONObject apiSchemeSnapshot(){JSONObject result=apiSchemes.snapshot();try{result.put("status",apiSchemeStatus);}catch(JSONException ignored){}return result;}
     public final AiSettings settings;
     public final AiSettings watchSettings;
     private final NewsReader news;
@@ -300,6 +330,8 @@ public final class AiController {
     }
     private AiController(Context context) {
         this.context = context;
+        apiSchemes=new ApiSchemeStore(context);
+        try{apiSchemes.recover();}catch(Exception failure){apiSchemeRecovery=true;apiSchemeStatus="正在恢复上次未完成的接口切换";}
         searchSettings=new WebSearchSettings(context);searchStatus=searchSettings.enabled()?"联网搜索已开启；输入“搜索＋问题”可按需检索":"联网搜索已关闭";news=new NewsReader(context);gameNews=new GameNewsGuard(context);autoWatch=new AutoWatchSettings(context);settings = new AiSettings(context);watchSettings=new AiSettings(context,true); prefs = context.getSharedPreferences("ai-history", Context.MODE_PRIVATE);
         pet = PetRepository.get(context);pet.aiFlavorEnabled(prefs.getBoolean("aiFlavor",true));
         gameQuiet=new GameQuietGuard(context,gameNews);
@@ -338,6 +370,8 @@ public final class AiController {
             MemoryAutomationJob.schedule(context,automation.read().config(),storyActive());
             main.postDelayed(()->runMemoryAutomation(()->{}),2000);
         }catch(RuntimeException failure){automation=null;}
+        if(!apiSchemeRecovery)try{apiSchemes.initialize();}catch(Exception failure){apiSchemeStatus="接口方案初始化未完成";}
+        if(apiSchemeRecovery||apiSchemes.pending())main.post(apiSchemeTick);
         main.postDelayed(memoryReviewTick,30000);
         if(autoWatch.enabled())main.post(autoWatchTick);
 
@@ -423,7 +457,7 @@ public final class AiController {
         });return true;
     }
     boolean wakeManualBusy(){return busy()&&!automaticWork&&!drainingAutomatic;}
-    public boolean busy() { return cloudRestoring || busy.get() || preparing.get() || newsFetching.get(); }
+    public boolean busy() { return apiSchemeRecovery || cloudRestoring || busy.get() || preparing.get() || newsFetching.get(); }
     public synchronized long latestAt() { return latestAt; }
     public synchronized String latestReply() { return latestReply; }
     public void userActive() { synchronized (policy) { long now=System.currentTimeMillis();policy.timed(settings.timedGreeting(),now);policy.userActive(now); } }
@@ -530,7 +564,7 @@ public final class AiController {
         String attachReason=screenAttachmentReason();
         JSONArray visibleChat=MessageGroups.display(history,"chat");
         try {
-            return new JSONObject().put("gameQuiet",gameQuiet.snapshot()).put("news",newsSnapshot()).put("search",searchSnapshot()).put("config", settings.snapshot()).put("watchConfig",watchSettings.snapshot()).put("purchaseLearning",prefs.getBoolean("purchaseLearning",true)).put("purchaseStatus",!prefs.getBoolean("purchaseLearning",true)?"购买观察已关闭":!memories.automatic()?"自动记忆未开启，购买信息不会写入长期记忆":purchaseTrail.status()).put("busy", busy())
+            return new JSONObject().put("gameQuiet",gameQuiet.snapshot()).put("news",newsSnapshot()).put("search",searchSnapshot()).put("apiSchemes",apiSchemeSnapshot()).put("config", settings.snapshot()).put("watchConfig",watchSettings.snapshot()).put("purchaseLearning",prefs.getBoolean("purchaseLearning",true)).put("purchaseStatus",!prefs.getBoolean("purchaseLearning",true)?"购买观察已关闭":!memories.automatic()?"自动记忆未开启，购买信息不会写入长期记忆":purchaseTrail.status()).put("busy", busy())
                 .put("phoneSuggestions",phoneOffers.snapshot(SystemClock.elapsedRealtime())).put("aiFlavorEnabled",prefs.getBoolean("aiFlavor",true)).put("aiFlavorStatus",flavorStatus).put("streamToken",activeStreamId).put("streaming",streaming()).put("partialReply",partialReply).put("pendingPrompt",pendingPrompt).put("requestPhase",requestPhase).put("automaticBusy",busy()&&automaticWork).put("inputPaused",inputBlocked()).put("messages",visibleChat).put("chatHasOlder",hasOlderChat(visibleChat)).put("chatHistoryVersion",chatHistoryVersion).put("proactiveMessages",MessageGroups.display(history,"proactive")).put("latestReply", latestReply)
                 .put("latestAt", latestAt).put("error", lastError).put("screenActive", ScreenService.active)
                 .put("together",together).put("watchStatus",watchStatus).put("autoWatch",autoWatchSnapshot()).put("watchCaptureMode",watchCaptureMode()).put("watchScreenshotInterval",screenshotInterval()).put("watchCaptureStats",JsonData.object("attempts",screenshotAttempts,"successes",screenshotSuccesses,"lastAt",screenshotLastAt,"error",screenshotError)).put("watchInterval",watchInterval()).put("outsideInterval",outsideInterval()).put("screenReady", ScreenService.frameReady()).put("screenStatus", ScreenService.uiStatus()).put("screenSingleShotAvailable",AiRoutePolicy.singleShot(true,together&&!watchScreenshot(),OneShotScreenCapture.available())).put("screenAttachAvailable",attachReason.isEmpty()).put("screenAttachSelectable",screenAttachmentSelectable()).put("screenAttachReason",attachReason).put("memory", memorySnapshot())

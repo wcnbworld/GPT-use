@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 270
-        versionName '0.2.268-gemini-search'
+        versionCode 271
+        versionName '0.2.269-api-schemes'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

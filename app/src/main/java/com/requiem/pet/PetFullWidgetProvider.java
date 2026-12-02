@@ -186,7 +186,7 @@ public final class PetFullWidgetProvider extends AppWidgetProvider {
                 view.setTextColor(R.id.full_widget_message, inkColor);
                 view.setTextViewText(R.id.full_widget_message, message);
 
-                for (int btnId : new int[]{R.id.full_widget_pat, R.id.full_widget_pose, R.id.full_widget_chat, R.id.full_widget_home}) {
+                for (int btnId : new int[]{R.id.full_widget_pat, R.id.full_widget_pose, R.id.full_widget_chat, R.id.full_widget_home,R.id.full_widget_api_scheme}) {
                     view.setInt(btnId, "setBackgroundResource", btnBg);
                     view.setTextColor(btnId, btnInk);
                 }
@@ -203,6 +203,7 @@ public final class PetFullWidgetProvider extends AppWidgetProvider {
                 view.setOnClickPendingIntent(R.id.full_widget_pose, broadcastAction(c, 7002, ACTION_POSE));
                 view.setOnClickPendingIntent(R.id.full_widget_chat, openChat(c, id));
                 view.setOnClickPendingIntent(R.id.full_widget_home, openMain(c, id, "home"));
+                ApiSchemeReceiver.bind(c,view,R.id.full_widget_api_scheme);
                 manager.updateAppWidget(id, view);
             }
         } catch (RuntimeException ignored) {
