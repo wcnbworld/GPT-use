@@ -22,10 +22,10 @@ final class WebSearchSettings {
     }
     synchronized String key()throws Exception{if(!prefs.contains("secret"))return "";Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,secret(),new GCMParameterSpec(128,Base64.decode(prefs.getString("iv",""),Base64.NO_WRAP)));return new String(c.doFinal(Base64.decode(prefs.getString("secret",""),Base64.NO_WRAP)),StandardCharsets.UTF_8);}
     synchronized void save(boolean enabled,String backend,String mode,String key)throws Exception{
-        if(!backend.equals("deepseek")&&!backend.equals("doubao")&&!backend.equals("doubao-plugin")&&!backend.equals("tavily"))throw new IllegalArgumentException("搜索服务设置无效");
+        if(!backend.equals("deepseek")&&!backend.equals("doubao")&&!backend.equals("doubao-plugin")&&!backend.equals("tavily")&&!backend.equals("google"))throw new IllegalArgumentException("搜索服务设置无效");
         if(!mode.equals("explicit")&&!mode.equals("auto")&&!mode.equals("always"))throw new IllegalArgumentException("搜索触发方式无效");
         key=key.trim();if(key.length()>512||key.matches("(?s).*[\\r\\n].*"))throw new IllegalArgumentException("搜索Key格式无效");
-        if(!key.isEmpty()&&!key.startsWith("tvly-"))throw new IllegalArgumentException("此处仅填写Tavily搜索Key；豆包复用模型接口Key，不要把模型Key填到这里");
+        if(!key.isEmpty()&&!key.startsWith("tvly-"))throw new IllegalArgumentException("此处仅填写Tavily搜索Key；DeepSeek、豆包和Google复用模型接口Key，不要把模型Key填到这里");
         if(enabled&&backend.equals("tavily")&&key.isEmpty()&&!prefs.contains("secret"))throw new IllegalArgumentException("请先填写Tavily搜索Key，或选择豆包原生联网");
         SharedPreferences.Editor edit=prefs.edit().putBoolean("enabled",enabled).putString("backend",backend).putString("mode",mode);
         if(!key.isEmpty()){Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,secret());edit.putString("secret",Base64.encodeToString(c.doFinal(key.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP)).putString("iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP));}

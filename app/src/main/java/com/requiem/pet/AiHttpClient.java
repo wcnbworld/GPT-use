@@ -18,6 +18,7 @@ public final class AiHttpClient {
     public String send(String endpoint, String key, JSONObject body) throws IOException {
         lastUsage=new JSONObject();
         if (key == null || key.trim().isEmpty()) throw new IOException("请先在 AI 设置中保存 API Key");
+        GeminiGeneration.apply(endpoint,body);
         return transport.send(AiProtocol.endpoint(endpoint), key, body);
     }
     private String network(String endpoint, String key, JSONObject body) throws IOException {
@@ -26,6 +27,7 @@ public final class AiHttpClient {
     public String sendStreaming(String endpoint,String key,JSONObject body,boolean structured,java.util.function.Consumer<String> progress)throws IOException{
         lastUsage=new JSONObject();
         if(key==null||key.trim().isEmpty())throw new IOException("请先在 AI 设置中保存 API Key");
+        GeminiGeneration.apply(endpoint,body);
         try{body.put("stream",true);}catch(org.json.JSONException invalid){throw new IOException("请求格式无效");}
         if(!networkTransport)return transport.send(AiProtocol.endpoint(endpoint),key,body);
         return network(AiProtocol.endpoint(endpoint),key,body,structured,progress);

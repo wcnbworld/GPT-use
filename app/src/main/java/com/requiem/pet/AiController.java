@@ -141,13 +141,13 @@ public final class AiController {
                         String backend=searchSettings.backend(),key,model="";
                         if(backend.equals("tavily"))key=searchSettings.key();
                         else{
-                            AiSettings profile=backend.equals("deepseek")?searchProfile("deepseek",settings):
+                            AiSettings profile=backend.equals("google")?searchProfile("google",settings):backend.equals("deepseek")?searchProfile("deepseek",settings):
                                 AiProvider.identify(settings.endpoint()).equals("doubao")&&settings.ready()?settings:
                                 AiProvider.identify(watchSettings.endpoint()).equals("doubao")&&watchSettings.ready()?watchSettings:null;
                             if(profile==null)throw new IllegalArgumentException("请配置联网搜索接口");
                             key=profile.key();model=profile.model();
                         }
-                        try{return searchClient.search(backend,key,model,query);}
+                        try{return WebSearchProtocol.modelSources(searchClient.search(backend,key,model,query));}
                         finally{automation.accountUsage(searchClient.usage());}
                     }
                     public String model(String system,String input,int max)throws Exception{
@@ -496,6 +496,7 @@ public final class AiController {
         for(AiSettings candidate:new AiSettings[]{preferred,settings,watchSettings}){
             if(candidate!=null&&candidate.ready()&&AiProvider.identify(candidate.endpoint()).equals(provider)){
                 String authority=AiProvider.scope(candidate.endpoint());
+                if(provider.equals("google")&&!authority.equals("generativelanguage.googleapis.com")&&!authority.equals("generativelanguage.googleapis.com:443"))continue;
                 if(provider.equals("deepseek")&&!authority.equals("api.deepseek.com")&&!authority.equals("api.deepseek.com:443"))continue;
                 return candidate;
             }
@@ -503,6 +504,8 @@ public final class AiController {
     }
     private synchronized JSONObject searchSnapshot(){JSONObject value=searchSettings.snapshot();try{
         AiSettings nativeModel=AiProvider.identify(settings.endpoint()).equals("doubao")&&settings.ready()?settings:AiProvider.identify(watchSettings.endpoint()).equals("doubao")&&watchSettings.ready()?watchSettings:null;
+        AiSettings google=searchProfile("google",settings);
+        value.put("googleReady",google!=null).put("googleModel",google==null?"":google.model());
         AiSettings deepseek=searchProfile("deepseek",settings);
         value.put("deepseekReady",deepseek!=null).put("deepseekModel",deepseek==null?"":deepseek.model());
         value.put("status",searchStatus).put("sources",searchSources).put("doubaoReady",nativeModel!=null&&nativeModel.ready()).put("doubaoModel",nativeModel==null?"":nativeModel.model());
@@ -1310,7 +1313,11 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                     String query=CalendarFacts.anchorQuery(WebSearchPolicy.query(nearby?ChatLocationQuery.publicSearch(locationArea,prompt):prompt),java.time.ZonedDateTime.now());
                     try{settings.assertNoKeysIn(query);watchSettings.assertNoKeysIn(query);searchSettings.assertNoKeyIn(query);}catch(IllegalArgumentException credential){throw new IllegalArgumentException("搜索词含已配置的API Key，未发送；请只保留公开关键词");}
                     String searchKey,searchModel="";
-                    if(searchBackend.equals("deepseek")){
+                    if(searchBackend.equals("google")){
+                        AiSettings google=searchProfile("google",selected);
+                        if(google==null)throw new IllegalArgumentException("请先在日常或一起看接口保存Google模型和API Key");
+                        searchKey=google.key();searchModel=google.model();
+                    }else if(searchBackend.equals("deepseek")){
                         AiSettings nativeSearch=searchProfile("deepseek",selected);
                         if(nativeSearch==null)throw new IllegalArgumentException("请先在日常或一起看接口保存官方DeepSeek模型和API Key；无需豆包或Tavily Key");
                         searchKey=nativeSearch.key();searchModel=nativeSearch.model();
@@ -1319,13 +1326,13 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         if(ark==null||!ark.ready())throw new IllegalArgumentException("请先在日常或一起看接口中配置豆包模型和API Key，或改用Tavily搜索");
                         searchKey=ark.key();searchModel=ark.model();
                     }else searchKey=searchSettings.key();
-                    searchState(requestGeneration,searchBackend.equals("deepseek")?"正在通过DeepSeek原生联网检索…":searchBackend.equals("doubao")?"正在通过豆包搜索Custom版检索…":searchBackend.equals("doubao-plugin")?"正在通过豆包联网内容插件检索…":"正在通过Tavily联网检索…",null);
-                    long searchLog=requestLog.begin("联网检索",searchBackend.equals("deepseek")?"DeepSeek原生搜索(Messages)":searchBackend.equals("doubao")?"豆包搜索Custom版":searchBackend.equals("doubao-plugin")?"豆包联网内容插件":"Tavily搜索",searchModel.isEmpty()?"tavily-basic":searchModel,System.currentTimeMillis());
+                    searchState(requestGeneration,searchBackend.equals("google")?"正在通过Gemini Google搜索检索…":searchBackend.equals("deepseek")?"正在通过DeepSeek原生联网检索…":searchBackend.equals("doubao")?"正在通过豆包搜索Custom版检索…":searchBackend.equals("doubao-plugin")?"正在通过豆包联网内容插件检索…":"正在通过Tavily联网检索…",null);
+                    long searchLog=requestLog.begin("联网检索",searchBackend.equals("google")?"Gemini Google搜索":searchBackend.equals("deepseek")?"DeepSeek原生搜索(Messages)":searchBackend.equals("doubao")?"豆包搜索Custom版":searchBackend.equals("doubao-plugin")?"豆包联网内容插件":"Tavily搜索",searchModel.isEmpty()?"tavily-basic":searchModel,System.currentTimeMillis());
                     long searchAt=SystemClock.elapsedRealtime();boolean searchSuccess=false;
                     try{webSources=searchClient.search(searchBackend,searchKey,searchModel,query);searchSuccess=true;}
                     finally{requestLog.finish(searchLog,SystemClock.elapsedRealtime()-searchAt,searchSuccess);prefs.edit().putString("requestLog",requestLog.serialize()).apply();}
                     if(requestGeneration!=generation.get())throw new CancellationException();
-                    if(automation!=null&&!proactive)automation.observedSearch(prompt,webSources);
+                    if(automation!=null&&!proactive)automation.observedSearch(prompt,WebSearchProtocol.modelSources(webSources));
                     searchState(requestGeneration,"已检索到"+webSources.length()+"个来源，正在由"+selected.model()+"整理回答…",webSources);
                 }else webSources=new JSONArray();
                 if(!proactive&&!outside)requestProgress(requestGeneration,prompt,"","正在读取本机信息…");

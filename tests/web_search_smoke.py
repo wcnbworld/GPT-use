@@ -25,6 +25,19 @@ try:
         assert page.evaluate('searchCalls.length')==0
         page.locator('#web-search-enabled').uncheck();page.locator('#web-search-form button[type=submit]').click();page.evaluate('searchPush()');expect(page.locator('#web-search-enabled')).not_to_be_checked()
         page.locator('#web-search-enabled').check();page.locator('#web-search-form button[type=submit]').click();assert page.evaluate('searchCalls.at(-1)[1].backend')=='deepseek';assert page.evaluate('searchCalls.at(-1)[1].key')==''
+        page.locator('#web-search-backend').select_option('google');expect(page.locator('#web-search-tavily')).to_be_hidden()
+        page.locator('#web-search-form button[type=submit]').click()
+        assert page.evaluate('searchCalls.at(-1)[1].backend')=='google'
+        assert page.evaluate('searchCalls.at(-1)[1].key')==''
+        expect(page.locator('#web-search-summary')).to_contain_text('Gemini')
+        page.evaluate("searchMock.sources=[{title:'Google来源',url:'https://example.com/story',search_suggestions:'<script>parent.injected=true</script><p>Google 搜索建议</p>'}];searchPush();null")
+        frame=page.locator('#web-search-sources iframe')
+        expect(frame).to_have_attribute('sandbox','allow-popups allow-popups-to-escape-sandbox')
+        expect(page.frame_locator('#web-search-sources iframe').locator('p')).to_have_text('Google 搜索建议')
+        assert not page.evaluate('window.injected===true')
+        page.evaluate('searchMock.sources=[];searchPush();null')
+        expect(page.locator('#web-search-sources iframe')).to_have_count(0)
+        print('PASS: Gemini selection saves without Tavily key; Google suggestions render in a script-disabled sandbox and clear with sources.')
         page.locator('#web-search-backend').select_option('doubao-plugin');expect(page.locator('#web-search-tavily')).to_be_hidden();page.locator('#web-search-form button[type=submit]').click();assert page.evaluate('searchCalls.at(-1)[1].backend')=='doubao-plugin';expect(page.locator('#web-search-summary')).to_contain_text('豆包插件')
         page.locator('#web-search-mode').select_option('always');page.locator('#web-search-form button[type=submit]').click();assert page.evaluate('searchCalls.at(-1)[1].mode')=='always'
         page.locator('#web-search-mode').select_option('explicit');page.locator('#web-search-form button[type=submit]').click();expect(page.locator('#web-search-mode')).to_have_value('explicit')

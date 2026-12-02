@@ -34,7 +34,7 @@ try:
             page.locator('#'+prefix+'-key').fill('old-provider-placeholder')
             page.locator('#'+prefix+'-provider').select_option('google')
             expect(page.locator('#'+prefix+'-endpoint')).to_have_value(endpoint)
-            expect(page.locator('#'+prefix+'-model')).to_have_value('gemini-flash-latest')
+            expect(page.locator('#'+prefix+'-model')).to_have_value('gemini-4-hydrogen')
             expect(page.locator('#'+prefix+'-image-support')).to_be_checked()
             expect(page.locator('#'+prefix+'-key')).to_have_value('')
             if prefix=='watch-ai':

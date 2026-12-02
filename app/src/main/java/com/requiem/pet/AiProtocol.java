@@ -86,9 +86,9 @@ public final class AiProtocol {
                 throw new IOException("模型未提供可显示的回复，请调整问题后重试");
             boolean thinkingOnly = reply.isEmpty() && !message.optString("reasoning_content").trim().isEmpty();
             if (thinkingOnly) throw new AiReplyException(AiReplyException.Kind.THINKING,
-                "模型只返回了思考内容，没有最终答案。请切换非推理模型后重试，例如 deepseek-flash 或 deepseek-chat");
+                "模型只返回了思考内容，没有最终正文。可降低思考强度、调整输出额度或切换模型后重试");
             if ("length".equals(finish) && reply.isEmpty()) throw new AiReplyException(AiReplyException.Kind.LIMIT,
-                "回复达到输出上限，未完整生成。请缩短问题或使用非推理模型后重试");
+                "回复达到输出上限，未完整生成。可缩短问题、分段提问或调整输出额度后重试");
             if (reply.isEmpty()) throw new AiReplyException(AiReplyException.Kind.EMPTY,
                 "接口没有返回可显示的回复，请检查模型名称及接口兼容性后重试");
             if("length".equals(finish))throw new AiReplyException(AiReplyException.Kind.LIMIT,"模型达到输出上限，当前回复可能不完整，可要求继续。",reply);

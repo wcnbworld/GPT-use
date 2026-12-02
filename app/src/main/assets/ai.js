@@ -2,7 +2,7 @@ const providerPresets = {
   deepseek: {endpoint:'https://api.deepseek.com/chat/completions',model:'deepseek-flash',vision:true},
   doubao: {endpoint:'https://ark.cn-beijing.volces.com/api/v3/chat/completions',model:'',vision:false},
   openai: {endpoint:'https://api.openai.com/v1/chat/completions',model:'gpt-4o-mini',vision:true},
-  google: {endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'gemini-flash-latest',vision:true},
+  google: {endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'gemini-4-hydrogen',vision:true},
   custom: {}
 };
 function providerFor(endpoint) {
