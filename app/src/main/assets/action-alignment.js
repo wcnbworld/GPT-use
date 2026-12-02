@@ -1,0 +1,7 @@
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ActionAlignment=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+function validate(r){const out={alignEnabled:r.alignEnabled??false,anchorX:r.anchorX??50,anchorY:r.anchorY??95,sizeTop:r.sizeTop??5};if(typeof out.alignEnabled!=='boolean')throw Error('定位开关无效');for(const k of ['anchorX','anchorY','sizeTop'])if(!Number.isInteger(out[k])||out[k]<0||out[k]>100)throw Error('定位坐标需要0–100%');if(out.anchorY-out.sizeTop<10)throw Error('头顶与脚底至少间隔10%');return out;}
+function bounds(vw,vh,bodyH,iw,ih,percent,r){const a=validate(r),fit=bodyH*(397/432)/(ih*(a.anchorY-a.sizeTop)/100)*percent/100,w=iw*fit,h=ih*fit;return {x:vw/2-w*a.anchorX/100,y:vh/2+bodyH*(414/432-.5)-h*a.anchorY/100,w,h};}
+function role(r){const id=r.id||'',name=(r.name||'').toLowerCase(),t=r.trigger||'';if(t.startsWith('walk')||t.startsWith('edge')||t==='drag'||id.startsWith('edge_')||id.startsWith('walk')||id==='drag'||/(贴边|挥手|招手|摆手|散步|走路|行走|走动|向左走|向右走|wave|walk)/.test(name))return '';if(id==='idle')return 'idle';if(t==='reply'||/(说话|讲话|聊天|朗读|talk|speak)/.test(name))return 'reply';if(id==='feed'||/(吃饭|吃东西|进食|用餐|eat)/.test(name))return 'eat';if(id==='touch'||t==='click1'||/(摸头|摸脑袋|head.?pat)/.test(name))return 'pat';return /(待机|live2d)/.test(name)?'idle':'';}
+return {validate,bounds,role};
+});

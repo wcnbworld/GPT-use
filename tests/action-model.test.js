@@ -40,7 +40,7 @@ test('reply is selectable and retired bindings retain action metadata on upgrade
  const migrated=m.merge([...old,legacyLeft,speech]);
  for(const row of old){
   assert.throws(()=>m.validate(row));
-  assert.deepEqual(migrated.find(r=>r.id===row.id),{...row,trigger:'manual'});
+  assert.deepEqual(migrated.find(r=>r.id===row.id),{...row,trigger:'manual',alignEnabled:false,anchorX:50,anchorY:95,sizeTop:5});
  }
  assert.equal(migrated.find(r=>r.id===legacyLeft.id).trigger,'walk_left');
  assert.equal(m.choose(migrated,'reply',0,()=>.69).id,speech.id);

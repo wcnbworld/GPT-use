@@ -67,7 +67,7 @@ public final class PetView extends View {
     }
     private Region physicalWindowTouch(){Region region=new Region(dockTapTouch==null?windowTouch:dockTapTouch);region.translate(-windowCrop.left,-windowCrop.top);region.op(0,0,windowCrop.width(),windowCrop.height(),Region.Op.INTERSECT);return region;}
     private boolean tabHit;
-    private int cameraAngle,lastDrawingScale=100;private String lastDrawingPack="";
+    private int cameraAngle,lastDrawingScale=100,lastDrawingViewport=100;private String lastDrawingPack="";
     public void cameraAngle(int angle){
         if(cameraAngle!=angle)finishDockReveal();
         cameraAngle=angle;invalidate();
@@ -281,6 +281,22 @@ public final class PetView extends View {
     private boolean materialShown(){return activeClip!=null&&!frames.isEmpty();}
     String displayPack(){return ActionScale.sourcePack(materialShown(),activeClip==null?"":activeClip.pack,repository.appearance());}
     int displayScale(){return EdgeDock.usesEdgeArtwork(dockMode)?100:ActionScale.displayed(materialShown(),materialShown()?repository.actionScale(displayPack(),activeClip.source):100);}
+    boolean alignedMaterial(){org.json.JSONObject r=materialShown()?repository.catalog().item(displayPack(),activeClip.source):null;return r!=null&&r.optBoolean("alignEnabled",false);}
+    private String alignmentViewportKey="";private int alignmentViewportPercent=100;
+    int displayViewportScale(){
+        int percent=displayScale();if(!alignedMaterial())return percent;
+        org.json.JSONObject r=repository.catalog().item(displayPack(),activeClip.source);
+        String key=activeClip.key+":"+r+":"+repository.size()+":"+getResources().getDisplayMetrics().densityDpi;
+        if(key.equals(alignmentViewportKey))return alignmentViewportPercent;
+        float density=getResources().getDisplayMetrics().density,w=repository.size()*density,h=displayBodyHeight()*density,needed=1;
+        for(Bitmap frame:frames){Regions region=frameRegions.get(frame);if(region==null)continue;
+            float[] b=ActionAlignment.bounds(w,h,h,frame.getWidth(),frame.getHeight(),percent,r.optInt("anchorX",50),r.optInt("anchorY",95),r.optInt("sizeTop",5));
+            float left=b[0]+region.body.left*b[2]/frame.getWidth(),right=b[0]+region.body.right*b[2]/frame.getWidth();
+            float top=b[1]+region.body.top*b[3]/frame.getHeight(),bottom=b[1]+region.body.bottom*b[3]/frame.getHeight();
+            needed=Math.max(needed,Math.max(Math.max(w/2-left,right-w/2)*2/w,Math.max(h/2-top,bottom-h/2)*2/h));
+        }
+        alignmentViewportKey=key;alignmentViewportPercent=Math.min(200,Math.max(Math.max(100,percent),(int)Math.ceil(needed*100)));return alignmentViewportPercent;
+    }
     float displayBodyHeight(){return Appearance.height(repository.size(),displayPack());}
     private boolean ownsMaterial(String pack,String action){return materialShown()&&pack.equals(activeClip.pack)&&action.equals(activeClip.source);}
     private int displayFps(String action){return materialShown()?repository.actionFps(displayPack(),activeClip.source):repository.actionFps(action);}
@@ -334,7 +350,8 @@ public final class PetView extends View {
             scheduleFrames(pack,action,edge,loadedRevision);
         }
         int visualScale=displayScale();String visualPack=displayPack();
-        if(visualScale!=lastDrawingScale||!visualPack.equals(lastDrawingPack)){lastDrawingScale=visualScale;lastDrawingPack=visualPack;PetService.actionSizeChanged(this);}
+        int drawingViewport=displayViewportScale();
+        if(visualScale!=lastDrawingScale||drawingViewport!=lastDrawingViewport||!visualPack.equals(lastDrawingPack)){lastDrawingViewport=drawingViewport;lastDrawingScale=visualScale;lastDrawingPack=visualPack;PetService.actionSizeChanged(this);}
         long now = android.os.SystemClock.uptimeMillis();
         if(loadedSequence!=viewSequence()){loadedSequence=viewSequence();if(!edge&&framesInstalled&&ownsMaterial(pack,action))animationStart=now;}
         // Start the action's dwell only when its frames (or explicit fallback) can be drawn.
@@ -431,6 +448,12 @@ public final class PetView extends View {
             float w = frame.getWidth() * scale, h = frame.getHeight() * scale;
             float x=bodyOffsetX(w,bodyAnchorLeft,bodyAnchorRight);
             frameBounds.set(x,(logicalHeight()-h)/2,x+w,(logicalHeight()+h)/2);
+            org.json.JSONObject alignment=materialShown()?repository.catalog().item(displayPack(),activeClip.source):null;
+            if(alignment!=null&&alignment.optBoolean("alignEnabled",false)){
+                float[] b=ActionAlignment.bounds(logicalWidth(),logicalHeight(),displayBodyHeight()*density,frame.getWidth(),frame.getHeight(),visualScale,alignment.optInt("anchorX",50),alignment.optInt("anchorY",95),alignment.optInt("sizeTop",5));
+                if(screenAligned)b[0]=bodyOffsetX(b[2],bodyAnchorLeft,bodyAnchorRight);
+                frameBounds.set(b[0],b[1],b[0]+b[2],b[1]+b[3]);
+            }
             int[] viewLoc=new int[2];getLocationOnScreen(viewLoc);
             android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
             boolean liveAnimate=liveEffects.drawFrameAndEffects(canvas,frame,frameBounds,action,actionTrigger,actionName,now,viewLoc[0],viewLoc[1],dm.widthPixels,dm.heightPixels,false,dragging,repository.reduceMotion(),repository.eyeTracking(),repository.expressionOverlay(),repository.naturalBlink()&&frames.size()==1);

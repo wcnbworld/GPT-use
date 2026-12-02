@@ -1,10 +1,8 @@
-# 桌宠软件 · 当前源码 v0.2.263
+# 桌宠软件 · 当前源码 v0.2.265
 
-当前版本以 `app/build.gradle` 为准：v0.2.263，versionCode 265。包名 `com.requiem.pet`。
+当前版本以 `app/build.gradle` 为准：v0.2.265，versionCode 267。包名 `com.requiem.pet`。
 
-基于GitHub v0.2.262眼白修正版增加自然眨眼，使用Google Drive“桌宠相关”中的匹配素材。保持现有壁纸布局、原地动作策略及眼白边缘修正。见 [v0.2.263 自然眨眼](NATURAL-BLINK-v0.2.263.md) 和 [壁纸布局与动作](WALLPAPER-LAYOUT-ACTIONS-v0.2.257.md)。
-
-下文保留v0.2.239交接资料及其历史验证记录。
+新增可选的动作脚底定位点与头顶大小基准、大形象固定动作选择、单次桌面测试及异步动画预览。旧动作默认保持原显示。见 [动作定位与大形象预览](ACTION-ALIGNMENT-v0.2.265.md)。保留 [自然眨眼](NATURAL-BLINK-v0.2.263.md) 和既有功能。
 
 # v0.2.239 交接资料
 

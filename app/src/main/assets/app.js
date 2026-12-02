@@ -50,7 +50,7 @@ function mutate(kind, ...args) {
   const now = Date.now();
   if (kind === 'interact') PetModel.interact(browserState, args[0], now);
   if (kind === 'focus') PetModel.focus(browserState, args[0], args[1], now);
-  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName', 'wallpaperAutonomy'].includes(args[0]) ? args[1] : ['size', 'opacity', 'wallpaperPetSize'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
+  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName', 'wallpaperAutonomy', 'wallpaperAction'].includes(args[0]) ? args[1] : ['size', 'opacity', 'wallpaperPetSize'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
   if(kind==='playAction') { browserState.appearance=args[0]; playBrowserAction(args[1]); }
   if (kind === 'overlay') {
     PetModel.tick(browserState, now); browserState.lastTick = now;
@@ -82,6 +82,7 @@ function renderedAction() {
 }
 function render() {
   if(!state)return;
+  window.ActionScene?.refresh();
   if(document.activeElement!==$('wallpaper-autonomy'))$('wallpaper-autonomy').value=state.wallpaperAutonomy||'balanced';
   $('wallpaper-bg-status').textContent=state.wallpaperBackground?'已设置自选背景':'使用默认背景';
   $('wallpaperPetSize-output').textContent=(state.wallpaperPetSize??100)+'%';
@@ -172,6 +173,7 @@ function render() {
   if (document.activeElement !== $('edge-mode')) $('edge-mode').value = state.edgeMode || 'head';
   $('size-output').textContent = state.size + ' dp'; $('opacity-output').textContent = state.opacity + '%';
   for (const el of document.querySelectorAll('[data-setting]')) {
+    if(el.dataset.setting==='wallpaperAction')continue;
     const value = state[el.dataset.setting]??(el.dataset.setting==='naturalBlink'?true:undefined);
     if (el.matches('input,select')) { if (document.activeElement !== el) el.value = value ?? (el.dataset.setting==='wallpaperPetSize'?100:el.dataset.setting==='wallpaperAutonomy'?'balanced':''); }
     else el.setAttribute('aria-checked', String(value));
@@ -263,8 +265,9 @@ window.receivePreviewFrame=(ticket,value)=>{
 function applyMaterialScale(material){
   const percent=material?(rulesFor(material.pack).find(rule=>rule.id===material.action)?.scalePercent??100):100;
   const key=(material?material.pack+':'+material.action:'sample')+':'+percent;
-  if(lastPreviewScale===key)return;lastPreviewScale=key;
+  if(lastPreviewScale===key){window.ActionScene?.alignHome(material);return;}lastPreviewScale=key;
   for(const view of document.querySelectorAll('#hero-pet .custom-pet,#floating-pet-touch .custom-pet'))view.style.transform=percent===100?'none':'scale('+(percent/100)+')';
+  window.ActionScene?.alignHome(material);
 }
 function renderFrame() {
   if (!state||!petPageActive||document.hidden||(currentTab!=='home'&&(nativeMode||!state.overlayActive))) return;
@@ -358,7 +361,8 @@ async function changeAction(command) {
   } else {
     const items=catalog.items;
     if(!command.id){if(items.length>=64)throw Error('每套最多 64 个动作');command.id='custom_'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');}
-    const value=ActionModel.validate(command),index=items.findIndex(r=>r.id===value.id);if(index<0)items.push(value);else items[index]=value;
+    const old=items.find(r=>r.id===command.id);
+    const value=ActionModel.validate(command.operation==='alignment'?{...old,...ActionAlignment.validate(command)}:{...old,...command}),index=items.findIndex(r=>r.id===value.id);if(index<0)items.push(value);else items[index]=value;
   }
   refresh();
 }
@@ -387,7 +391,8 @@ function renderLibrary() {
     if(count){const inspect=document.createElement('button');inspect.type='button';inspect.className='text-button';inspect.textContent='查看GIF帧时长';const detail=document.createElement('p');detail.className='form-note';detail.hidden=true;detail.setAttribute('role','status');
       inspect.onclick=()=>{detail.hidden=false;try{detail.textContent=nativeMode&&typeof Native.frameTimings==='function'?ActionModel.gifTimingInfo(JSON.parse(Native.frameTimings(libraryPack,action))):'帧时长检查请在安卓安装版使用';}catch(unavailable){detail.textContent='暂时无法读取帧时长，请稍后再试';}};form.append(inspect,detail);}
     const save=document.createElement('button');save.type='submit';save.className='small-primary';save.textContent='保存动作设置';form.appendChild(save);
-    form.addEventListener('submit',async event=>{event.preventDefault();const command={pack:libraryPack,id:action,operation:'save'};for(const el of form.querySelectorAll('[data-rule]'))command[el.dataset.rule]=el.type==='number'?Number(el.value):el.value;command.holdMs=Math.round(command.holdMs*1000);command.durationMs=Math.round(command.durationMs*1000);try{ActionModel.validate(command);await changeAction(command);showToast('动作设置已保存');}catch(e){showToast(e.message);}});
+    form.addEventListener('submit',async event=>{event.preventDefault();const command={...rulesFor(libraryPack).find(r=>r.id===action),pack:libraryPack,id:action,operation:'save'};for(const el of form.querySelectorAll('[data-rule]'))command[el.dataset.rule]=el.type==='number'?Number(el.value):el.value;command.holdMs=Math.round(command.holdMs*1000);command.durationMs=Math.round(command.durationMs*1000);try{ActionModel.validate(command);await changeAction(command);showToast('动作设置已保存');}catch(e){showToast(e.message);}});
+    if(count&&!action.startsWith('edge_')){const align=document.createElement('button');align.type='button';align.className='text-button action-alignment-open';align.textContent=rule.alignEnabled?'定位与大小 · 已校准':'定位与大小';align.onclick=()=>window.ActionScene?.calibrate(libraryPack,action);form.appendChild(align);}
     const buttons=document.createElement('div');buttons.className='library-buttons';
     const load=document.createElement('button');load.type='button';load.innerHTML=icon('upload')+(count?'替换图片 / GIF':'导入图片 / GIF');load.setAttribute('aria-label','导入'+name+'图片');load.onclick=()=>importAction(action,false);buttons.appendChild(load);
     const sprite=document.createElement('button');sprite.type='button';sprite.textContent='精灵图';sprite.setAttribute('aria-label','导入'+name+'精灵图');sprite.onclick=()=>importAction(action,true);buttons.appendChild(sprite);
@@ -396,6 +401,7 @@ function renderLibrary() {
     {const remove=document.createElement('button');remove.type='button';remove.textContent='删除动作';remove.onclick=async()=>{if(!confirm('删除这个动作及它的素材？'))return;try{await changeAction({pack:libraryPack,id:action,operation:'delete'});showToast('动作已删除');}catch(e){showToast(e.message);}};buttons.appendChild(remove);}
     info.append(form,buttons);card.append(preview,info);library.appendChild(card);
   }
+  window.ActionScene?.restoreDrafts(libraryPack);
   $('pack-count').textContent=`${customCount} / ${rules.length} 已替换`;
 }
 function importAction(action,sprite=false) {

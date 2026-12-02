@@ -741,7 +741,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String actionChange(String payload){
             try{JSONObject command=new JSONObject(payload);repository.catalog().change(command);
                 if("delete".equals(command.optString("operation"))){frames.reset(command.getString("pack"),command.getString("id"));if(command.getString("pack").equals(repository.appearance())&&command.getString("id").equals(repository.action()))repository.stopAction();}
-                repository.clearPassive();PetService.actionEdited(command.optString("pack"),command.optString("id"));runOnUiThread(MainActivity.this::push);return "";
+                repository.clearPassive();PetWallpaperService.changed();PetService.actionEdited(command.optString("pack"),command.optString("id"));runOnUiThread(MainActivity.this::push);return "";
             }catch(Exception e){return e.getMessage()==null?"动作保存失败":e.getMessage();}
         }
         @JavascriptInterface public void resetImages(String pack, String action) {
@@ -794,6 +794,24 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String wallpaperLayout(String raw){
             try{JSONObject value=new JSONObject(raw);repository.wallpaperLayout(value.getInt("x"),value.getInt("y"),value.getInt("size"));runOnUiThread(MainActivity.this::push);return "";}
             catch(Exception failure){return "布局保存失败，请重试";}
+        }
+        @JavascriptInterface public String wallpaperTest(String pack,String action){return PetWallpaperService.testAction(pack,action);}
+        @JavascriptInterface public void stopWallpaperTest(){PetWallpaperService.stopTest();}
+        @JavascriptInterface public void scenePreview(String pack,String action,int ticket){
+            android.util.DisplayMetrics dm=new android.util.DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+            if(!previewLoader.isShutdown())try{previewLoader.execute(()->{
+                JSONObject value;
+                try{if(!pack.equals(repository.appearance()))throw new IllegalArgumentException("形象已切换，请重新打开预览");value=WallpaperPreview.create(MainActivity.this,frames,repository,dm.widthPixels,dm.heightPixels,action);}
+                catch(Exception|OutOfMemoryError failure){value=JsonData.object("error",failure.getMessage()==null?"预览读取失败":failure.getMessage());}
+                String json=value.toString();runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript("window.receiveWallpaperPreview&&window.receiveWallpaperPreview("+ticket+","+json+")",null);});
+            });}catch(RejectedExecutionException ignored){}
+        }
+        @JavascriptInterface public void sceneFrame(String pack,String action,int index,long revision,int ticket){
+            if(!previewLoader.isShutdown())try{previewLoader.execute(()->{
+                String image=revision==frames.revision()&&repository.catalog().contains(pack,action)?frames.previewFrame(pack,action,index):"";
+                if(revision!=frames.revision())image="";
+                String json=JSONObject.quote(image);runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript("window.receiveSceneFrame&&window.receiveSceneFrame("+ticket+","+json+")",null);});
+            });}catch(RejectedExecutionException ignored){}
         }
         @JavascriptInterface public void wallpaperPreview(int ticket){
             android.util.DisplayMetrics display=new android.util.DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(display);

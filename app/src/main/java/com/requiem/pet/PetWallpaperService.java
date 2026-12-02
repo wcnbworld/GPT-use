@@ -17,6 +17,12 @@ public final class PetWallpaperService extends WallpaperService {
     static JSONObject performance(){PetEngine engine=activeEngine;return engine==null?JsonData.object("active",false):engine.performance();}
     private static final CopyOnWriteArrayList<Runnable> refreshers = new CopyOnWriteArrayList<>();
     static File backgroundFile(Context context) { return new File(context.getFilesDir(),"wallpaper_other_bg.jpg"); }
+    static String testAction(String pack,String id){
+        PetEngine engine=activeEngine;if(engine==null)return "请先启用桌宠动态壁纸";
+        if(!pack.equals(engine.repository.appearance())||!WallpaperActionPlayer.allowed(engine.repository.catalog().items(pack),engine.frames.counts(pack),id))return "动作不存在或没有导入素材";
+        engine.handler.post(()->{if(!engine.destroyed&&pack.equals(engine.repository.appearance())){engine.player.test(engine.repository.catalog().items(pack),engine.frames.counts(pack),id,SystemClock.uptimeMillis());engine.kick();}});return "";
+    }
+    static void stopTest(){PetEngine engine=activeEngine;if(engine!=null)engine.handler.post(()->{engine.player.stopTest();engine.kick();});}
     static void changed() { for(Runnable refresh:refreshers)refresh.run(); }
     static void importBackground(Context context, Uri uri) throws IOException {
         BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
@@ -132,7 +138,7 @@ public final class PetWallpaperService extends WallpaperService {
                 }
                 String pack=repository.appearance();long revision=frames.revision();
                 if(revision!=countsRevision||!pack.equals(countsPack)){counts=frames.counts(pack);countsRevision=revision;countsPack=pack;}
-                player.update(repository.catalog().items(pack),counts,repository.action(),repository.actionSequence(),linked(),repository.replying(),settings.getString("wallpaperAutonomy","balanced"),SystemClock.uptimeMillis());
+                player.update(repository.catalog().items(pack),counts,repository.action(),repository.actionSequence(),linked(),repository.replying(),settings.getString("wallpaperAutonomy","balanced"),SystemClock.uptimeMillis(),repository.wallpaperAction());
                 String action=player.action();
                 imported=!WallpaperActionPlayer.BUILTIN_IDLE.equals(action)&&(counts.optInt(action)>0||counts.optInt("idle")>0&&"idle".equals(WallpaperActionPlayer.role(repository.catalog().item(pack,"idle"))));
                 int percent=settings.getInt("wallpaperPetSize",settings.getInt("desktopLargePetSize",100));
@@ -145,7 +151,7 @@ public final class PetWallpaperService extends WallpaperService {
                         actionView.windowViewport(logicalW,logicalH,OverlayCrop.of(logicalW,logicalH,0,0,logicalW,logicalH));
                         actionView.layout(0,0,logicalW,logicalH);
                     }
-                    transformScale=Math.min(width*.72f/baseW,height*.42f/baseH)*percent/100f;
+                    transformScale=Math.min(width*.72f/(actionView.alignedMaterial()?baseH*384f/432f:baseW),height*.42f/baseH)*percent/100f;
                     float centerX=WallpaperLayout.position(width,settings.getInt("wallpaperPetX",50));
                     float centerY=WallpaperLayout.position(height,settings.getInt("wallpaperPetY",54));
                     translateX=centerX-logicalW*transformScale*.5f;translateY=centerY-logicalH*transformScale*.5f;

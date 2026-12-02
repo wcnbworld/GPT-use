@@ -48,7 +48,8 @@ final class ActionRules {
         if (id.startsWith("edge_") && !"manual".equals(trigger)) throw new IllegalArgumentException("贴边素材由贴边状态控制，不绑定手势");
         int probability=integer(value,"probability",0,100), hold=integer(value,"holdMs",100,10000), fps=integer(value,"fps",1,60), duration=integer(value,"durationMs",100,120000);
         int scale=value.has("scalePercent")?integer(value,"scalePercent",50,200):100;
-        return new JSONObject().put("gifTiming",GifPlayback.require(value.optString("gifTiming","original"))).put("scalePercent",scale).put("id",id).put("name",name).put("trigger",trigger).put("probability",probability).put("holdMs",hold).put("fps",fps).put("durationMs",duration);
+        JSONObject result=new JSONObject().put("gifTiming",GifPlayback.require(value.optString("gifTiming","original"))).put("scalePercent",scale).put("id",id).put("name",name).put("trigger",trigger).put("probability",probability).put("holdMs",hold).put("fps",fps).put("durationMs",duration);
+        ActionAlignment.copy(ActionAlignment.validate(value),result);return result;
     }
     private static int integer(JSONObject v,String key,int low,int high) throws JSONException {
         Object raw=v.get(key);

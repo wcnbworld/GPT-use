@@ -7,7 +7,8 @@
   const w=stage.clientWidth,h=stage.clientHeight,ratio=Number(meta?.baseRatio)||384/432;
   const unit=Math.min(w*.72/ratio,h*.42)*(draft?.size||100)/100;
   const refW=ratio*unit,refH=unit;
-  const iw=pet.naturalWidth||384,ih=pet.naturalHeight||432,fit=Math.min(ratio/iw,1/ih)*unit*(Number(meta?.sourceScale)||100)/100;
+  const iw=pet.naturalWidth||384,ih=pet.naturalHeight||432,r=meta?.rule;
+  const fit=(r?.alignEnabled?unit*(397/432)/(ih*(r.anchorY-r.sizeTop)/100):Math.min(ratio/iw,1/ih)*unit)*(Number(meta?.sourceScale)||100)/100;
   return {w,h,refW,refH,petW:iw*fit,petH:ih*fit};
  }
  function render(){
@@ -18,7 +19,10 @@
   for(const key of ['x','y','size']){get('wallpaper-layout-'+key).value=String(draft[key]);get('wallpaper-layout-'+key+'-value').textContent=draft[key]+'%';}
   const g=geometry();
   const center=(screen,p)=>screen*p/100;
-  pet.style.width=g.petW+'px';pet.style.height=g.petH+'px';pet.style.left=center(g.w,draft.x)+'px';pet.style.top=center(g.h,draft.y)+'px';
+  pet.style.width=g.petW+'px';pet.style.height=g.petH+'px';
+  const r=meta?.rule;
+  if(r?.alignEnabled){pet.style.transform='none';pet.style.left=(center(g.w,draft.x)-g.petW*r.anchorX/100)+'px';pet.style.top=(center(g.h,draft.y)+g.refH*(414/432-.5)-g.petH*r.anchorY/100)+'px';}
+  else{pet.style.transform='translate(-50%,-50%)';pet.style.left=center(g.w,draft.x)+'px';pet.style.top=center(g.h,draft.y)+'px';}
  }
  window.receiveWallpaperPreview=(id,value)=>{
   if(id!==ticket||!draft||!dialog.open)return;
@@ -26,7 +30,7 @@
   meta=value;stage.style.aspectRatio=(value.screenWidth||390)+' / '+(value.screenHeight||844);
   stage.style.backgroundImage=value.background?'url('+JSON.stringify(value.background)+')':'none';
   pet.onload=()=>{if(draft){pet.hidden=false;render();}};pet.src=value.pet;
-  get('wallpaper-layout-status').textContent='拖动调位置，双指或滑块调大小';render();
+  get('wallpaper-layout-status').textContent='拖动调位置，双指或滑块调大小';render();window.ActionScene?.ready(value);
  };
  async function browserPreview(id){
   try{
@@ -42,9 +46,10 @@
   meta=null;pet.hidden=true;pet.removeAttribute('src');pointers.clear();gesture=null;
   dialog.showModal();render();get('wallpaper-layout-title').tabIndex=-1;get('wallpaper-layout-title').focus({preventScroll:true});dialog.scrollTop=0;get('wallpaper-layout-status').textContent='正在读取布局预览…';
   const id=++ticket;
-  if(nativeMode&&typeof Native.wallpaperPreview==='function')Native.wallpaperPreview(id);else browserPreview(id);
+  if(nativeMode&&typeof Native.scenePreview==='function')Native.scenePreview(state.appearance,window.ActionScene.defaultAction(),id);
+  else if(nativeMode&&typeof Native.wallpaperPreview==='function')Native.wallpaperPreview(id);else if(window.ActionScene)ActionScene.load(window.ActionScene.defaultAction()).then(value=>window.receiveWallpaperPreview(id,value));else browserPreview(id);
  });
- dialog.addEventListener('close',()=>{ticket++;draft=null;pointers.clear();gesture=null;});
+ dialog.addEventListener('close',()=>{window.ActionScene?.stopPreview();ticket++;draft=null;pointers.clear();gesture=null;});
  get('wallpaper-layout-cancel').addEventListener('click',()=>dialog.close());
  get('wallpaper-layout-reset').addEventListener('click',()=>{draft={x:50,y:54,size:100};render();});
  for(const key of ['x','y','size'])get('wallpaper-layout-'+key).addEventListener('input',event=>{if(draft){draft[key]=Number(event.target.value);render();}});
@@ -70,5 +75,6 @@
  function end(event){if(!draft)return;pointers.delete(event.pointerId);if(stage.hasPointerCapture(event.pointerId))stage.releasePointerCapture(event.pointerId);begin();}
  stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
  stage.addEventListener('wheel',event=>{if(draft){event.preventDefault();draft.size=Math.round(clamp(draft.size+(event.deltaY<0?5:-5),50,150));render();}},{passive:false});
+ window.WallpaperLayoutUI={meta:()=>meta,open:()=>Boolean(draft&&dialog.open),showFrame:image=>{if(draft&&dialog.open){pet.src=image;render();}},select:action=>{if(!draft)return;window.ActionScene?.stopPreview();meta=null;pet.hidden=true;const id=++ticket;get('wallpaper-layout-status').textContent='正在读取动作…';if(nativeMode&&typeof Native.scenePreview==='function')Native.scenePreview(state.appearance,action,id);else window.ActionScene.load(action).then(value=>window.receiveWallpaperPreview(id,value));}};
  window.addEventListener('resize',render);
 })();

@@ -50,7 +50,10 @@ final class ActionCatalog {
             if(id.isEmpty()) { if(prior.length()>=64)throw new IllegalArgumentException("每套最多 64 个动作"); id="custom_"+UUID.randomUUID().toString().replace("-","").substring(0,16); }
             else if(item(pack,id)==null)throw new IllegalArgumentException("动作已删除，请刷新");
             if("click4".equals(command.optString("trigger")))throw new IllegalArgumentException("四连击已用于看看外面，请选择其他触发方式");
-            value=ActionRules.validate(new JSONObject(command.toString()).put("id",id));
+            JSONObject merged=new JSONObject(command.toString()).put("id",id);JSONObject old=item(pack,id);
+            if("alignment".equals(command.optString("operation"))){if(old==null)throw new IllegalArgumentException("动作已删除");merged=new JSONObject(old.toString());ActionAlignment.copy(ActionAlignment.validate(command),merged);}
+            else if(old!=null)for(String key:ActionAlignment.KEYS)if(!merged.has(key)&&old.has(key))merged.put(key,old.get(key));
+            value=ActionRules.validate(merged);
         }
         boolean found=false;
         for(int i=0;i<prior.length();i++) {JSONObject item=prior.getJSONObject(i); if(id.equals(item.getString("id"))) {found=true;if(!deleting)next.put(value);} else next.put(item);}

@@ -11,7 +11,7 @@ final class WallpaperActionPlayer {
  private final ToLongFunction<String> duration;
  private String action=BUILTIN_IDLE,syncKey="",mode="";
  private long sequence,until,nextAuto,replySource=-1;
- private boolean awaiting,reply;
+ private boolean awaiting,reply,testing;
  private JSONArray cachedCatalog;
  private final java.util.Map<String,String> roles=new java.util.HashMap<>();
  private String category(JSONArray catalog,String id){if(catalog!=cachedCatalog){cachedCatalog=catalog;roles.clear();for(int i=0;i<catalog.length();i++){JSONObject r=catalog.optJSONObject(i);if(r!=null)roles.put(r.optString("id"),role(r));}}return roles.getOrDefault(id,"");}
@@ -46,9 +46,24 @@ final class WallpaperActionPlayer {
  private void play(String id,long now){action=id;sequence++;until=now+60000;awaiting=!BUILTIN_IDLE.equals(id)&&!"idle".equals(id);}
  void presented(long shownSequence,long now){if(shownSequence==sequence&&awaiting){awaiting=false;until=now+Math.max(300,duration.applyAsLong(action));}}
  void extend(long delay){until+=Math.max(0,delay);}
- String pat(JSONArray catalog,JSONObject counts,long now){if(!reply)play(choose("pat",catalog,counts),now);return action;}
- String eat(JSONArray catalog,JSONObject counts,long now){if(!reply){String picked=choose("eat",catalog,counts);if("eat".equals(category(catalog,picked)))play(picked,now);}return action;}
+ String pat(JSONArray catalog,JSONObject counts,long now){if(!reply&&!testing&&!"fixed".equals(mode))play(choose("pat",catalog,counts),now);return action;}
+ String eat(JSONArray catalog,JSONObject counts,long now){if(!reply&&!testing&&!"fixed".equals(mode)){String picked=choose("eat",catalog,counts);if("eat".equals(category(catalog,picked)))play(picked,now);}return action;}
  void update(JSONArray catalog,JSONObject counts,String small,long smallSequence,boolean linked,boolean speaking,String preset,long now){
+  update(catalog,counts,small,smallSequence,linked,speaking,preset,now,"auto");
+ }
+ static boolean allowed(JSONArray catalog,JSONObject counts,String id){return BUILTIN_IDLE.equals(id)||counts.optInt(id)>0&&!role(row(catalog,id)).isEmpty();}
+ boolean test(JSONArray catalog,JSONObject counts,String id,long now){
+  if(!allowed(catalog,counts,id))return false;
+  play(id,now);testing=true;reply=false;awaiting=!BUILTIN_IDLE.equals(id);if(!awaiting)until=now+4000;return true;
+ }
+ void stopTest(){if(testing){testing=false;mode="";syncKey="";}}
+ boolean testing(){return testing;}
+ void update(JSONArray catalog,JSONObject counts,String small,long smallSequence,boolean linked,boolean speaking,String preset,long now,String selected){
+  if(testing){if(allowed(catalog,counts,action)&&now<until)return;stopTest();}
+  if(!"auto".equals(selected)&&allowed(catalog,counts,selected)){
+   if(!"fixed".equals(mode)||!selected.equals(action))play(selected,now);
+   mode="fixed";reply=false;return;
+  }
   String nextMode=linked?"linked":"independent";
   if(!nextMode.equals(mode)){mode=nextMode;syncKey="";if(!speaking||!reply){reply=false;play(idle(catalog,counts),now);}nextAuto=now+interval(preset);}
   if(!BUILTIN_IDLE.equals(action)&&category(catalog,action).isEmpty())play(idle(catalog,counts),now);

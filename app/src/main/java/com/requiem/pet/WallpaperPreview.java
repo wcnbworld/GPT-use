@@ -9,10 +9,15 @@ import java.io.*;
 /** Bounded first-frame layout preview. No full animation or model invocation. */
 final class WallpaperPreview {
  static JSONObject create(Context context,FrameStore frames,PetRepository repo,int width,int height)throws Exception{
-  String idle="idle";JSONObject counts=frames.counts(repo.appearance());
-  if(counts.optInt(idle)==0||!"idle".equals(WallpaperActionPlayer.role(repo.catalog().item(repo.appearance(),idle)))){idle="";JSONArray rows=repo.catalog().items(repo.appearance());for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if("idle".equals(WallpaperActionPlayer.role(row))&&counts.optInt(row.optString("id"))>0){idle=row.optString("id");break;}}}
-  boolean builtin=counts.optInt(idle)==0;
-  String pet=builtin?builtin(context):frames.thumbnail(repo.appearance(),idle);
+  return create(context,frames,repo,width,height,null);
+ }
+ static JSONObject create(Context context,FrameStore frames,PetRepository repo,int width,int height,String selected)throws Exception{
+  String pack=repo.appearance();long revision=frames.revision();
+  String idle="idle";JSONObject counts=frames.counts(pack);
+  if(counts.optInt(idle)==0||!"idle".equals(WallpaperActionPlayer.role(repo.catalog().item(pack,idle)))){idle="";JSONArray rows=repo.catalog().items(pack);for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if("idle".equals(WallpaperActionPlayer.role(row))&&counts.optInt(row.optString("id"))>0){idle=row.optString("id");break;}}}
+  if(selected!=null){if(!WallpaperActionPlayer.allowed(repo.catalog().items(pack),counts,selected))throw new IllegalArgumentException("动作不存在或没有素材");idle=selected;}
+  boolean builtin=WallpaperActionPlayer.BUILTIN_IDLE.equals(idle)||counts.optInt(idle)==0;
+  String pet=builtin?builtin(context):frames.thumbnail(pack,idle);
   if(pet.isEmpty())throw new IOException("待机预览读取失败");
   String background="";File file=PetWallpaperService.backgroundFile(context);
   if(file.isFile()){
@@ -21,8 +26,11 @@ final class WallpaperPreview {
    o.inJustDecodeBounds=false;Bitmap image=BitmapFactory.decodeFile(file.getPath(),o);
    if(image!=null)try{background=data(image,false);}finally{image.recycle();}
   }
-  return new JSONObject().put("pet",pet).put("background",background).put("screenWidth",width).put("screenHeight",height)
-   .put("baseRatio",builtin?384.0/432:repo.size()/repo.bodyHeight()).put("sourceScale",builtin?100:repo.actionScale(idle));
+  JSONArray delays=new JSONArray();if(!builtin)for(int d:frames.frameDurations(pack,idle))delays.put(d);
+  JSONObject rule=builtin?new JSONObject():repo.catalog().item(pack,idle);
+  if(revision!=frames.revision()||!pack.equals(repo.appearance()))throw new IOException("素材已变化，请重新选择");
+  return new JSONObject().put("pack",pack).put("action",builtin?WallpaperActionPlayer.BUILTIN_IDLE:idle).put("revision",revision).put("count",builtin?1:counts.optInt(idle)).put("fps",builtin?8:repo.actionFps(idle)).put("delays",delays).put("rule",rule).put("pet",pet).put("background",background).put("screenWidth",width).put("screenHeight",height)
+   .put("baseRatio",builtin||rule!=null&&rule.optBoolean("alignEnabled",false)?384.0/432:repo.size()/repo.bodyHeight()).put("sourceScale",builtin?100:repo.actionScale(idle));
  }
  private static String builtin(Context context)throws IOException{
   Bitmap head=null,body=null,out=null;

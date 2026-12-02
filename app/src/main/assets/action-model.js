@@ -14,7 +14,9 @@ function validate(r){
  for(const [key,low,high] of [['probability',0,100],['holdMs',100,10000],['fps',1,60],['durationMs',100,120000]])if(!Number.isInteger(r[key])||r[key]<low||r[key]>high)throw Error('请检查概率、按住时长、帧率和播放时长');
  const scalePercent=r.scalePercent===undefined?100:r.scalePercent;if(!Number.isInteger(scalePercent)||scalePercent<50||scalePercent>200)throw Error('素材大小需要50%–200%');
  const gifTiming=r.gifTiming===undefined?'original':r.gifTiming;if(!['original','uniform'].includes(gifTiming))throw Error('请选择GIF原始时长或统一帧率');
- return {...r,name:r.name.trim(),scalePercent,gifTiming};
+ const alignment={alignEnabled:r.alignEnabled??false,anchorX:r.anchorX??50,anchorY:r.anchorY??95,sizeTop:r.sizeTop??5};
+ if(typeof alignment.alignEnabled!=='boolean'||!['anchorX','anchorY','sizeTop'].every(k=>Number.isInteger(alignment[k])&&alignment[k]>=0&&alignment[k]<=100)||alignment.anchorY-alignment.sizeTop<10)throw Error('请检查定位点与头顶基准');
+ return {...r,name:r.name.trim(),scalePercent,gifTiming,...alignment};
 }
 function snapSide(x,width,screen,threshold=24){const left=Math.max(0,x),right=Math.max(0,screen-x-width);if(Math.min(left,right)>Math.max(0,threshold))return -1;return left===right?(x+width/2<screen/2?0:1):left<right?0:1;}
 function playDuration(configured,fps,frames){return Math.max(configured,Math.ceil(frames*1000/fps));}

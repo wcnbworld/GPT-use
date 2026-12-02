@@ -66,7 +66,7 @@ public final class PetService extends Service {
     private void windowFailure(RuntimeException error){getSharedPreferences("overlay_lifecycle",0).edit().putString("lastWindowError",error.getClass().getSimpleName()).putString("lastWindowTrace",CrashRecord.describe(error).toString()).putLong("lastWindowErrorAt",System.currentTimeMillis()).apply();}
     static org.json.JSONObject lifecycle(Context c){return JsonData.object("overlayTrace",OverlayTrace.snapshot(),"touchRegion",touchRegionStatus(),"frameLoading",current==null||current.pet==null?new org.json.JSONObject():current.pet.frameLoadDiagnostics(),"windowOpacity",current==null||current.params==null?0:current.params.alpha,"requested",wanted(c),"running",current!=null,"waiting",current!=null&&current.overlayWaiting,"recoveryCount",c.getSharedPreferences("overlay_lifecycle",0).getInt("recoveryCount",0),"lastRecoveryAt",c.getSharedPreferences("overlay_lifecycle",0).getLong("lastRecoveryAt",0),"lastWindowErrorAt",c.getSharedPreferences("overlay_lifecycle",0).getLong("lastWindowErrorAt",0),"lastWindowTrace",c.getSharedPreferences("overlay_lifecycle",0).getString("lastWindowTrace",""),"lastServiceStopAt",c.getSharedPreferences("overlay_lifecycle",0).getLong("lastServiceStopAt",0),"lastTaskRemovedAt",c.getSharedPreferences("overlay_lifecycle",0).getLong("lastTaskRemovedAt",0),"lastWindowError",c.getSharedPreferences("overlay_lifecycle",0).getString("lastWindowError",""));}
     private int cameraBodyAngle;
-    private int lastVisualScale=100;private String lastDisplayPack="";
+    private int lastVisualScale=100,lastViewportScale=100;private String lastDisplayPack="";
     private final Runnable resizeAction=this::applySettings;
     static void invalidatePet(){PetService service=current;if(service!=null&&service.pet!=null)service.pet.postInvalidateOnAnimation();}
     static void actionSizeChanged(PetView view){PetService service=current;if(service!=null&&service.pet==view){service.handler.removeCallbacks(service.resizeAction);service.handler.post(service.resizeAction);}}
@@ -539,14 +539,14 @@ public final class PetService extends Service {
     }
     private void applySettings() {
         if (pet == null) return;
-        int size = repository.size(); String mode = repository.edgeMode(); boolean snap = repository.snap();int visualScale=docked?100:pet.displayScale();String displayPack=pet.displayPack();
-        if (!displayPack.equals(lastDisplayPack)||visualScale!=lastVisualScale || size != lastSize || !mode.equals(lastEdgeMode) || snap != lastSnap || !repository.appearance().equals(lastAppearance)) {
-            boolean scaleChanged=visualScale!=lastVisualScale||!displayPack.equals(lastDisplayPack);lastVisualScale=visualScale;lastDisplayPack=displayPack;
+        int size = repository.size(); String mode = repository.edgeMode(); boolean snap = repository.snap();int visualScale=docked?100:pet.displayScale();String displayPack=pet.displayPack();int viewportScale=docked?100:pet.displayViewportScale();
+        if (!displayPack.equals(lastDisplayPack)||visualScale!=lastVisualScale||viewportScale!=lastViewportScale || size != lastSize || !mode.equals(lastEdgeMode) || snap != lastSnap || !repository.appearance().equals(lastAppearance)) {
+            boolean scaleChanged=visualScale!=lastVisualScale||viewportScale!=lastViewportScale||!displayPack.equals(lastDisplayPack);lastViewportScale=viewportScale;lastVisualScale=visualScale;lastDisplayPack=displayPack;
             int oldWidth=params.width,oldHeight=params.height;
             lastSize = size; lastAppearance = repository.appearance(); lastEdgeMode = mode; lastSnap = snap;
             if (docked && (!snap || "full".equals(mode))) expandDock();
             if (docked) dockGeometry();
-            else { bodySize(ActionScale.viewport(dp(size),visualScale),ActionScale.viewport(dp(pet.displayBodyHeight()),visualScale)); pet.dockMode("full", dockSide);if(scaleChanged){params.x=ActionScale.centeredOrigin(params.x,oldWidth,params.width);params.y=ActionScale.centeredOrigin(params.y,oldHeight,params.height);} }
+            else { bodySize(ActionScale.viewport(dp(size),viewportScale),ActionScale.viewport(dp(pet.displayBodyHeight()),viewportScale)); pet.dockMode("full", dockSide);if(scaleChanged){params.x=ActionScale.centeredOrigin(params.x,oldWidth,params.width);params.y=ActionScale.centeredOrigin(params.y,oldHeight,params.height);} }
             constrain(); update();
         }
         float opacity=touchOpacity();
