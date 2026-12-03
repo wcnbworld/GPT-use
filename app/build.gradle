@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 272
-        versionName '0.2.270-mail-reminders'
+        versionCode 273
+        versionName '0.2.271-desktop-bubbles'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

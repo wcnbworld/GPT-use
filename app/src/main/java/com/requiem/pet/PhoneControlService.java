@@ -98,6 +98,43 @@ public final class PhoneControlService extends AccessibilityService {
         ForegroundContext.Info cached=foregroundCache.current(SystemClock.uptimeMillis());
         return cached==null?ForegroundContext.unknown("unavailable"):cached;
     }
+    private volatile String launcherWindowPackage="",launcherWindowClass="";
+    static void confirmDesktop(android.content.Context context,java.util.function.Consumer<String> callback){
+        PhoneControlService service=current;
+        if(service==null){callback.accept("");return;}
+        long epoch=foregroundCache.epoch();
+        try{
+            service.foregroundReader.execute(()->{
+                String home="";
+                boolean desktop=false;
+                try{
+                    android.content.pm.ResolveInfo app=context.getPackageManager().resolveActivity(
+                        new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+                    if(app!=null&&app.activityInfo!=null)home=app.activityInfo.packageName;
+                    desktop=service.focusedHome(home);
+                }catch(RuntimeException ignored){}
+                String confirmed=desktop?home:"";
+                service.main.post(()->callback.accept(current==service&&epoch==foregroundCache.epoch()?confirmed:""));
+            });
+        }catch(java.util.concurrent.RejectedExecutionException unavailable){callback.accept("");}
+    }
+
+    private boolean focusedHome(String home){
+        if(home.isEmpty()||!launcherWindowPackage.isEmpty()&&!home.equals(launcherWindowPackage))return false;
+        AccessibilityNodeInfo root=null;
+        android.view.accessibility.AccessibilityWindowInfo window=null;
+        try{
+            root=identityRoot(this);
+            if(root==null||root.getPackageName()==null)return false;
+            window=root.getWindow();
+            return window!=null&&DesktopBubbleLayout.isHome(home,root.getPackageName().toString(),
+                window.isFocused(),window.isActive(),window.getType()==android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION,
+                launcherWindowClass+" "+root.getClassName()+" "+window.getTitle());
+        }finally{
+            if(window!=null)window.recycle();
+            if(root!=null)root.recycle();
+        }
+    }
     private final java.util.concurrent.atomic.AtomicLong passiveReads=new java.util.concurrent.atomic.AtomicLong(),passiveMillis=new java.util.concurrent.atomic.AtomicLong(),maxPassiveMillis=new java.util.concurrent.atomic.AtomicLong(),slowPassiveReads=new java.util.concurrent.atomic.AtomicLong(),windowScans=new java.util.concurrent.atomic.AtomicLong();
     private final android.util.LruCache<String,String> appLabels=new android.util.LruCache<>(128);
     static org.json.JSONObject foregroundPerformance(){
@@ -202,7 +239,7 @@ public final class PhoneControlService extends AccessibilityService {
         }catch(RuntimeException unavailable){nodeCacheMode="缓存切换不可用，使用系统默认";}
     }
     @Override protected void onServiceConnected(){current=this;try{screenshotEnabled=android.os.Build.VERSION.SDK_INT>=30&&(getServiceInfo().getCapabilities()&android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_TAKE_SCREENSHOT)!=0;}catch(RuntimeException unavailable){screenshotEnabled=false;}operationCache(false);lastStatus="无障碍服务已连接，手机操作与前台识别可用";foregroundCache.invalidate();refreshForegroundAsync();AiController.get(this).foregroundChanged();PetService.resumeWanted(this);}
-    @Override public boolean onUnbind(Intent intent){stop();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="无障碍服务暂未连接";}AiController.get(this).gameQuietWake();return super.onUnbind(intent);}
+    @Override public boolean onUnbind(Intent intent){stop();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="无障碍服务暂未连接";}PetService.desktopWallpaperHidden();AiController.get(this).gameQuietWake();return super.onUnbind(intent);}
     @Override public void onAccessibilityEvent(AccessibilityEvent event){
         if(event==null)return;
         int evType=event.getEventType();
@@ -221,15 +258,21 @@ public final class PhoneControlService extends AccessibilityService {
         }
         if(event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED){
             CharSequence pkg=event.getPackageName();
+            if(!evPkg.isEmpty()&&!evPkg.equals(getPackageName())){
+                launcherWindowPackage=evPkg;
+                CharSequence activity=event.getClassName();
+                launcherWindowClass=activity==null?"":activity.toString();
+            }
             if(!eventGate.acceptState(pkg==null?null:pkg.toString(),event.getWindowId(),SystemClock.uptimeMillis())){ignoredEvents.incrementAndGet();return;}
         }else eventGate.windowsChanged();
         acceptedEvents.incrementAndGet();
         foregroundCache.invalidate();
+        PetService.desktopForegroundChanged(evType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED?evPkg:"");
         // Bound bursts without postponing the read indefinitely. No event object is retained.
         if(!foregroundRefreshPending){foregroundRefreshPending=true;main.postDelayed(refreshForeground,250);}
     }
     @Override public void onInterrupt(){stop();}
-    @Override public void onDestroy(){stop();foregroundReader.shutdownNow();appLabels.evictAll();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="手机操作服务已停止";}super.onDestroy();}
+    @Override public void onDestroy(){stop();foregroundReader.shutdownNow();appLabels.evictAll();foregroundCache.invalidate();if(current==this){current=null;lastTarget="";seenApp="";seenLabel="";seenAt=0;lastStatus="手机操作服务已停止";PetService.desktopWallpaperHidden();}super.onDestroy();}
     static void noteOpenRequested(){lastCode="open_requested";lastAt=System.currentTimeMillis();lastStatus="已请求打开应用，请检查是否已显示";}
     static org.json.JSONObject diagnostics(android.content.Context context){
         PhoneControlService service=current;

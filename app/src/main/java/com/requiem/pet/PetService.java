@@ -126,6 +126,84 @@ public final class PetService extends Service {
     private int bubbleMeasuredAngle=-1;
     private WindowManager.LayoutParams bubbleParams;
     private SpeechBubbleDrawable bubbleBackground;
+    private String desktopBubbleHome="";
+    private long bubbleRevision,desktopProbe;
+    private boolean mailBubblePending;
+
+    static void desktopWallpaperHidden(){
+        PetService service=current;
+        if(service!=null&&!service.desktopBubbleHome.isEmpty())service.dismissDesktopBubble();
+    }
+
+    static void desktopForegroundChanged(String packageName){
+        PetService service=current;
+        if(service==null||service.desktopBubbleHome.isEmpty())return;
+        if(!packageName.isEmpty()&&!packageName.equals(service.getPackageName())&&!packageName.equals(service.desktopBubbleHome)){
+            service.dismissDesktopBubble();
+            return;
+        }
+        service.handler.removeCallbacks(service.verifyDesktopBubble);
+        service.handler.postDelayed(service.verifyDesktopBubble,120);
+    }
+
+    private void dismissDesktopBubble(){
+        if(stopBubbleAnnouncement!=null)stopBubbleAnnouncement.run();
+        removeBubble();
+    }
+
+    private final Runnable verifyDesktopBubble=()->checkDesktopBubble();
+    private void checkDesktopBubble(){
+        if(desktopBubbleHome.isEmpty())return;
+        if(!desktopCandidate()){dismissDesktopBubble();return;}
+        long ticket=++desktopProbe,revision=bubbleRevision;
+        handler.postDelayed(()->{
+            if(ticket==desktopProbe&&revision==bubbleRevision)dismissDesktopBubble();
+        },700);
+        PhoneControlService.confirmDesktop(this,home->{
+            if(ticket!=desktopProbe||revision!=bubbleRevision)return;
+            desktopProbe++;
+            if(!home.equals(desktopBubbleHome)||!desktopCandidate())dismissDesktopBubble();
+        });
+    }
+
+    private boolean desktopCandidate(){
+        return repository.desktopProactiveBubble()&&cameraBodyAngle==0&&PetWallpaperService.largeCharacterVisible()
+            &&!MainActivity.isForeground()&&!VoiceCaptureActivity.isActive()&&PhoneControlService.available();
+    }
+
+    private boolean automaticBubbleAllowed(){
+        return current==this&&screenOn&&!captureHidden&&!overlayWaiting&&repository.overlayActive&&!repository.quiet()
+            &&!chatWindow.isShowing()&&!togetherMenu&&!VoiceCaptureActivity.isActive()
+            &&!getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+
+    private void showAutomaticBubble(String text,boolean news,boolean speak,boolean gameAllowed,boolean waitForIdle,
+                                     java.util.function.Consumer<Boolean> finished){
+        long ticket=++bubbleRevision;
+        java.util.function.Consumer<String> present=home->{
+            if(ticket!=bubbleRevision||!automaticBubbleAllowed()||ai.gameQuietActive()&&!gameAllowed
+                ||news&&ai.newsPausedForGame()||waitForIdle&&(bubble!=null||ai.busy())){finished.accept(false);return;}
+            String desktop=desktopCandidate()?home:"";
+            showBubble(text,"",-1,true,desktop);
+            if(bubbleAdded){
+                if(desktop.isEmpty())PetRepository.replyPresence(this,bubbleWindow,true);
+                else PetWallpaperService.desktopReplying(true);
+                bubbleAutomatic=true;bubbleIsAutomaticNews=news;bubbleGameWatch=gameAllowed;
+                if(speak)stopBubbleAnnouncement=announcements.offer(text);
+            }
+            finished.accept(bubbleAdded);
+        };
+        if(!desktopCandidate()){present.accept("");return;}
+        boolean[] resolved={false};
+        java.util.function.Consumer<String> complete=home->{
+            if(resolved[0])return;
+            resolved[0]=true;
+            present.accept(home);
+        };
+        handler.postDelayed(()->complete.accept(""),600);
+        PhoneControlService.confirmDesktop(this,complete);
+    }
+
     private boolean bubbleAdded;
     private String bubbleSoundOwner="";
     private long bubbleTapSequence=-1;
@@ -167,8 +245,12 @@ public final class PetService extends Service {
                 MailReminders.Account account = mailReminders.account(provider);
                 if (!account.enabled()) continue;
                 checkDue |= mailReminders.due(provider);
-                if (account.pending() > 0 && quietBubbleNotice(provider.label + "有 " + account.pending() + " 封新邮件")) {
-                    mailReminders.delivered(provider, account);
+                if(account.pending()>0&&!mailBubblePending&&bubble==null&&automaticBubbleAllowed()&&!ai.gameQuietActive()&&!ai.busy()){
+                    mailBubblePending=true;
+                    showAutomaticBubble(provider.label+"有 "+account.pending()+" 封新邮件",false,false,false,true,shown->{
+                        mailBubblePending=false;
+                        if(shown)mailReminders.delivered(provider,account);
+                    });
                 }
             }
             if (!checkDue) return;
@@ -449,14 +531,13 @@ public final class PetService extends Service {
                 if (unlocked && !repository.quiet() && !chatWindow.isShowing()
                     && (!automatic||ai.automaticReplyAllowed(seenReply)) && (!newsReply||!ai.newsPausedForGame())) {
                     String reply=ai.latestReply();
-                    if(automatic||newsReply)showSpeechBubble(reply,"");
-                    else showReplyBubble(reply,true,!MainActivity.isForeground()&&!VoiceCaptureActivity.isActive());
-                    bubbleIsAutomaticNews=newsReply;
-                    if(newsReply&&bubbleAdded)stopBubbleAnnouncement=announcements.offer(reply);
-                    bubbleAutomatic=automatic;
-                    bubbleGameWatch=automatic&&ai.gameQuietActive()&&ai.automaticReplyAllowed(seenReply);
+                    if(automatic||newsReply){
+                        boolean gameAllowed=automatic&&ai.gameQuietActive()&&ai.automaticReplyAllowed(seenReply);
+                        showAutomaticBubble(reply,newsReply,newsReply,gameAllowed,false,shown->{});
+                    }else showReplyBubble(reply,true,!MainActivity.isForeground()&&!VoiceCaptureActivity.isActive());
                 }
             }
+            if(!desktopBubbleHome.isEmpty())checkDesktopBubble();
             if (repository.quiet() || !unlocked || bubbleIsAutomaticNews&&ai.newsPausedForGame()||ai.gameQuietActive()&&bubbleAutomatic&&!bubbleGameWatch) removeBubble();
             if (!unlocked) { PhotoResultsWindow.closeAll(); chatWindow.close(); gestures.cancel(); }
             long now = SystemClock.uptimeMillis();
@@ -496,7 +577,7 @@ public final class PetService extends Service {
     }
     private String visibleDockStage(){
         String stage="head".equals(repository.edgeMode())?dockStage:repository.edgeMode();
-        boolean replying=repository.replying();
+        boolean replying=repository.replying()&&desktopBubbleHome.isEmpty();
         boolean hasEdgeArtwork=replying&&"head".equals(stage)&&pet.hasDockArtwork(dockSide);
         return EdgeDock.displayedStage(stage,replying,hasEdgeArtwork);
     }
@@ -724,7 +805,7 @@ public final class PetService extends Service {
     static void notificationNotice(String text){
         PetService service=current;
         if(service!=null)service.handler.post(()->{
-            if(current==service&&service.screenOn&&!service.ai.gameQuietActive()&&!service.repository.quiet()&&!((KeyguardManager)service.getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()){service.showSpeechBubble(text,"");service.bubbleAutomatic=true;if(service.bubbleAdded)service.stopBubbleAnnouncement=service.announcements.offer(text);}
+            if(current==service)service.showAutomaticBubble(text,false,true,false,false,shown->{});
         });
     }
     static void timerNotice(String text) {
@@ -759,13 +840,17 @@ public final class PetService extends Service {
         if(bubbleAdded)PetRepository.replyPresence(this,bubbleWindow,true);
     }
     private void showBubble(String text,String soundOwner,long tapSequence,boolean keepDockStage) {
+        showBubble(text,soundOwner,tapSequence,keepDockStage,"");
+    }
+    private void showBubble(String text,String soundOwner,long tapSequence,boolean keepDockStage,String desktopHome) {
         partialBubble=false;
         // Replacing or closing a bubble keeps the current reveal stage.
         removeBubble();
         bubbleSoundOwner=soundOwner;
         bubbleTapSequence=tapSequence;
         if (current != this || params == null || text.isEmpty() || !Settings.canDrawOverlays(this)) { return; }
-        if(docked){
+        desktopBubbleHome=desktopHome;
+        if(docked&&desktopHome.isEmpty()){
             String current="head".equals(repository.edgeMode())?dockStage:repository.edgeMode();
             String needed=EdgeDock.bubbleStage(current,keepDockStage);
             if(!needed.equals(current)){if("half".equals(needed))advanceDock();else expandDock();}
@@ -776,8 +861,17 @@ public final class PetService extends Service {
         bubbleMeasuredAngle=-1;
         bubble.interaction = touching -> {handler.removeCallbacks(advanceBubble);if(!touching)handler.postDelayed(advanceBubble,ai.settings.bubbleSeconds()*1000L);};
         layoutBubbleText(text);
-        bubbleBackground = new SpeechBubbleDrawable(getResources().getDisplayMetrics().density);
-        bubble.setBackground(bubbleBackground);
+        if(desktopHome.isEmpty()){
+            bubbleBackground = new SpeechBubbleDrawable(getResources().getDisplayMetrics().density);
+            bubble.setBackground(bubbleBackground);
+        }else{
+            android.graphics.drawable.GradientDrawable rounded=new android.graphics.drawable.GradientDrawable();
+            rounded.setColor(PetTheme.PANEL);
+            rounded.setStroke(dp(1),PetTheme.LINE);
+            rounded.setCornerRadius(dp(12));
+            bubble.setBackground(rounded);
+            bubble.centerShortText();
+        }
         bubble.setPadding(dp(12), dp(10), dp(12), dp(18));
         bubble.setOnClickListener(view -> {
             if(view!=bubble)return;
@@ -801,7 +895,7 @@ public final class PetService extends Service {
             // addView attaches asynchronously: set the initial coordinates before adding the window.
             positionBubble();
             windows.addView(bubbleWindow, bubbleParams); bubbleAdded = true;
-            if(text.equals(ai.latestReply())){
+            if(desktopHome.isEmpty()&&text.equals(ai.latestReply())){
                 org.json.JSONArray offers=ai.phoneSuggestionsFor(text);
                 if(offers!=null)for(int i=0;i<Math.min(2,offers.length());i++){org.json.JSONObject offer=offers.optJSONObject(i);if(offer==null)continue;String token=offer.optString("id");
                     shownBubble.addAction(offer.optString("label"),()->ai.acceptPhoneSuggestion(this,token,(reply,error)->showBubble(error.isEmpty()?reply:error)));
@@ -816,6 +910,11 @@ public final class PetService extends Service {
     private void positionBubbleInternal() {
         if (bubble == null || bubbleParams == null || params == null) return;
         android.graphics.Point size = screenSize();
+        if(!desktopBubbleHome.isEmpty()){
+            positionDesktopBubble(size.x,size.y);
+            updateCaptureMasks();
+            return;
+        }
         if(chatTop>0)size.y=Math.min(size.y,chatTop);
         boolean swap=PetRotation.swaps(cameraBodyAngle);
         int availableWidth=swap?size.y:size.x,availableHeight=swap?size.x:size.y;
@@ -838,6 +937,26 @@ public final class PetService extends Service {
         if(bubbleAdded&&bubbleWindow.isAttachedToWindow())windows.updateViewLayout(bubbleWindow,bubbleParams);
         updateCaptureMasks();
     }
+    private void positionDesktopBubble(int width,int height){
+        int left=0,right=0,bottom=0;
+        if(Build.VERSION.SDK_INT>=30){
+            android.graphics.Insets safe=windows.getCurrentWindowMetrics().getWindowInsets()
+                .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            left=safe.left;right=safe.right;bottom=safe.bottom;
+        }
+        DesktopBubbleLayout.Frame frame=DesktopBubbleLayout.frame(width,height,left,right,bottom);
+        boolean changed=bubbleParams.width!=frame.width()||bubbleParams.height!=frame.height()
+            ||bubbleParams.x!=frame.x()||bubbleParams.y!=frame.y();
+        bubbleParams.width=frame.width();bubbleParams.height=frame.height();
+        bubbleParams.x=frame.x();bubbleParams.y=frame.y();
+        android.widget.FrameLayout.LayoutParams params=(android.widget.FrameLayout.LayoutParams)bubble.getLayoutParams();
+        if(params.width!=frame.width()||params.height!=frame.height()){
+            params.width=frame.width();params.height=frame.height();bubble.setLayoutParams(params);
+            bubble.limitHeight(frame.height());
+            bubble.setPadding(dp(12),dp(10),dp(12),dp(10));
+        }
+        if(changed&&bubbleAdded&&bubbleWindow.isAttachedToWindow())windows.updateViewLayout(bubbleWindow,bubbleParams);
+    }
     private void updateCaptureMasks() {
         java.util.ArrayList<Integer> bounds = new java.util.ArrayList<>();
         for (View view : new View[] { petWindow==null?null:petWindow.captureView(), bubbleWindow }) {
@@ -852,6 +971,10 @@ public final class PetService extends Service {
         captureMasks = result;
     }
     private void removeBubble() {
+        bubbleRevision++;
+        if(!desktopBubbleHome.isEmpty())PetWallpaperService.desktopReplying(false);
+        desktopBubbleHome="";
+        handler.removeCallbacks(verifyDesktopBubble);
         if(bubbleWindow!=null)PetRepository.replyPresence(this,bubbleWindow,false);
         stopBubbleSpeech();
         continuedBubbleSpeech=null;

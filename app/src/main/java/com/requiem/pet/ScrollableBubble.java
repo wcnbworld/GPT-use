@@ -7,6 +7,7 @@ final class ScrollableBubble extends ScrollView {
  private final TextView text;private final LinearLayout body;private final BubbleTouch touch=new BubbleTouch();private final int slop;private int maxHeight=160;
  Consumer<Boolean> interaction;
  ScrollableBubble(Context context){super(context);text=new TextView(context);text.setTextSize(14);text.setSingleLine(false);text.setMaxLines(Integer.MAX_VALUE);text.setEllipsize(null);text.setHorizontallyScrolling(false);text.setTextColor(PetTheme.INK);text.setClickable(false);text.setFocusable(false);body=new LinearLayout(context);body.setOrientation(LinearLayout.VERTICAL);body.addView(text);addView(body,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));setFillViewport(false);setVerticalScrollBarEnabled(true);slop=ViewConfiguration.get(context).getScaledTouchSlop();}
+ void centerShortText(){setFillViewport(true);body.setGravity(Gravity.CENTER_VERTICAL);}
  void addAction(String title,Runnable action){Button button=new Button(getContext());button.setText(title);button.setTextSize(14);button.setOnClickListener(view->action.run());body.addView(button,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));}
  void setText(String value){text.setText(value);scrollTo(0,0);}
  void updateText(String value){int previous=getScrollY();boolean follow=body.getHeight()-previous-getHeight()<24;text.setText(value);post(()->scrollTo(0,follow?Math.max(0,body.getHeight()-getHeight()):previous));}
