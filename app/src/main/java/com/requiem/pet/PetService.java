@@ -870,7 +870,7 @@ public final class PetService extends Service {
             rounded.setStroke(dp(1),PetTheme.LINE);
             rounded.setCornerRadius(dp(12));
             bubble.setBackground(rounded);
-            bubble.centerShortText();
+            bubble.useFixedViewport();
         }
         bubble.setPadding(dp(12), dp(10), dp(12), dp(18));
         bubble.setOnClickListener(view -> {
