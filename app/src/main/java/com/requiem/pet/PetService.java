@@ -41,7 +41,8 @@ public final class PetService extends Service {
     private boolean lastGameQuiet,gameDockRestore,bubbleAutomatic,bubbleGameWatch;
     private int gameOriginalX,gameOriginalY;
     static void batterySettingsChanged(){PetService service=current;if(service!=null)service.handler.post(()->{if(service.battery!=null)service.battery.settingsChanged();});}
-    static boolean batteryNotice(String text){PetService service=current;if(service==null||Looper.myLooper()!=Looper.getMainLooper()||service.pet==null||!service.pet.isAttachedToWindow()||service.pet.getVisibility()!=View.VISIBLE||service.captureHidden||service.overlayWaiting||service.ai.gameQuietActive()||!service.screenOn||service.repository.quiet()||service.ai.busy()||service.chatWindow.isShowing()||service.bubble!=null||service.getSystemService(KeyguardManager.class).isKeyguardLocked())return false;service.showSpeechBubble(text,"");service.bubbleAutomatic=true;return service.bubble!=null;}
+    static boolean batteryNotice(String text){return quietBubbleNotice(text);}
+    private static boolean quietBubbleNotice(String text){PetService service=current;if(service==null||Looper.myLooper()!=Looper.getMainLooper()||service.pet==null||!service.pet.isAttachedToWindow()||service.pet.getVisibility()!=View.VISIBLE||service.captureHidden||service.overlayWaiting||service.ai.gameQuietActive()||!service.screenOn||service.repository.quiet()||service.ai.busy()||service.chatWindow.isShowing()||service.bubble!=null||service.getSystemService(KeyguardManager.class).isKeyguardLocked())return false;service.showSpeechBubble(text,"");service.bubbleAutomatic=true;return service.bubbleAdded;}
     private void gameQuietPresentation(){
         boolean active=ai.gameQuietActive();
         if(active!=lastGameQuiet){
@@ -155,8 +156,37 @@ public final class PetService extends Service {
         });
     }
 
+    private MailReminders mailReminders;
+    private boolean checkingMail;
+    private final Runnable mailTick = new Runnable() {
+        @Override public void run() {
+            handler.postDelayed(this,30_000);
+            if (checkingMail || mailReminders == null || !repository.overlayActive) return;
+            boolean checkDue = false;
+            for (MailReminders.Provider provider : MailReminders.Provider.values()) {
+                MailReminders.Account account = mailReminders.account(provider);
+                if (!account.enabled()) continue;
+                checkDue |= mailReminders.due(provider);
+                if (account.pending() > 0 && quietBubbleNotice(provider.label + "有 " + account.pending() + " 封新邮件")) {
+                    mailReminders.delivered(provider, account);
+                }
+            }
+            if (!checkDue) return;
+            checkingMail = true;
+            MailReminders.IO.execute(() -> {
+                try {
+                    for (MailReminders.Provider provider : MailReminders.Provider.values()) mailReminders.check(provider,false);
+                } finally {
+                    handler.post(() -> checkingMail = false);
+                }
+            });
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate(); current=this;repository = PetRepository.get(this); ai = AiController.get(this); seenReply = ai.latestAt();
+        mailReminders = new MailReminders(this);
+        handler.post(mailTick);
         if(Build.VERSION.SDK_INT>=31)try{maximumTouchOpacity=getSystemService(android.hardware.input.InputManager.class).getMaximumObscuringOpacityForTouch();}catch(RuntimeException unavailable){maximumTouchOpacity=0.8f;}
         if(repository.focusRunning())repository.focus("cancel",0);
         screenOn=((PowerManager)getSystemService(POWER_SERVICE)).isInteractive();

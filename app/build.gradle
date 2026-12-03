@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 271
-        versionName '0.2.269-api-schemes'
+        versionCode 272
+        versionName '0.2.270-mail-reminders'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

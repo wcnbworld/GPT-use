@@ -917,6 +917,7 @@ public final class MainActivity extends Activity {
         });}
         @JavascriptInterface public void purchaseConfigure(boolean enabled){runOnUiThread(()->{ai.configurePurchases(enabled);push();});}
         @JavascriptInterface public String notificationConfigure(String payload){try{NotificationForwarder.configure(MainActivity.this,new JSONObject(payload));runOnUiThread(MainActivity.this::push);return "";}catch(Exception invalid){return invalid.getMessage()==null?"通知设置保存失败":invalid.getMessage();}}
+        @JavascriptInterface public void mailReminderOpen(){runOnUiThread(()->startActivity(new Intent(MainActivity.this,MailReminderActivity.class)));}
         @JavascriptInterface public void notificationAccess(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}catch(RuntimeException unavailable){report("请在系统设置搜索通知使用权，允许桌宠软件");}});}
         @JavascriptInterface public String outsideConfigure(int seconds){try{ai.configureOutside(seconds);runOnUiThread(MainActivity.this::push);return "";}catch(IllegalArgumentException failure){return failure.getMessage();}}
         @JavascriptInterface public String autoWatchCopyDiagnostics(){try{android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("自动一起看诊断",ai.autoWatchDiagnosticText()));return "";}catch(RuntimeException failure){return "复制失败，请直接查看诊断文字";}}

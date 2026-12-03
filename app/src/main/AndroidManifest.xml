@@ -40,6 +40,7 @@
         <intent><action android:name="android.intent.action.SHOW_TIMERS" /></intent>
     </queries>
     <application android:name=".PetApplication" android:label="桌宠软件" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/PetGreenTheme" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">
+        <activity android:name=".MailReminderActivity" android:exported="false" />
         <activity android:name=".FullBackupActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".FullBackupRestartActivity" android:exported="false" android:process=":backup_restart" android:excludeFromRecents="true" android:taskAffinity="com.requiem.pet.backup" />
         <activity android:name=".MainActivity" android:exported="true">

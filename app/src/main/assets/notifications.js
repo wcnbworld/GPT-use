@@ -29,3 +29,8 @@ $('notification-form').addEventListener('submit',event=>{
   const error=Native.notificationConfigure(JSON.stringify(config));if(error){showToast(error);return;}refresh();showToast('通知转告设置已保存');
 });
 window.renderNotifications(state?.notificationForwarding,state?.phoneControl?.apps);
+
+$('mail-reminder-open').addEventListener('click',()=>{
+  if(nativeMode&&typeof Native.mailReminderOpen==='function')Native.mailReminderOpen();
+  else showToast('请在安卓桌宠中设置邮件提醒');
+});
