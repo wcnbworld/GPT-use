@@ -50,7 +50,7 @@ function mutate(kind, ...args) {
   const now = Date.now();
   if (kind === 'interact') PetModel.interact(browserState, args[0], now);
   if (kind === 'focus') PetModel.focus(browserState, args[0], args[1], now);
-  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName', 'wallpaperAutonomy', 'wallpaperAction'].includes(args[0]) ? args[1] : ['size', 'opacity', 'wallpaperPetSize'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
+  if (kind === 'setting') browserState[args[0]] = ['edgeMode', 'appearance', 'petName', 'wallpaperAutonomy', 'wallpaperAction', 'wallpaperMode'].includes(args[0]) ? args[1] : ['size', 'opacity', 'wallpaperPetSize'].includes(args[0]) ? Number(args[1]) : args[1] === 'true';
   if(kind==='playAction') { browserState.appearance=args[0]; playBrowserAction(args[1]); }
   if (kind === 'overlay') {
     PetModel.tick(browserState, now); browserState.lastTick = now;
@@ -175,7 +175,7 @@ function render() {
   for (const el of document.querySelectorAll('[data-setting]')) {
     if(el.dataset.setting==='wallpaperAction')continue;
     const value = state[el.dataset.setting]??(['naturalBlink','desktopProactiveBubble'].includes(el.dataset.setting)?true:undefined);
-    if (el.matches('input,select')) { if (document.activeElement !== el) el.value = value ?? (el.dataset.setting==='wallpaperPetSize'?100:el.dataset.setting==='wallpaperAutonomy'?'balanced':''); }
+    if (el.matches('input,select')) { if (document.activeElement !== el) el.value = value ?? (el.dataset.setting==='wallpaperPetSize'?100:el.dataset.setting==='wallpaperAutonomy'?'balanced':el.dataset.setting==='wallpaperMode'?'sprite':''); }
     else el.setAttribute('aria-checked', String(value));
   }
   libraryPack=state.appearance||'q';

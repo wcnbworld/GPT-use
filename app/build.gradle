@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 274
-        versionName '0.2.272-desktop-bubble-height'
+        versionCode 275
+        versionName '0.2.273-wallpaper-live2d'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

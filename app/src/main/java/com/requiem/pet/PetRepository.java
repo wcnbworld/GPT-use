@@ -277,10 +277,11 @@ public final class PetRepository {
                 .put("overlayPermission", permission).put("native", true).put("journal", journal)
                 .put("size", prefs.getInt("size", 128)).put("opacity", prefs.getInt("opacity", 100))
                 .put("touchThrough",touchThrough()).put("petName",petName()).put("appearance", appearance()).put("edgeMode", edgeMode()).put("snap", prefs.getBoolean("snap", true)).put("wander", prefs.getBoolean("wander", false))
-                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("naturalBlink",naturalBlink()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPetSize", prefs.getInt("wallpaperPetSize", prefs.getInt("desktopLargePetSize",100))).put("wallpaperPetX",prefs.getInt("wallpaperPetX",50)).put("wallpaperPetY",prefs.getInt("wallpaperPetY",54)).put("wallpaperAction",wallpaperAction()).put("wallpaperAutonomy",prefs.getString("wallpaperAutonomy","balanced")).put("desktopProactiveBubble",desktopProactiveBubble()).put("wallpaperBackground", PetWallpaperService.backgroundFile(widgetContext).isFile());
+                .put("quiet", prefs.getBoolean("quiet", false)).put("reduceMotion", prefs.getBoolean("reduceMotion", false)).put("liveEffects", liveEffects()).put("eyeTracking", eyeTracking()).put("naturalBlink",naturalBlink()).put("expressionOverlay", expressionOverlay()).put("audioLipSync", audioLipSync()).put("wallpaperPetSize", prefs.getInt("wallpaperPetSize", prefs.getInt("desktopLargePetSize",100))).put("wallpaperPetX",prefs.getInt("wallpaperPetX",50)).put("wallpaperPetY",prefs.getInt("wallpaperPetY",54)).put("wallpaperAction",wallpaperAction()).put("wallpaperAutonomy",prefs.getString("wallpaperAutonomy","balanced")).put("wallpaperMode",wallpaperMode()).put("desktopProactiveBubble",desktopProactiveBubble()).put("wallpaperBackground", PetWallpaperService.backgroundFile(widgetContext).isFile());
         } catch (Exception ignored) { return new JSONObject(); }
     }
     String wallpaperAction(){return prefs.getString("wallpaperAction_"+appearance(),"auto");}
+    String wallpaperMode(){return "live2d".equals(prefs.getString("wallpaperMode","sprite"))?"live2d":"sprite";}
     private String requireWallpaperAction(String id){if(!"auto".equals(id)&&!WallpaperActionPlayer.allowed(catalog.items(appearance()),new FrameStore(widgetContext).counts(appearance()),id))throw new IllegalArgumentException("请选择已导入的原地动作");return id;}
     public synchronized void wallpaperLayout(int x,int y,int size){
         if(!prefs.edit().putInt("wallpaperPetX",WallpaperLayout.percent(x)).putInt("wallpaperPetY",WallpaperLayout.percent(y)).putInt("wallpaperPetSize",WallpaperLayout.size(size)).commit())throw new IllegalArgumentException("布局保存失败");
@@ -300,6 +301,7 @@ public final class PetRepository {
             case "wallpaperPetX": case "wallpaperPetY": editor.putInt(key,WallpaperLayout.percent(Integer.parseInt(value)));break;
             case "wallpaperAction": editor.putString("wallpaperAction_"+appearance(),requireWallpaperAction(value));break;
             case "wallpaperAutonomy": editor.putString(key,Arrays.asList("quiet","balanced","lively").contains(value)?value:"balanced");break;
+            case "wallpaperMode": editor.putString(key,"live2d".equals(value)?"live2d":"sprite");break;
             case "wallpaperPetSize": editor.putInt(key, Math.max(50, Math.min(150, Integer.parseInt(value)))); break;
             case "edgeMode": editor.putString(key, EdgeDock.mode(value)); break;
             case "desktopProactiveBubble": case "touchThrough": case "snap": case "wander": case "quiet": case "reduceMotion": case "liveEffects": case "eyeTracking": case "naturalBlink": case "expressionOverlay": case "audioLipSync": editor.putBoolean(key, "true".equals(value)); break;
