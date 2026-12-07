@@ -27,9 +27,8 @@ public final class PetWallpaperService extends WallpaperService {
     static File backgroundFile(Context context) { return new File(context.getFilesDir(),"wallpaper_other_bg.jpg"); }
     static String testAction(String pack,String id){
         PetEngine engine=activeEngine;if(engine==null)return "请先启用桌宠动态壁纸";
-        if("live2d".equals(engine.repository.wallpaperMode()))return "原有动作测试需要切回原有大形象";
         if(!pack.equals(engine.repository.appearance())||!WallpaperActionPlayer.allowed(engine.repository.catalog().items(pack),engine.frames.counts(pack),id))return "动作不存在或没有导入素材";
-        engine.handler.post(()->{if(!engine.destroyed&&!"live2d".equals(engine.repository.wallpaperMode())&&pack.equals(engine.repository.appearance())){engine.player.test(engine.repository.catalog().items(pack),engine.frames.counts(pack),id,SystemClock.uptimeMillis());engine.kick();}});return "";
+        engine.handler.post(()->{if(!engine.destroyed&&pack.equals(engine.repository.appearance())){engine.player.test(engine.repository.catalog().items(pack),engine.frames.counts(pack),id,SystemClock.uptimeMillis());engine.kick();}});return "";
     }
     static void stopTest(){PetEngine engine=activeEngine;if(engine!=null)engine.handler.post(()->{engine.player.stopTest();engine.kick();});}
     static void changed() { for(Runnable refresh:refreshers)refresh.run(); }
@@ -66,11 +65,10 @@ public final class PetWallpaperService extends WallpaperService {
         private final WallpaperFrameSchedule frameSchedule=new WallpaperFrameSchedule();
         private final Choreographer.FrameCallback loop=time->{frameSchedule.consumed();draw();};
         private final SharedPreferences settings=getSharedPreferences("requiem",MODE_PRIVATE);
-        private final Runnable refresh=()->handler.post(()->{if(!this.destroyed){reloadBackground();syncCharacterMode();kick();}});
+        private final Runnable refresh=()->handler.post(()->{if(!this.destroyed){reloadBackground();kick();}});
         private PetView actionView;
         private WallpaperIdleView idleView;
-        private volatile WallpaperLive2dRenderer live2dRenderer;
-        private boolean live2dRequested;
+        private WallpaperLive2dRenderer live2dRenderer;
         private Bitmap background;
         private long backgroundStamp=Long.MIN_VALUE,backgroundGeneration,countsRevision=-1;
         private String countsPack="";
@@ -78,10 +76,7 @@ public final class PetWallpaperService extends WallpaperService {
         private boolean visible,destroyed,imported,headDown,bodyDown,footDown,gestureCanceled,surfaceReady;
         private boolean hardwareCanvas=true,desktopReply;
         private long renderedFrames,totalDrawNanos,maxDrawNanos,slowFrames,hardwareFrames,softwareFrames,touchEvents,drawErrors,postErrors,hardwareFallbacks;
-        JSONObject performance(){
-            WallpaperLive2dRenderer renderer=live2dRenderer;
-            boolean live=renderer!=null&&renderer.ready();
-            return JsonData.object("active",visible,"preview",isPreview(),"frames",renderedFrames,"averageDrawMs",renderedFrames==0?0:totalDrawNanos/1000000.0/renderedFrames,"maxDrawMs",maxDrawNanos/1000000.0,"framesOver32Ms",slowFrames,"hardwareFrames",hardwareFrames,"softwareFrames",softwareFrames,"touchEvents",touchEvents,"drawErrors",drawErrors,"postErrors",postErrors,"hardwareFallbacks",hardwareFallbacks,"surfaceReady",surfaceReady,"wallpaperMode",live?"live2d":"sprite","action",live?renderer.currentAction():player.action(),"linkedToSmall",!live&&linked(),"autonomy",settings.getString("wallpaperAutonomy","balanced"));}
+        JSONObject performance(){return JsonData.object("active",visible,"preview",isPreview(),"frames",renderedFrames,"averageDrawMs",renderedFrames==0?0:totalDrawNanos/1000000.0/renderedFrames,"maxDrawMs",maxDrawNanos/1000000.0,"framesOver32Ms",slowFrames,"hardwareFrames",hardwareFrames,"softwareFrames",softwareFrames,"touchEvents",touchEvents,"drawErrors",drawErrors,"postErrors",postErrors,"hardwareFallbacks",hardwareFallbacks,"surfaceReady",surfaceReady,"wallpaperMode",live2dMode()?"live2d":"sprite","action",live2dMode()?live2dRenderer.currentAction():player.action(),"linkedToSmall",linked(),"autonomy",settings.getString("wallpaperAutonomy","balanced"));}
         private int width,height;
         private float transformScale=1f,translateX,translateY,downX,downY;
         private long downAt,trackingUntil,lastTouchUpAt=-10000;
@@ -91,36 +86,11 @@ public final class PetWallpaperService extends WallpaperService {
             actionView=new PetView(PetWallpaperService.this,frames);
             actionView.wallpaperHost(this::kick);actionView.wallpaperPlayer(player);
             idleView=new WallpaperIdleView(PetWallpaperService.this);
-            syncCharacterMode();
+            live2dRenderer=new WallpaperLive2dRenderer(PetWallpaperService.this);
             refreshers.add(refresh);if(!isPreview())activeEngine=this;
         }
         private boolean replying(){return desktopReply||repository.replying();}
-        private boolean live2dMode(){
-            WallpaperLive2dRenderer renderer=live2dRenderer;
-            return renderer!=null&&renderer.ready();
-        }
-        private void syncCharacterMode(){
-            boolean requested="live2d".equals(repository.wallpaperMode());
-            if(requested==live2dRequested)return;
-            live2dRequested=requested;
-            headDown=false;bodyDown=false;footDown=false;gestureCanceled=true;
-            imported=false;
-            trackingUntil=0;
-            if(requested){
-                player.stopTest();
-                idleView.resetGaze();
-                actionView.resetBlink();
-                WallpaperLive2dRenderer renderer=new WallpaperLive2dRenderer(PetWallpaperService.this);
-                if(renderer.ready()){
-                    live2dRenderer=renderer;
-                    if(visible)renderer.onVisible(SystemClock.uptimeMillis(),replying());
-                }else renderer.release();
-            }else{
-                WallpaperLive2dRenderer renderer=live2dRenderer;
-                live2dRenderer=null;
-                if(renderer!=null)renderer.release();
-            }
-        }
+        private boolean live2dMode(){return "live2d".equals(settings.getString("wallpaperMode","sprite"))&&live2dRenderer!=null&&live2dRenderer.ready();}
         private void kick(){requestFrame(0);}
         private void requestFrame(long delay){
             if(visible&&surfaceReady&&!destroyed&&frameSchedule.request(SystemClock.uptimeMillis(),delay)){
@@ -134,7 +104,7 @@ public final class PetWallpaperService extends WallpaperService {
             visible=shown;repository.wallpaperVisible(this,shown&&surfaceReady);
             stopFrames();
             if(!shown&&activeEngine==this)PetService.desktopWallpaperHidden();
-            if(shown){syncCharacterMode();reloadBackground();if(live2dRenderer!=null)live2dRenderer.onVisible(SystemClock.uptimeMillis(),replying());kick();}else{headDown=false;bodyDown=false;footDown=false;gestureCanceled=true;idleView.resetGaze();actionView.resetBlink();if(live2dRenderer!=null)live2dRenderer.onHidden(SystemClock.uptimeMillis());}
+            if(shown){reloadBackground();if(live2dRenderer!=null)live2dRenderer.onVisible(SystemClock.uptimeMillis(),replying());kick();}else{headDown=false;bodyDown=false;footDown=false;gestureCanceled=true;idleView.resetGaze();actionView.resetBlink();if(live2dRenderer!=null)live2dRenderer.onHidden(SystemClock.uptimeMillis());}
         }
         @Override public void onSurfaceChanged(SurfaceHolder holder,int format,int w,int h){super.onSurfaceChanged(holder,format,w,h);width=w;height=h;kick();}
         @Override public void onSurfaceRedrawNeeded(SurfaceHolder holder){kick();}
@@ -179,33 +149,31 @@ public final class PetWallpaperService extends WallpaperService {
                     destination.set((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2);
                     canvas.drawBitmap(background,null,destination,paint);
                 }
+                String pack=repository.appearance();long revision=frames.revision();
+                if(revision!=countsRevision||!pack.equals(countsPack)){counts=frames.counts(pack);countsRevision=revision;countsPack=pack;}
+                player.update(repository.catalog().items(pack),counts,repository.action(),repository.actionSequence(),linked(),replying(),settings.getString("wallpaperAutonomy","balanced"),SystemClock.uptimeMillis(),repository.wallpaperAction());
+                String action=player.action();
+                imported=!WallpaperActionPlayer.BUILTIN_IDLE.equals(action)&&(counts.optInt(action)>0||counts.optInt("idle")>0&&"idle".equals(WallpaperActionPlayer.role(repository.catalog().item(pack,"idle"))));
                 int percent=settings.getInt("wallpaperPetSize",settings.getInt("desktopLargePetSize",100));
                 percent=Math.max(50,Math.min(150,percent));
                 if(live2dMode()){
                     live2dRenderer.setLayout(settings.getInt("wallpaperPetX",50),settings.getInt("wallpaperPetY",54),percent);
                     live2dRenderer.draw(canvas,width,height,repository,replying(),settings.getString("wallpaperAutonomy","balanced"));
-                }else{
-                    String pack=repository.appearance();long revision=frames.revision();
-                    if(revision!=countsRevision||!pack.equals(countsPack)){counts=frames.counts(pack);countsRevision=revision;countsPack=pack;}
-                    player.update(repository.catalog().items(pack),counts,repository.action(),repository.actionSequence(),linked(),replying(),settings.getString("wallpaperAutonomy","balanced"),SystemClock.uptimeMillis(),repository.wallpaperAction());
-                    String action=player.action();
-                    imported=!WallpaperActionPlayer.BUILTIN_IDLE.equals(action)&&(counts.optInt(action)>0||counts.optInt("idle")>0&&"idle".equals(WallpaperActionPlayer.role(repository.catalog().item(pack,"idle"))));
-                    if(imported){
-                        float density=getResources().getDisplayMetrics().density;
-                        float baseW=repository.size()*density,baseH=repository.bodyHeight()*density;
-                        int logicalW=Math.max(1,Math.round(baseW*2.2f)),logicalH=Math.max(1,Math.round(baseH*2.2f));
-                        if(actionView.getWidth()!=logicalW||actionView.getHeight()!=logicalH){
-                            actionView.windowViewport(logicalW,logicalH,OverlayCrop.of(logicalW,logicalH,0,0,logicalW,logicalH));
-                            actionView.layout(0,0,logicalW,logicalH);
-                        }
-                        transformScale=Math.min(width*.72f/(actionView.alignedMaterial()?baseH*384f/432f:baseW),height*.42f/baseH)*percent/100f;
-                        float centerX=WallpaperLayout.position(width,settings.getInt("wallpaperPetX",50));
-                        float centerY=WallpaperLayout.position(height,settings.getInt("wallpaperPetY",54));
-                        translateX=centerX-logicalW*transformScale*.5f;translateY=centerY-logicalH*transformScale*.5f;
-                        int save=canvas.save();canvas.translate(translateX,translateY);canvas.scale(transformScale,transformScale);actionView.draw(canvas);canvas.restoreToCount(save);
-                    }else{
-                        idleView.scale(percent);idleView.position(settings.getInt("wallpaperPetX",50),settings.getInt("wallpaperPetY",54));if(idleView.getWidth()!=width||idleView.getHeight()!=height)idleView.layout(0,0,width,height);idleView.draw(canvas);
+                }else if(imported){
+                    float density=getResources().getDisplayMetrics().density;
+                    float baseW=repository.size()*density,baseH=repository.bodyHeight()*density;
+                    int logicalW=Math.max(1,Math.round(baseW*2.2f)),logicalH=Math.max(1,Math.round(baseH*2.2f));
+                    if(actionView.getWidth()!=logicalW||actionView.getHeight()!=logicalH){
+                        actionView.windowViewport(logicalW,logicalH,OverlayCrop.of(logicalW,logicalH,0,0,logicalW,logicalH));
+                        actionView.layout(0,0,logicalW,logicalH);
                     }
+                    transformScale=Math.min(width*.72f/(actionView.alignedMaterial()?baseH*384f/432f:baseW),height*.42f/baseH)*percent/100f;
+                    float centerX=WallpaperLayout.position(width,settings.getInt("wallpaperPetX",50));
+                    float centerY=WallpaperLayout.position(height,settings.getInt("wallpaperPetY",54));
+                    translateX=centerX-logicalW*transformScale*.5f;translateY=centerY-logicalH*transformScale*.5f;
+                    int save=canvas.save();canvas.translate(translateX,translateY);canvas.scale(transformScale,transformScale);actionView.draw(canvas);canvas.restoreToCount(save);
+                }else{
+                    idleView.scale(percent);idleView.position(settings.getInt("wallpaperPetX",50),settings.getInt("wallpaperPetY",54));if(idleView.getWidth()!=width||idleView.getHeight()!=height)idleView.layout(0,0,width,height);idleView.draw(canvas);
                 }
             }catch(RuntimeException ignored){drawErrors++;}
             finally{
@@ -217,13 +185,8 @@ public final class PetWallpaperService extends WallpaperService {
             if(visible&&surfaceReady&&!destroyed){
                 long now=SystemClock.uptimeMillis();
                 boolean following=now<trackingUntil||replying();
-                if(live2dMode()){
-                    long delay=live2dRenderer.recommendedDelayMs(repository.reduceMotion(),replying());
-                    requestFrame(following&&!repository.reduceMotion()?0:delay);
-                }else{
-                    long delay=Math.min(imported?actionView.wallpaperFrameDelay():160,imported?actionView.blinkDelay(now):idleView.blinkDelay(now));
-                    requestFrame(following?0:Math.max(16,Math.min(160,delay)));
-                }
+                long delay=live2dMode()?live2dRenderer.recommendedDelayMs(repository.reduceMotion(),replying()):(following?0:Math.min(imported?actionView.wallpaperFrameDelay():160,imported?actionView.blinkDelay(now):idleView.blinkDelay(now)));
+                requestFrame(following?0:Math.max(16,Math.min(160,delay)));
             }
         }
         private boolean linked(){return repository.overlayActive&&repository.dockSide()<0;}

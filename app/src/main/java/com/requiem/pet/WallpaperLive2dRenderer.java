@@ -204,7 +204,6 @@ final class WallpaperLive2dRenderer {
             // Away >= 3 minutes: welcome back greeting!
             triggerAction(random.nextInt(100) < 80 ? "wave" : "bow", nowMs, 3400L);
         }
-        hiddenAtMs = 0L;
         if (nextAutoMs <= nowMs) nextAutoMs = nowMs + 14_000L;
     }
 
@@ -520,8 +519,8 @@ final class WallpaperLive2dRenderer {
                 tgHeadZ = (float) Math.sin(at * 2.6) * 8.5f;
                 tgBodySquish = 0.025f + p * 0.02f;
                 tgRootY = 2.5f + p * 2.5f;
-                tgArmL = 14f + p * 8f;
-                tgArmR = -14f - p * 8f;
+                tgArmL = -2f + breath * 1.8f;
+                tgArmR = 2f - breath * 1.8f;
                 autoExpr = "happy";
                 blushBoost = 0.5f;
                 break;

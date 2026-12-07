@@ -84,6 +84,7 @@ function render() {
   if(!state)return;
   window.ActionScene?.refresh();
   if(document.activeElement!==$('wallpaper-autonomy'))$('wallpaper-autonomy').value=state.wallpaperAutonomy||'balanced';
+  if($('wallpaper-mode')&&document.activeElement!==$('wallpaper-mode'))$('wallpaper-mode').value=state.wallpaperMode||'sprite';
   $('wallpaper-bg-status').textContent=state.wallpaperBackground?'已设置自选背景':'使用默认背景';
   $('wallpaperPetSize-output').textContent=(state.wallpaperPetSize??100)+'%';
   const floatingRead=$('floating-chat-read');
