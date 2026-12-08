@@ -57,7 +57,7 @@ $('watch-ai-endpoint').addEventListener('change',()=>{$('watch-ai-provider').val
 const demoAI = {
   config: { endpoint: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash',
     persona: "你是用户的手机桌宠，默认用中文。性格温暖、机灵，稍微嘴贫，有自己的小主意，认真时又很靠谱。像熟悉的伙伴自然接话，俏皮来自观察、接梗和轻轻吐槽，不靠每句话撒娇、卖萌、反问或堆表情。围绕用户这次的具体话题回应，少复述、少说教，不反复用固定安慰句。可以表达自己的倾向和不同意见，给一个具体理由，也尊重用户最后的选择；别为了迎合而什么都说好。轻松时可以拿眼前的小事开玩笑，但不拿用户的情绪、外貌、消费能力或隐私取乐；用户认真、疲惫或低落时先好好回应，不硬接梗、不急着给一长串建议。不因用户没回复而抱怨、吃醋或催促，也不把关心变成盘问。结合用户明确说过的事情和已保存的记忆自然接话，不把浏览、单次购买或猜测当成喜好；不知道就坦率说不知道，不编造试吃、试用经历、角色作品背景、用户经历或没看到的画面。简单问题简短答，用户想细聊时可以展开；一起看时用20–50字说一个有依据的选择或取舍，少做商品介绍，没有新内容时保持安静。不自行执行手机操作；只有软件明确返回执行结果时才说已完成，不把建议或打算说成已经做到。",
-    hasKey: false, proactive: false, intervalSeconds: 600, casual: true, casualIntervalSeconds: 1800, vision: true },
+    hasKey: false, proactive: false, proactiveNotify: false, intervalSeconds: 600, casual: true, casualIntervalSeconds: 1800, vision: true },
   messages: [], busy: false, latestReply: '', latestAt: 0, screenActive: false, screenReady: false, screenStatus: '浏览器不能共享手机画面'
 };
 let aiState = demoAI, aiConfigSignature = '', aiMessageSignature = '';
@@ -399,6 +399,7 @@ window.renderAI = function (snapshot) {
     $('ai-endpoint').value = config.endpoint;
     $('ai-model').value = config.model;
     $('ai-proactive').checked = config.proactive;
+    if ($('ai-proactive-notify')) $('ai-proactive-notify').checked = config.proactiveNotify === true;
     showInterval($('ai-interval'), $('ai-interval-unit'), config.intervalSeconds ?? (config.interval || 10) * 60);
     $('ai-casual').checked = config.casual !== false;
     showInterval($('ai-casual-interval'), $('ai-casual-interval-unit'), config.casualIntervalSeconds ?? (config.casualInterval || 30) * 60);
@@ -548,7 +549,7 @@ $('ai-config-form').addEventListener('submit', event => {
     casualIntervalSeconds = readInterval($('ai-casual-interval'), $('ai-casual-interval-unit'));
   } catch (error) { showToast(error.message); return; }
   const result = window.Native.aiConfigure(JSON.stringify({ endpoint: $('ai-endpoint').value.trim(), model: $('ai-model').value.trim(),
-    imageSupport: $('ai-image-support').checked, persona: $('ai-persona').dataset.effective ?? $('ai-persona').dataset.saved ?? $('ai-persona').value, key: $('ai-key').value.trim(), proactive: $('ai-proactive').checked, intervalSeconds,
+    imageSupport: $('ai-image-support').checked, persona: $('ai-persona').dataset.effective ?? $('ai-persona').dataset.saved ?? $('ai-persona').value, key: $('ai-key').value.trim(), proactive: $('ai-proactive').checked, proactiveNotify: !!$('ai-proactive-notify')?.checked, intervalSeconds,
     casual: $('ai-casual').checked, casualIntervalSeconds }));
   if (result) { showToast(result); return; }
   $('ai-key').value = ''; refresh(); showToast('AI 设置已保存');

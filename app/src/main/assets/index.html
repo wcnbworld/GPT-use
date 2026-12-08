@@ -172,6 +172,7 @@
         <label>API Key<input id="ai-key" type="password" autocomplete="off" maxlength="512" placeholder="首次填写；留空保留已保存密钥"></label><p class="form-note" id="ai-key-status">尚未保存密钥。密钥只在安卓版本中加密保存。</p>
 <details id="ai-advanced" class="settings-advanced"><summary>主动对话</summary>        
         <label class="checkbox-setting"><input id="ai-proactive" type="checkbox">允许主动对话</label>
+        <label class="checkbox-setting"><input id="ai-proactive-notify" type="checkbox">主动消息同时推送到手机顶部通知栏（横幅提醒）</label>
         <div class="interval-setting"><label for="ai-interval">主动发言间隔</label><div class="interval-inputs"><input id="ai-interval" type="number" inputmode="numeric" min="1" max="1440" step="1" value="10" required><select id="ai-interval-unit" aria-label="主动发言间隔单位"><option value="1">秒</option><option value="60" selected>分钟</option><option value="3600">小时</option></select></div></div>
         <label class="checkbox-setting"><input id="ai-casual" type="checkbox" checked>画面没变化时，也偶尔聊点新内容</label>
         <div class="interval-setting"><label for="ai-casual-interval">自然闲聊间隔</label><div class="interval-inputs"><input id="ai-casual-interval" type="number" inputmode="numeric" min="1" max="1440" step="1" value="30" required><select id="ai-casual-interval-unit" aria-label="自然闲聊间隔单位"><option value="1">秒</option><option value="60" selected>分钟</option><option value="3600">小时</option></select></div></div>

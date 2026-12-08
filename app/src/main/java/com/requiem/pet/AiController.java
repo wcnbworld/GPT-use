@@ -431,7 +431,49 @@ public final class AiController {
         if(!watchSettings.ready()||!watchSettings.vision()){automaticWatchStatus="请配置支持图片的一起看接口及 API Key";return;}
         automaticWatchStatus=automaticTogether?"自动一起看中，离开选定应用即暂停评价":"等待解锁、结束相机或完成登录授权";
     }
-    synchronized void recordDeparture(String text){if(cloudRestoring)return;append("assistant",text,"proactive");prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);}
+    private int proactiveNotificationSlot;
+
+    private void postProactiveNotification(String title, String body) {
+        if (!settings.proactiveNotify() || body == null || body.trim().isEmpty()) return;
+        try {
+            android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
+            if (nm == null || !nm.areNotificationsEnabled()) return;
+            if (android.os.Build.VERSION.SDK_INT >= 33
+                    && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            String channelId = "pet_proactive_message";
+            android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                channelId, "桌宠主动消息", android.app.NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("桌宠主动闲聊、一起看与新闻简讯的顶部横幅提醒");
+            nm.createNotificationChannel(ch);
+            android.app.NotificationChannel activeChannel = nm.getNotificationChannel(channelId);
+            if (activeChannel == null || activeChannel.getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) return;
+            android.content.Intent intent = new android.content.Intent(context, MainActivity.class)
+                .setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            android.app.PendingIntent open = android.app.PendingIntent.getActivity(
+                context, 912, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            String cleanBody = body.trim();
+            android.app.Notification notice = new android.app.Notification.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_pet)
+                .setContentTitle(title == null || title.trim().isEmpty() ? "桌宠" : title.trim())
+                .setContentText(cleanBody)
+                .setStyle(new android.app.Notification.BigTextStyle().bigText(cleanBody))
+                .setCategory(android.app.Notification.CATEGORY_MESSAGE)
+                .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build();
+            nm.notify(9120 + proactiveNotificationSlot, notice);
+            proactiveNotificationSlot = (proactiveNotificationSlot + 1) % 4;
+        } catch (RuntimeException ignored) {
+            // The floating message remains available if Android rejects the notification.
+        }
+    }
+    private String petDisplayName() {
+        String name = pet.petName().trim();
+        return name.isEmpty() ? "桌宠" : name;
+    }
+    synchronized void recordDeparture(String text){if(cloudRestoring)return;append("assistant",text,"proactive");prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);postProactiveNotification(petDisplayName()+" · 出门提醒",text);}
     void configureContinuity(boolean enabled){prefs.edit().putBoolean("topicContinuity",enabled).apply();lifeMemory.clear();main.removeCallbacks(expireLifeMemory);}
     boolean continuityEnabled(){return prefs.getBoolean("topicContinuity",true);}
     public void cancelNotification(){if(notificationRunning)cancel();}
@@ -912,7 +954,7 @@ public final class AiController {
                 if(automatic){boolean unlocked=((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()&&!((android.app.KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked();int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);if(OutsideCameraActivity.isActive()||together||!news.enabled()||!settings.proactive()||(!pet.overlayActive&&!ScreenService.active)||!unlocked||hour<8||hour>=23||pet.quiet()||pet.focusRunning()||"sleep".equals(pet.action())||chatOpen||inputBlocked()){listener.complete("","当前暂停主动发言，未播报新闻");return;}}
                 if(!failure.isEmpty()){news.failed(failure,System.currentTimeMillis());listener.complete("",failure);return;}
                 String reply=result.broadcast();news.spoke(result,System.currentTimeMillis());
-                synchronized(AiController.this){append("user","[主动陪伴] [新闻简讯] 获取真实新闻","proactive");append("assistant",reply,"proactive");latestReply=reply;latestAt=System.currentTimeMillis();latestAutomaticNewsAt=automatic?latestAt:0;latestAutomaticContentAt=automatic?latestAt:0;latestWatchContentAt=0;lastError="";lastNotice="";prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);}
+                synchronized(AiController.this){append("user","[主动陪伴] [新闻简讯] 获取真实新闻","proactive");append("assistant",reply,"proactive");latestReply=reply;latestAt=System.currentTimeMillis();latestAutomaticNewsAt=automatic?latestAt:0;latestAutomaticContentAt=automatic?latestAt:0;latestWatchContentAt=0;lastError="";lastNotice="";prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);if(automatic)postProactiveNotification(petDisplayName()+" · 新闻简讯",reply);}
                 newsFetching.set(false);released=true;
                 listener.complete(reply,"");
                 } finally {automaticWork=false;drainingAutomatic=false;if(!released)newsFetching.set(false);}
@@ -1508,6 +1550,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         latestReply = visibleResponse; latestAt = System.currentTimeMillis();latestAutomaticNewsAt=0;latestAutomaticContentAt=proactive?latestAt:0;latestWatchContentAt=watchFrame!=null?latestAt:0;
                         prefs.edit().putString("messages", history.toString()).apply();
                         if(proactive||outside)PetWidgetProvider.refresh(context);
+                        if(proactive&&!visibleResponse.isBlank())postProactiveNotification(petDisplayName(),visibleResponse);
                         pet.interact("happy");
                     }
                 }

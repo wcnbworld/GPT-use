@@ -795,8 +795,18 @@ public final class MainActivity extends Activity {
                 int casualInterval = IntervalValue.configSeconds(config, "casualIntervalSeconds", "casualInterval", ai.settings.casualIntervalSeconds());
                 ai.settings.save(config.getString("endpoint"), config.getString("model"), ai.settings.persona(),
                     config.optString("key"), config.optBoolean("proactive"), interval, config.optBoolean("casual", ai.settings.casual()), casualInterval, config.optBoolean("imageSupport",AiProtocol.vision(config.getString("model"))));
+                boolean notifyWasEnabled = ai.settings.proactiveNotify();
+                boolean notifyEnabled = config.optBoolean("proactiveNotify", notifyWasEnabled);
+                if (notifyWasEnabled != notifyEnabled) ai.settings.saveProactiveNotify(notifyEnabled);
                 ai.settingsSaved();
-                runOnUiThread(()->{resetCapabilityTests();push();});
+                runOnUiThread(()->{
+                    resetCapabilityTests();
+                    push();
+                    if (!notifyWasEnabled && notifyEnabled && Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12);
+                    }
+                });
                 return "";
             } catch (IllegalArgumentException invalid) { return invalid.getMessage(); }
             catch (Exception error) { return "设置保存失败，请确认输入或重新保存密钥"; }
