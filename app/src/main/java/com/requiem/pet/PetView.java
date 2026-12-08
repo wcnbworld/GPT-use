@@ -254,6 +254,24 @@ public final class PetView extends View {
     public boolean dragging;
     public PetView(Context context) { this(context, new FrameStore(context)); }
     private final PetLiveEffects liveEffects;
+    private ChibiHeadLive2dRenderer chibiRenderer;
+    private final RectF chibiHitBounds = new RectF();
+    private final int[] screenLoc = new int[2];
+    ChibiHeadLive2dRenderer chibiRenderer() {
+        if (chibiRenderer == null) chibiRenderer = new ChibiHeadLive2dRenderer(getContext());
+        return chibiRenderer;
+    }
+    boolean chibiOverlayActive() {
+        return wallpaperInvalidator == null && repository.chibiLive2dOverlay() && chibiRenderer().ensureLoaded();
+    }
+
+    private void releaseChibi() {
+        if (chibiRenderer != null) {
+            chibiRenderer.release();
+            chibiRenderer = null;
+        }
+    }
+
     public PetView(Context context, FrameStore store) {
         super(context);
         this.store = store;
@@ -282,7 +300,7 @@ public final class PetView extends View {
         color(color); canvas.drawOval(l, t, r, b, paint);
     }
     private final Runnable animationFrame=()->{if(isAttachedToWindow()&&getVisibility()==VISIBLE)invalidate();};
-    private boolean materialShown(){return activeClip!=null&&!frames.isEmpty();}
+    private boolean materialShown(){return activeClip!=null&&!frames.isEmpty()&&!chibiOverlayActive();}
     String displayPack(){return ActionScale.sourcePack(materialShown(),activeClip==null?"":activeClip.pack,repository.appearance());}
     int displayScale(){return EdgeDock.usesEdgeArtwork(dockMode)?100:ActionScale.displayed(materialShown(),materialShown()?repository.actionScale(displayPack(),activeClip.source):100);}
     boolean alignedMaterial(){org.json.JSONObject r=materialShown()?repository.catalog().item(displayPack(),activeClip.source):null;return r!=null&&r.optBoolean("alignEnabled",false);}
@@ -343,6 +361,35 @@ public final class PetView extends View {
             color("#FFF9FF"); paint.setTextSize(logicalWidth() * .65f); paint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(dockSide == 0 ? "›" : "‹", logicalWidth() / 2f, logicalHeight() / 2f + paint.getTextSize() * .35f, paint);
             paint.setTextAlign(Paint.Align.LEFT); return;
+        }
+        if (!repository.chibiLive2dOverlay()) releaseChibi();
+        if (chibiOverlayActive()) {
+            ChibiHeadLive2dRenderer chibi = chibiRenderer();
+            chibiHitBounds.setEmpty();
+            getLocationOnScreen(screenLoc);
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            String curAction = viewAction();
+            boolean speakingNow = SpeechMouthLevel.isFresh(android.os.SystemClock.uptimeMillis())
+                    || PetLiveEffects.isSpeaking(curAction, repository.actionTrigger(curAction), repository.actionName(curAction));
+            chibi.draw(canvas, logicalWidth(), logicalHeight(), screenLoc[0], screenLoc[1],
+                    dm.widthPixels, dm.heightPixels, dockMode, dockSide, dragging, speakingNow,
+                    repository.eyeTracking(), repository.naturalBlink(), repository.expressionOverlay(),
+                    repository.audioLipSync(), repository.reduceMotion(), chibiHitBounds);
+            if (!chibiHitBounds.isEmpty()) {
+                vectorHit.set(Math.round(chibiHitBounds.left), Math.round(chibiHitBounds.top),
+                        Math.round(chibiHitBounds.right), Math.round(chibiHitBounds.bottom));
+            } else {
+                vectorHit.set(0, 0, logicalWidth(), logicalHeight());
+            }
+            long sequence = viewSequence();
+            if (!dragging && sequence != presentedSequence) {
+                viewReady(curAction, sequence, 0);
+                presentedSequence = sequence;
+            }
+            if (isAttachedToWindow() && getVisibility() == VISIBLE && !repository.reduceMotion()) {
+                postInvalidateOnAnimation();
+            }
+            return;
         }
         String action = dragging ? repository.passiveAction("drag") : viewAction();
         String pack = repository.appearance();
@@ -635,6 +682,6 @@ public final class PetView extends View {
     public boolean resolvedFallback(String pack,String action){return framesInstalled&&pack.equals(loadedPack)&&action.equals(loadedAction)&&(!action.equals(renderedSourceAction)||frames.isEmpty());}
     public void release(){hitBitmap=null;warmClips.clear();if(activeClip!=null){activeClip.discard();activeClip=null;}else if(!frames.isEmpty()){List<Bitmap> old=new ArrayList<>(frames);recycler.execute(()->{for(Bitmap b:old)if(!b.isRecycled())b.recycle();});}frames=new ArrayList<>();frameRegions=new java.util.IdentityHashMap<>();renderedDelays=new int[0];}
     @Override public boolean performClick() { super.performClick(); return true; }
-    void releaseWindowResources(){removeCallbacks(animationFrame);if(wallpaperInvalidator==null)repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();liveEffects.release();loadedAction="";}
+    void releaseWindowResources(){releaseChibi();removeCallbacks(animationFrame);if(wallpaperInvalidator==null)repository.cancelFrameWait();loadGeneration++;if(loadTask!=null)loadTask.cancel(true);loader.shutdownNow();release();liveEffects.release();loadedAction="";}
     @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();releaseWindowResources();}
 }

@@ -89,6 +89,20 @@ final class PetLiveEffects {
         PetService.invalidatePet();
     }
 
+    static boolean readGlobalGaze(long nowMs, float[] outXY) {
+        if (activePointerDown && activePointerScreenX >= 0f && activePointerScreenY >= 0f) {
+            outXY[0] = activePointerScreenX;
+            outXY[1] = activePointerScreenY;
+            return true;
+        }
+        if (globalTargetScreenX >= 0f && globalTargetScreenY >= 0f && nowMs - globalTargetAtMs <= 3200L) {
+            outXY[0] = globalTargetScreenX;
+            outXY[1] = globalTargetScreenY;
+            return true;
+        }
+        return false;
+    }
+
     private final Context appContext;
     private final NaturalBlink blink;
     void resetBlink(){blink.reset();}
