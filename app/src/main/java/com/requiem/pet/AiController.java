@@ -431,47 +431,49 @@ public final class AiController {
         if(!watchSettings.ready()||!watchSettings.vision()){automaticWatchStatus="请配置支持图片的一起看接口及 API Key";return;}
         automaticWatchStatus=automaticTogether?"自动一起看中，离开选定应用即暂停评价":"等待解锁、结束相机或完成登录授权";
     }
-    private int proactiveNotificationSlot;
-
-    private void postProactiveNotification(String title, String body) {
-        if (!settings.proactiveNotify() || body == null || body.trim().isEmpty()) return;
+    private int proactiveNotifySeq = 0;
+    boolean postProactiveNotification(String categoryOrTitle, String body) {
+        if (!settings.proactiveNotify() || body == null || body.trim().isEmpty()) return false;
         try {
             android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
-            if (nm == null || !nm.areNotificationsEnabled()) return;
-            if (android.os.Build.VERSION.SDK_INT >= 33
-                    && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            if (nm == null || !nm.areNotificationsEnabled()) return false;
             String channelId = "pet_proactive_message";
             android.app.NotificationChannel ch = new android.app.NotificationChannel(
                 channelId, "桌宠主动消息", android.app.NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("桌宠主动闲聊、一起看与新闻简讯的顶部横幅提醒");
+            ch.setDescription("桌宠主动对话、新闻简讯、出门、充电与邮件提醒的顶部横幅提醒");
             nm.createNotificationChannel(ch);
-            android.app.NotificationChannel activeChannel = nm.getNotificationChannel(channelId);
-            if (activeChannel == null || activeChannel.getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) return;
+            if (nm.getNotificationChannel(channelId).getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) return false;
             android.content.Intent intent = new android.content.Intent(context, MainActivity.class)
                 .setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
             android.app.PendingIntent open = android.app.PendingIntent.getActivity(
                 context, 912, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
             String cleanBody = body.trim();
+            String petName = petDisplayName();
+            String finalTitle = petName;
+            if (categoryOrTitle != null && !categoryOrTitle.trim().isEmpty()) {
+                String tag = categoryOrTitle.trim();
+                finalTitle = tag.startsWith(petName) ? tag : (petName + " · " + tag);
+            }
             android.app.Notification notice = new android.app.Notification.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_pet)
-                .setContentTitle(title == null || title.trim().isEmpty() ? "桌宠" : title.trim())
+                .setContentTitle(finalTitle)
                 .setContentText(cleanBody)
                 .setStyle(new android.app.Notification.BigTextStyle().bigText(cleanBody))
                 .setCategory(android.app.Notification.CATEGORY_MESSAGE)
-                .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build();
-            nm.notify(9120 + proactiveNotificationSlot, notice);
-            proactiveNotificationSlot = (proactiveNotificationSlot + 1) % 4;
-        } catch (RuntimeException ignored) {
-            // The floating message remains available if Android rejects the notification.
+            nm.notify(9120 + (proactiveNotifySeq++ & 7), notice);
+            return true;
+        } catch (SecurityException ignored) {
+            return false;
+        } catch (Exception ignored) {
+            return false;
         }
     }
     private String petDisplayName() {
-        String name = pet.petName().trim();
-        return name.isEmpty() ? "桌宠" : name;
+        try { String n = pet.snapshot().optString("petName", "桌宠"); return n.trim().isEmpty() ? "桌宠" : n.trim(); }
+        catch (Exception ignored) { return "桌宠"; }
     }
     synchronized void recordDeparture(String text){if(cloudRestoring)return;append("assistant",text,"proactive");prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);postProactiveNotification(petDisplayName()+" · 出门提醒",text);}
     void configureContinuity(boolean enabled){prefs.edit().putBoolean("topicContinuity",enabled).apply();lifeMemory.clear();main.removeCallbacks(expireLifeMemory);}

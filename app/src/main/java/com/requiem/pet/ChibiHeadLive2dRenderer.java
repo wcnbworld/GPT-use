@@ -29,8 +29,6 @@ import java.util.Random;
  */
 final class ChibiHeadLive2dRenderer {
     private static final String ASSET_DIR = "chibi-head-live2d";
-    private static final float MOUTH_X = 595f;
-    private static final float MOUTH_Y = 892f;
 
     static final String FACING_FRONT = "front";
     static final String FACING_LEFT = "left";
@@ -98,9 +96,6 @@ final class ChibiHeadLive2dRenderer {
     private final Path clipPath = new Path();
     private final Path eyePath = new Path();
     private final float[] gazeBuf = new float[2];
-    private final float[] edgeOrigin = new float[2];
-    private long nextClockCheckMs;
-    private int localHour, localMinute;
     private final Random random = new Random();
     private final MotionOut motionOut = new MotionOut();
 
@@ -159,7 +154,6 @@ final class ChibiHeadLive2dRenderer {
         this.lastTickMs = now;
         this.lastInteractionMs = now;
         this.nextBlinkAtMs = now + 2200L;
-        this.nextReturnFrontAtMs = now + 22_000L + random.nextInt(18_000);
         this.nextCookieAtMs = now + 180_000L + random.nextInt(120_000);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setFakeBoldText(true);
@@ -190,35 +184,13 @@ final class ChibiHeadLive2dRenderer {
             }
             loadSideHead(am, manifest.getJSONObject("turnRight"), turnRight);
             loadSideHead(am, manifest.getJSONObject("turnLeft"), turnLeft);
-            loaded = arr.length()>0 && layers.size()==arr.length() && turnRight.ready() && turnLeft.ready();
-            if (!loaded) { release(); loadFailed = true; }
+            loaded = !layers.isEmpty() && turnRight.ready() && turnLeft.ready();
+            if (!loaded) loadFailed = true;
             return loaded;
-        } catch (Exception | OutOfMemoryError ignored) {
-            release();
+        } catch (Throwable ignored) {
             loadFailed = true;
             return false;
         }
-    }
-
-    void release() {
-        for (Layer layer : layers) recycle(layer.bmp);
-        layers.clear();
-        releaseSide(turnLeft);
-        releaseSide(turnRight);
-        particles.clear();
-        loaded = false;
-    }
-
-    private static void releaseSide(SideHead side) {
-        recycle(side.baseBmp);
-        recycle(side.closedBmp);
-        recycle(side.irisBmp);
-        recycle(side.lashBmp);
-        side.baseBmp = side.closedBmp = side.irisBmp = side.lashBmp = null;
-    }
-
-    private static void recycle(Bitmap bitmap) {
-        if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
     }
 
     private void loadSideHead(AssetManager am, JSONObject o, SideHead out) throws Exception {
@@ -227,7 +199,7 @@ final class ChibiHeadLive2dRenderer {
         out.w = (float) o.getDouble("w");
         out.h = (float) o.getDouble("h");
         out.baseBmp = decodeAssetBitmap(am, ASSET_DIR + "/" + o.getString("baseFile"));
-        String closedFile = o.optString("closedFile");
+        String closedFile = o.optString("closedFile", "");
         out.closedBmp = closedFile.isEmpty() ? null : decodeAssetBitmap(am, ASSET_DIR + "/" + closedFile);
         out.irisBmp = decodeAssetBitmap(am, ASSET_DIR + "/" + o.getString("irisFile"));
         out.lashBmp = decodeAssetBitmap(am, ASSET_DIR + "/" + o.getString("lashFile"));
@@ -489,14 +461,9 @@ final class ChibiHeadLive2dRenderer {
 
         // 1. Sleep / night doze & idle autonomy
         if (!isDocked && !dragging && !speaking && activeMotion == null && !reduceMotion) {
-            if (now >= nextClockCheckMs) {
-                Calendar cal = Calendar.getInstance();
-                localHour = cal.get(Calendar.HOUR_OF_DAY);
-                localMinute = cal.get(Calendar.MINUTE);
-                nextClockCheckMs = now + 30_000L;
-            }
-            int hour = localHour;
-            int minute = localMinute;
+            Calendar cal = Calendar.getInstance();
+            int hour = cal.get(Calendar.HOUR_OF_DAY);
+            int minute = cal.get(Calendar.MINUTE);
             boolean isLateNight = hour >= 23 || hour < 6 || (hour == 6 && minute <= 30);
             if ((isLateNight && now - lastInteractionMs > 45_000L) || (now - lastInteractionMs > 300_000L)) {
                 sleepy = true;
@@ -659,7 +626,7 @@ final class ChibiHeadLive2dRenderer {
             float prog = m.popOutProgress;
             float startAng = m.popOutSide == 0 ? 78f : -78f;
             float peekDepth = 158f + m.popOutWindup;
-            computeEdgeOrigin(m.popOutSide, peekDepth, startAng, fitScale, viewW, viewH);
+            float[] edgeOrigin = computeEdgeOrigin(m.popOutSide, peekDepth, startAng, fitScale, viewW, viewH);
             drawOriginX = edgeOrigin[0] + (drawOriginX - edgeOrigin[0]) * prog;
             drawOriginY = edgeOrigin[1] + (drawOriginY - edgeOrigin[1]) * prog + m.popOutArcY * fitScale;
             totalAngleDeg = startAng * (1f - prog) + headAngleDeg;
@@ -667,7 +634,7 @@ final class ChibiHeadLive2dRenderer {
             float b = currEdgeBlend;
             float edgeAng = lastEdgeSide == 0 ? 78f : -78f;
             float depthModelPx = -24f + edgeSlide * 182f;
-            computeEdgeOrigin(lastEdgeSide, depthModelPx, edgeAng, fitScale, viewW, viewH);
+            float[] edgeOrigin = computeEdgeOrigin(lastEdgeSide, depthModelPx, edgeAng, fitScale, viewW, viewH);
             drawOriginX = drawOriginX + (edgeOrigin[0] - drawOriginX) * b;
             drawOriginY = drawOriginY + (edgeOrigin[1] - drawOriginY) * b;
             totalAngleDeg = headAngleDeg + edgeAng * b;
@@ -708,7 +675,7 @@ final class ChibiHeadLive2dRenderer {
 
         // 9. Draw Cookie Prop (for eat motion)
         if (m.hasCookie && m.cookieAlpha > 0.01f) {
-            drawCookieProp(canvas, drawOriginX, drawOriginY, fitScale, totalAngleDeg, breath, m);
+            drawCookieProp(canvas, drawOriginX, drawOriginY, fitScale, m);
         }
 
         // 10. Draw Expression Particles
@@ -732,7 +699,7 @@ final class ChibiHeadLive2dRenderer {
         }
     }
 
-    private void computeEdgeOrigin(int side, float depthModelPx, float angDeg, float fitScale, int viewW, int viewH) {
+    private float[] computeEdgeOrigin(int side, float depthModelPx, float angDeg, float fitScale, int viewW, int viewH) {
         float faceCx = side == 0 ? 878.5f : 509.0f;
         float faceCy = side == 0 ? 771.5f : 774.0f;
         float exEye = faceCx - canvasW * 0.5f;
@@ -743,8 +710,7 @@ final class ChibiHeadLive2dRenderer {
         float rotY = exEye * sA + eyEye * cA + canvasH * 0.12f;
         float targetEyeX = side == 0 ? (depthModelPx * fitScale) : (viewW - depthModelPx * fitScale);
         float targetEyeY = viewH * 0.50f;
-        edgeOrigin[0] = targetEyeX - rotX * fitScale;
-        edgeOrigin[1] = targetEyeY - rotY * fitScale;
+        return new float[]{targetEyeX - rotX * fitScale, targetEyeY - rotY * fitScale};
     }
 
     private void drawFrontHead(Canvas canvas, float alpha, float ox, float oy, float fitScale,
@@ -768,7 +734,11 @@ final class ChibiHeadLive2dRenderer {
             if (("07_eye_white_L".equals(id) || "08_eye_iris_L".equals(id)) && isClosedL) continue;
 
             int save = canvas.save();
-            applyHeadTransform(canvas, ox, oy, fitScale, totalAngleDeg, breath, m);
+            canvas.translate(ox, oy);
+            canvas.scale(fitScale * (1f + m.squashX), fitScale * (1f + m.squashY));
+            canvas.translate(0f, canvasH * 0.12f);
+            canvas.rotate(totalAngleDeg);
+            canvas.translate(-canvasW * 0.5f, -canvasH * 0.62f + breath * 4f);
 
             // 2.5D depth parallax
             if ("01_back_hair".equals(id)) {
@@ -776,7 +746,7 @@ final class ChibiHeadLive2dRenderer {
             } else if ("02_face_base".equals(id)) {
                 canvas.translate(px * 0.15f, py * 0.15f);
             } else if ("03_mouth".equals(id)) {
-                applyMouthParallax(canvas);
+                canvas.translate(px * 0.45f, py * 0.40f);
             } else if (id.startsWith("04_") || id.startsWith("05_") || id.startsWith("06_")
                     || id.startsWith("07_") || id.startsWith("08_") || id.startsWith("09_")) {
                 canvas.translate(px * 0.48f, py * 0.42f);
@@ -819,7 +789,7 @@ final class ChibiHeadLive2dRenderer {
                 canvas.restoreToCount(save);
                 continue;
             } else if ("03_mouth".equals(id) && lipOpen > 0.08f) {
-                drawOpenMouth(canvas, MOUTH_X, MOUTH_Y, lipOpen, alpha);
+                drawOpenMouth(canvas, 595f, 892f, lipOpen, alpha);
                 canvas.restoreToCount(save);
                 continue;
             }
@@ -1011,32 +981,18 @@ final class ChibiHeadLive2dRenderer {
         canvas.drawOval(tmpRect, drawPaint);
     }
 
-    private void applyHeadTransform(Canvas canvas, float ox, float oy, float fitScale,
-                                    float angle, float breath, MotionOut m) {
-        canvas.translate(ox, oy);
-        canvas.scale(fitScale * (1f + m.squashX), fitScale * (1f + m.squashY));
-        canvas.translate(0f, canvasH * 0.12f);
-        canvas.rotate(angle);
-        canvas.translate(-canvasW * 0.5f, -canvasH * 0.62f + breath * 4f);
-    }
-
-    private void applyMouthParallax(Canvas canvas) {
-        canvas.translate(currHeadX * 32f * 0.45f, currHeadY * 18f * 0.40f);
-    }
-
-    private void drawCookieProp(Canvas canvas, float ox, float oy, float fitScale,
-                                float angle, float breath, MotionOut m) {
+    private void drawCookieProp(Canvas canvas, float cx, float cy, float fitScale, MotionOut m) {
         int save = canvas.save();
-        float r = 46f * m.cookieScale;
+        float x = cx + m.cookieX * fitScale;
+        float y = cy + m.cookieY * fitScale;
+        float r = 46f * m.cookieScale * fitScale;
         int a = Math.round(clamp(m.cookieAlpha, 0f, 1f) * 255f);
-        applyHeadTransform(canvas, ox, oy, fitScale, angle, breath, m);
-        applyMouthParallax(canvas);
-        canvas.translate(m.cookieX + canvasW * 0.5f, m.cookieY + canvasH * 0.5f);
+        canvas.translate(x, y);
         drawPaint.setStyle(Paint.Style.FILL);
         drawPaint.setColor(Color.argb(a, 218, 165, 98));
         canvas.drawCircle(0f, 0f, r, drawPaint);
         drawPaint.setStyle(Paint.Style.STROKE);
-        drawPaint.setStrokeWidth(3.5f);
+        drawPaint.setStrokeWidth(3.5f * fitScale);
         drawPaint.setColor(Color.argb(a, 146, 98, 52));
         canvas.drawCircle(0f, 0f, r, drawPaint);
         // Chocolate chips
@@ -1139,8 +1095,8 @@ final class ChibiHeadLive2dRenderer {
                 break;
 
             case MOTION_EAT: {
-                final float mouthX = MOUTH_X - canvasW * 0.5f;
-                final float mouthY = MOUTH_Y - canvasH * 0.5f;
+                final float mouthX = -80f;
+                final float mouthY = 308f;
                 if (p < 0.34f) {
                     out.hasCookie = true;
                     float u = p / 0.34f;
@@ -1157,7 +1113,7 @@ final class ChibiHeadLive2dRenderer {
                     float u = (p - 0.34f) / 0.10f;
                     out.cookieX = mouthX;
                     out.cookieY = mouthY;
-                    out.cookieScale = 1.04f * (1f - u);
+                    out.cookieScale = 1.0f * (1f - u);
                     out.cookieAlpha = 1f - u;
                     out.eyeShiftX = 0f;
                     out.eyeShiftY = 0.45f * (1f - u);

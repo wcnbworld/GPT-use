@@ -94,7 +94,7 @@ public final class PetService extends Service {
         @Override public void run() {
             if (!chibiJumping || pet == null || params == null) { chibiJumping = false; return; }
             if (ai.gameQuietActive() || docked || moving || gestures.active() || !screenOn || chatWindow.isShowing()
-                    || !repository.wander() || repository.reduceMotion() || !pet.chibiOverlayActive()) {
+                    || !repository.wander() || repository.reduceMotion() || !repository.chibiLive2dOverlay()) {
                 stopWander();
                 return;
             }
@@ -112,7 +112,7 @@ public final class PetService extends Service {
             // True ballistic window trajectory so horizontal, UP, and DOWN all feel like real jumps!
             if (chibiJumpDirX != 0) {
                 float u = Math.max(0f, Math.min(1f, (p - 0.20f) / 0.58f));
-                float arcY = -4f * u * (1f-u) * dp(26);
+                float arcY = -(float) Math.sin(u * Math.PI) * dp(26);
                 params.x = Math.round(chibiJumpFromX + (chibiJumpToX - chibiJumpFromX) * u);
                 params.y = Math.round(chibiJumpFromY + arcY);
             } else if (chibiJumpDirY < 0) {
@@ -123,8 +123,8 @@ public final class PetService extends Service {
                 } else if (p < 0.74f) {
                     float u = (p - 0.24f) / 0.50f;
                     float rise = 1f - (float) Math.pow(1f - u, 2.4);
-                    float overshoot = -4f * u * (1f-u) * dp(18);
-                    yPos = chibiJumpFromY + (1f-u)*dp(8) + (chibiJumpToY - chibiJumpFromY) * rise + overshoot;
+                    float overshoot = -(float) Math.sin(u * Math.PI) * dp(18);
+                    yPos = chibiJumpFromY + (chibiJumpToY - chibiJumpFromY) * rise + overshoot;
                 } else {
                     yPos = chibiJumpToY;
                 }
@@ -314,12 +314,18 @@ public final class PetService extends Service {
                 MailReminders.Account account = mailReminders.account(provider);
                 if (!account.enabled()) continue;
                 checkDue |= mailReminders.due(provider);
-                if(account.pending()>0&&!mailBubblePending&&bubble==null&&automaticBubbleAllowed()&&!ai.gameQuietActive()&&!ai.busy()){
-                    mailBubblePending=true;
-                    showAutomaticBubble(provider.label+"有 "+account.pending()+" 封新邮件",false,false,false,true,shown->{
-                        mailBubblePending=false;
-                        if(shown)mailReminders.delivered(provider,account);
-                    });
+                if(account.pending()>0&&!mailBubblePending&&!ai.gameQuietActive()){
+                    final String mailText=provider.label+"有 "+account.pending()+" 封新邮件";
+                    if(bubble==null&&automaticBubbleAllowed()&&!ai.busy()){
+                        mailBubblePending=true;
+                        showAutomaticBubble(mailText,false,false,false,true,shown->{
+                            mailBubblePending=false;
+                            boolean notified=ai.postProactiveNotification("邮件提醒",mailText);
+                            if(shown||notified)mailReminders.delivered(provider,account);
+                        });
+                    }else if(ai.settings.proactiveNotify()){
+                        if(ai.postProactiveNotification("邮件提醒",mailText))mailReminders.delivered(provider,account);
+                    }
                 }
             }
             if (!checkDue) return;
@@ -359,7 +365,7 @@ public final class PetService extends Service {
                 screenOn = Intent.ACTION_SCREEN_ON.equals(intent.getAction());
                 if (!screenOn && pet != null) pet.setVisibility(View.GONE);
                 else updateCharacterVisibility();
-                if (!screenOn) { PetLiveEffects.clearActivePointer(); PhotoResultsWindow.closeAll(); removeBubble(); chatWindow.close(); if (gestures != null) gestures.cancel(); }
+                if (!screenOn) { PhotoResultsWindow.closeAll(); removeBubble(); chatWindow.close(); if (gestures != null) gestures.cancel(); }
             }
         };
         IntentFilter filter = new IntentFilter(); filter.addAction(Intent.ACTION_SCREEN_OFF); filter.addAction(Intent.ACTION_SCREEN_ON);
@@ -419,7 +425,7 @@ public final class PetService extends Service {
             ai.interacted();
             boolean wasDocked = docked;
             if(docked)advanceDock();
-            if (!wasDocked && pet != null && pet.chibiOverlayActive()) {
+            if (repository.chibiLive2dOverlay() && !wasDocked && pet != null) {
                 pet.chibiRenderer().onSingleTap(0.5f, repository.expressionOverlay());
                 pet.invalidate();
             }
@@ -476,7 +482,7 @@ public final class PetService extends Service {
                     boolean starting=!moving;
                     moving = true; pet.dragging = true;
                     if(starting){settleDockGesture();repository.cancelActionForDrag();lastDragDx=0f;}
-                    if (pet != null && pet.chibiOverlayActive()) {
+                    if (repository.chibiLive2dOverlay() && pet != null) {
                         pet.chibiRenderer().onDragMove(dx - lastDragDx);
                         lastDragDx = dx;
                     }
@@ -500,7 +506,7 @@ public final class PetService extends Service {
                     }else{docked=false;pet.dockMode("full",dockSide);}
                     constrain();
                     repository.dockSide(docked ? dockSide : -1);repository.dockStage(docked?dockStage:"full");
-                    if (pet != null && pet.chibiOverlayActive()) pet.chibiRenderer().onDragReleased();
+                    if (repository.chibiLive2dOverlay() && pet != null) pet.chibiRenderer().onDragReleased();
                     repository.position(params.x, params.y); moving = false; pet.dragging = false; repository.clearPassive();
                     handler.post(PetService.this::update);
                 }
@@ -520,7 +526,7 @@ public final class PetService extends Service {
             // Cross-app pass-through is controlled by the window region, not a false View return.
             // Keep a missed pixel from falling through to this clickable View's default handler.
             if(!accepted[0])return true;
-            if (event.getPointerCount() > 1) { PetLiveEffects.clearActivePointer(); gestures.cancel(); accepted[0]=false; return true; }
+            if (event.getPointerCount() > 1) { gestures.cancel(); accepted[0]=false; return true; }
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         if(repository.eyeTracking()){PetLiveEffects.setActivePointerScreenPoint(event.getRawX(),event.getRawY());PetLiveEffects.setGlobalGazeScreenPoint(event.getRawX(),event.getRawY(),SystemClock.uptimeMillis());}
@@ -541,7 +547,6 @@ public final class PetService extends Service {
                         if(!gestures.active())settleDockGesture();
                         accepted[0]=false;break;
                     case MotionEvent.ACTION_CANCEL:
-                        PetLiveEffects.clearActivePointer();
                         gestures.cancel(); accepted[0]=false; break;
                 }
             return true;
@@ -625,10 +630,10 @@ public final class PetService extends Service {
             if (!unlocked) { PhotoResultsWindow.closeAll(); chatWindow.close(); gestures.cancel(); }
             long now = SystemClock.uptimeMillis();
             if (!ai.gameQuietActive()&&screenOn && !docked && !moving && !gestures.active() && !chatWindow.isShowing() && repository.wander() && !repository.reduceMotion() && now >= nextWander && "idle".equals(repository.action())) {
-                if (pet != null && pet.chibiOverlayActive() && !chibiJumping && !pet.chibiRenderer().isBusyWithMotion()) {
+                if (repository.chibiLive2dOverlay() && pet != null && !chibiJumping && !pet.chibiRenderer().isBusyWithMotion()) {
                     nextWander = now + 12_000L + (long) (Math.random() * 13_000.0);
                     startChibi2dJump(now);
-                } else if (!pet.chibiOverlayActive()) {
+                } else if (!repository.chibiLive2dOverlay()) {
                     nextWander = now + 12_000;
                     android.graphics.Point screen=screenSize();
                     int max=PetRotation.walkRange(screen.x,screen.y,params.width,params.height,cameraBodyAngle);
@@ -641,7 +646,7 @@ public final class PetService extends Service {
                     }
                 }
             }
-            if(battery!=null)battery.pulse(unlocked&&!ai.gameQuietActive()&&!repository.quiet()&&!ai.busy()&&!chatWindow.isShowing()&&bubble==null&&!VoiceCaptureActivity.isActive());
+            if(battery!=null)battery.pulse(unlocked&&!ai.gameQuietActive()&&!repository.quiet()&&(ai.settings.proactiveNotify()||(!ai.busy()&&!chatWindow.isShowing()&&bubble==null&&!VoiceCaptureActivity.isActive())));
             handler.postDelayed(this, screenOn ? 1000 : 15_000);
         }
     };
@@ -712,7 +717,7 @@ public final class PetService extends Service {
     }
     private void dockGeometry() {
         String mode=visibleDockStage();
-        if (pet.chibiOverlayActive() && ("head".equals(mode) || "half".equals(mode))) {
+        if (repository.chibiLive2dOverlay() && ("head".equals(mode) || "half".equals(mode))) {
             int s = repository.size();
             float wFactor = "half".equals(mode) ? 0.82f : 0.56f;
             bodySize(dp(s * wFactor), dp(s * 1.12f));
@@ -732,7 +737,8 @@ public final class PetService extends Service {
         }else {
             int popSide = dockSide;
             expandDock();
-            if (pet != null && pet.chibiOverlayActive()) {
+            if (repository.chibiLive2dOverlay() && pet != null) {
+                // Keep window flush at screen edge so pop-out starts with ZERO gap and lands centered inside screen!
                 pet.chibiRenderer().startPopOutFromEdge(popSide);
                 pet.invalidate();
             }
@@ -786,8 +792,7 @@ public final class PetService extends Service {
     private void expandDock(boolean publishWindow) {
         if (!docked) return;
         int beforeHeight = params.height;
-        docked = false;dockStage="head";peekY=-1;repository.dockStage("full");
-        bodySize(dp(repository.size()),dp(pet.chibiOverlayActive() ? pet.displayBodyHeight() : repository.bodyHeight()));
+        docked = false;dockStage="head";peekY=-1;repository.dockStage("full"); bodySize(dp(repository.size()),dp(repository.bodyHeight()));
         params.x = EdgeDock.x(dockSide, params.width, screenSize().x);
         params.y -= Math.max(0, (params.height - beforeHeight) / 2);
         pet.dockMode("full", dockSide); constrain();
@@ -799,8 +804,6 @@ public final class PetService extends Service {
         int size = repository.size(); String mode = repository.edgeMode(); boolean snap = repository.snap();int visualScale=docked?100:pet.displayScale();String displayPack=pet.displayPack();int viewportScale=docked?100:pet.displayViewportScale();
         String overlayMode = repository.overlayMode();
         if (!displayPack.equals(lastDisplayPack)||visualScale!=lastVisualScale||viewportScale!=lastViewportScale || size != lastSize || !mode.equals(lastEdgeMode) || snap != lastSnap || !repository.appearance().equals(lastAppearance) || !overlayMode.equals(lastOverlayMode)) {
-            boolean overlayChanged = !overlayMode.equals(lastOverlayMode);
-            if (overlayChanged || chibiJumping && size!=lastSize) stopWander();
             lastOverlayMode = overlayMode;
             boolean scaleChanged=visualScale!=lastVisualScale||viewportScale!=lastViewportScale||!displayPack.equals(lastDisplayPack);lastViewportScale=viewportScale;lastVisualScale=visualScale;lastDisplayPack=displayPack;
             int oldWidth=params.width,oldHeight=params.height;
@@ -927,7 +930,7 @@ public final class PetService extends Service {
     }
 
     private void showReplyBubble(String text,boolean successful,boolean read){
-        if(successful && pet != null && pet.chibiOverlayActive()){pet.chibiRenderer().onAiReply(text, repository.expressionOverlay()); pet.invalidate();}
+        if(successful && repository.chibiLive2dOverlay() && pet != null){pet.chibiRenderer().onAiReply(text, repository.expressionOverlay()); pet.invalidate();}
         if(successful)showSpeechBubble(text,"");
         else showBubble(text,"",-1,true);
         if(read&&bubbleAdded&&bubbleSpeechAllowed())
@@ -1076,16 +1079,10 @@ public final class PetService extends Service {
         }
         int height=Math.max(1,bubble.getMeasuredHeight());
         int anchorY = params.y, anchorH = params.height, bubbleGap = dp(8);
-        if (pet != null && pet.chibiOverlayActive() && cameraBodyAngle == 0) {
-            android.graphics.Rect painted = docked ? null : pet.freePaintedBounds(params.width,params.height);
-            if (painted != null) {
-                anchorY = params.y + painted.top;
-                anchorH = painted.height();
-            } else {
-                int trim = Math.round(params.height * 0.16f);
-                anchorY = params.y + trim;
-                anchorH = Math.max(dp(24), params.height - trim * 2);
-            }
+        if (repository.chibiLive2dOverlay() && cameraBodyAngle == 0) {
+            int trim = Math.round(params.height * 0.16f);
+            anchorY = params.y + trim;
+            anchorH = Math.max(dp(24), params.height - trim * 2);
             bubbleGap = dp(2);
         }
         BubbleRotation.Placement position=BubbleRotation.place(size.x,size.y,params.x,anchorY,params.width,anchorH,width,height,cameraBodyAngle,bubbleGap,dp(20));

@@ -400,20 +400,10 @@ public final class MainActivity extends Activity {
         saved.putBoolean("pendingSprite",pendingSprite); saved.putString("pendingPack", pendingPack); saved.putString("pendingAction", pendingAction); saved.putBoolean("startAfterPermission", startAfterPermission); super.onSaveInstanceState(saved);
     }
     @Override public boolean dispatchTouchEvent(MotionEvent ev){
-        if (ev != null) {
-            int action = ev.getActionMasked();
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                PetLiveEffects.clearActivePointer();
-            }
-            if (repository == null || repository.eyeTracking()) {
-                if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                    PetLiveEffects.setActivePointerScreenPoint(ev.getRawX(), ev.getRawY());
-                }
-                if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE
-                        || action == MotionEvent.ACTION_UP) {
-                    PetLiveEffects.setGlobalGazeScreenPoint(ev.getRawX(), ev.getRawY(), SystemClock.uptimeMillis());
-                }
-            }
+        if(ev!=null&&(repository==null||repository.eyeTracking())){
+            int action=ev.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_MOVE){PetLiveEffects.setActivePointerScreenPoint(ev.getRawX(),ev.getRawY());PetLiveEffects.setGlobalGazeScreenPoint(ev.getRawX(),ev.getRawY(),android.os.SystemClock.uptimeMillis());}
+            else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){PetLiveEffects.clearActivePointer();PetLiveEffects.setGlobalGazeScreenPoint(ev.getRawX(),ev.getRawY(),android.os.SystemClock.uptimeMillis());}
         }
         return super.dispatchTouchEvent(ev);
     }
@@ -777,6 +767,11 @@ public final class MainActivity extends Activity {
             try{
                 if(ai.busy())return "桌宠正在回复，请等回复完成再修改人设";
                 ai.settings.savePersona(persona);
+                boolean wantNotify = config.optBoolean("proactiveNotify", ai.settings.proactiveNotify());
+                ai.settings.saveProactiveNotify(wantNotify);
+                if (wantNotify && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12));
+                }
                 ai.settingsSaved();
                 runOnUiThread(MainActivity.this::push);
                 return "";
@@ -795,18 +790,8 @@ public final class MainActivity extends Activity {
                 int casualInterval = IntervalValue.configSeconds(config, "casualIntervalSeconds", "casualInterval", ai.settings.casualIntervalSeconds());
                 ai.settings.save(config.getString("endpoint"), config.getString("model"), ai.settings.persona(),
                     config.optString("key"), config.optBoolean("proactive"), interval, config.optBoolean("casual", ai.settings.casual()), casualInterval, config.optBoolean("imageSupport",AiProtocol.vision(config.getString("model"))));
-                boolean notifyWasEnabled = ai.settings.proactiveNotify();
-                boolean notifyEnabled = config.optBoolean("proactiveNotify", notifyWasEnabled);
-                if (notifyWasEnabled != notifyEnabled) ai.settings.saveProactiveNotify(notifyEnabled);
                 ai.settingsSaved();
-                runOnUiThread(()->{
-                    resetCapabilityTests();
-                    push();
-                    if (!notifyWasEnabled && notifyEnabled && Build.VERSION.SDK_INT >= 33
-                            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12);
-                    }
-                });
+                runOnUiThread(()->{resetCapabilityTests();push();});
                 return "";
             } catch (IllegalArgumentException invalid) { return invalid.getMessage(); }
             catch (Exception error) { return "设置保存失败，请确认输入或重新保存密钥"; }
@@ -938,6 +923,13 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void purchaseConfigure(boolean enabled){runOnUiThread(()->{ai.configurePurchases(enabled);push();});}
         @JavascriptInterface public String notificationConfigure(String payload){try{NotificationForwarder.configure(MainActivity.this,new JSONObject(payload));runOnUiThread(MainActivity.this::push);return "";}catch(Exception invalid){return invalid.getMessage()==null?"通知设置保存失败":invalid.getMessage();}}
         @JavascriptInterface public void mailReminderOpen(){runOnUiThread(()->startActivity(new Intent(MainActivity.this,MailReminderActivity.class)));}
+        @JavascriptInterface public void setProactiveNotify(boolean enabled){
+            ai.settings.saveProactiveNotify(enabled);
+            if (enabled && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12));
+            }
+            runOnUiThread(MainActivity.this::push);
+        }
         @JavascriptInterface public void notificationAccess(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}catch(RuntimeException unavailable){report("请在系统设置搜索通知使用权，允许桌宠软件");}});}
         @JavascriptInterface public String outsideConfigure(int seconds){try{ai.configureOutside(seconds);runOnUiThread(MainActivity.this::push);return "";}catch(IllegalArgumentException failure){return failure.getMessage();}}
         @JavascriptInterface public String autoWatchCopyDiagnostics(){try{android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("自动一起看诊断",ai.autoWatchDiagnosticText()));return "";}catch(RuntimeException failure){return "复制失败，请直接查看诊断文字";}}

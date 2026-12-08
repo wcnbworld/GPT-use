@@ -400,6 +400,7 @@ window.renderAI = function (snapshot) {
     $('ai-model').value = config.model;
     $('ai-proactive').checked = config.proactive;
     if ($('ai-proactive-notify')) $('ai-proactive-notify').checked = config.proactiveNotify === true;
+    if ($('top-proactive-notify')) $('top-proactive-notify').setAttribute('aria-checked', String(config.proactiveNotify === true));
     showInterval($('ai-interval'), $('ai-interval-unit'), config.intervalSeconds ?? (config.interval || 10) * 60);
     $('ai-casual').checked = config.casual !== false;
     showInterval($('ai-casual-interval'), $('ai-casual-interval-unit'), config.casualIntervalSeconds ?? (config.casualInterval || 30) * 60);
@@ -752,3 +753,13 @@ function renderSavedPlaces(d){
  }
 }
 $('departure-clear').addEventListener('click',()=>{if(confirm('删除本机全部常驻地点并关闭出门提醒？'))saveDeparture('clear');});
+
+if ($('top-proactive-notify')) {
+  $('top-proactive-notify').addEventListener('click', () => {
+    const next = $('top-proactive-notify').getAttribute('aria-checked') !== 'true';
+    $('top-proactive-notify').setAttribute('aria-checked', String(next));
+    if ($('ai-proactive-notify')) $('ai-proactive-notify').checked = next;
+    if (aiState?.config) aiState.config.proactiveNotify = next;
+    if (window.Native?.setProactiveNotify) window.Native.setProactiveNotify(next);
+  });
+}
