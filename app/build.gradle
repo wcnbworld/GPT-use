@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 281
-        versionName '0.2.279-overlay-chibi-eat-fix'
+        versionCode 282
+        versionName '0.2.280-overlay-chibi-side-blink-fix'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

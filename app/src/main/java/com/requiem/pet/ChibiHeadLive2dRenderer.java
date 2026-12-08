@@ -65,7 +65,7 @@ final class ChibiHeadLive2dRenderer {
     }
 
     private static final class SideHead {
-        Bitmap baseBmp, irisBmp, lashBmp;
+        Bitmap baseBmp, closedBmp, irisBmp, lashBmp;
         float x, y, w, h;
         final List<EyeBox> eyes = new ArrayList<>();
         final List<ScleraBox> scleraBoxes = new ArrayList<>();
@@ -211,9 +211,10 @@ final class ChibiHeadLive2dRenderer {
 
     private static void releaseSide(SideHead side) {
         recycle(side.baseBmp);
+        recycle(side.closedBmp);
         recycle(side.irisBmp);
         recycle(side.lashBmp);
-        side.baseBmp = side.irisBmp = side.lashBmp = null;
+        side.baseBmp = side.closedBmp = side.irisBmp = side.lashBmp = null;
     }
 
     private static void recycle(Bitmap bitmap) {
@@ -226,6 +227,8 @@ final class ChibiHeadLive2dRenderer {
         out.w = (float) o.getDouble("w");
         out.h = (float) o.getDouble("h");
         out.baseBmp = decodeAssetBitmap(am, ASSET_DIR + "/" + o.getString("baseFile"));
+        String closedFile = o.optString("closedFile");
+        out.closedBmp = closedFile.isEmpty() ? null : decodeAssetBitmap(am, ASSET_DIR + "/" + closedFile);
         out.irisBmp = decodeAssetBitmap(am, ASSET_DIR + "/" + o.getString("irisFile"));
         out.lashBmp = decodeAssetBitmap(am, ASSET_DIR + "/" + o.getString("lashFile"));
         out.eyes.clear();
@@ -856,19 +859,22 @@ final class ChibiHeadLive2dRenderer {
         canvas.translate(-canvasW * 0.5f, -canvasH * 0.62f + breath * 4f);
 
         dstRect.set(sh.x, sh.y, sh.x + sh.w, sh.y + sh.h);
-        canvas.drawBitmap(sh.baseBmp, null, dstRect, bmpPaint);
+        Bitmap activeBase = (isClosed && sh.closedBmp != null) ? sh.closedBmp : sh.baseBmp;
+        canvas.drawBitmap(activeBase, null, dstRect, bmpPaint);
 
         if (isClosed && sh.eyes.size() >= 2) {
             EyeBox e0 = sh.eyes.get(0);
             EyeBox e1 = sh.eyes.get(1);
-            drawPaint.setStyle(Paint.Style.FILL);
-            drawPaint.setColor(Color.argb(Math.round(blend * 255f), 252, 231, 218));
-            tmpRect.set(e0.x - 6f - e0.w * 0.74f, e0.y - 4f - e0.h * 0.62f,
-                    e0.x - 6f + e0.w * 0.74f, e0.y - 4f + e0.h * 0.62f);
-            canvas.drawOval(tmpRect, drawPaint);
-            tmpRect.set(e1.x + 2f - e1.w * 0.74f, e1.y - 4f - e1.h * 0.62f,
-                    e1.x + 2f + e1.w * 0.74f, e1.y - 4f + e1.h * 0.62f);
-            canvas.drawOval(tmpRect, drawPaint);
+            if (sh.closedBmp == null) {
+                drawPaint.setStyle(Paint.Style.FILL);
+                drawPaint.setColor(Color.argb(Math.round(blend * 255f), 252, 231, 218));
+                tmpRect.set(e0.x - 6f - e0.w * 0.74f, e0.y - 4f - e0.h * 0.62f,
+                        e0.x - 6f + e0.w * 0.74f, e0.y - 4f + e0.h * 0.62f);
+                canvas.drawOval(tmpRect, drawPaint);
+                tmpRect.set(e1.x + 2f - e1.w * 0.74f, e1.y - 4f - e1.h * 0.62f,
+                        e1.x + 2f + e1.w * 0.74f, e1.y - 4f + e1.h * 0.62f);
+                canvas.drawOval(tmpRect, drawPaint);
+            }
             if (isRightSide) {
                 drawBlackClosedEye(canvas, e0.x - 8f, e0.y + 4f, 62f, false, blend);
                 drawBlackClosedEye(canvas, e1.x - 4f, e1.y + 4f, 42f, true, blend);
