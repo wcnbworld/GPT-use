@@ -29,6 +29,8 @@ import java.util.Random;
  */
 final class ChibiHeadLive2dRenderer {
     private static final String ASSET_DIR = "chibi-head-live2d";
+    private static final float MOUTH_X = 595f;
+    private static final float MOUTH_Y = 892f;
 
     static final String FACING_FRONT = "front";
     static final String FACING_LEFT = "left";
@@ -148,6 +150,8 @@ final class ChibiHeadLive2dRenderer {
     private long nextZzzAtMs;
     private long lastDrawAtMs;
     private long eatCrumbsStage;
+    private float saccadeX, saccadeY;
+    private long nextSaccadeAtMs;
 
     ChibiHeadLive2dRenderer(Context context) {
         this.appContext = context.getApplicationContext();
@@ -542,8 +546,9 @@ final class ChibiHeadLive2dRenderer {
         evaluateMotion(now, expressionOverlay);
         MotionOut m = motionOut;
 
-        // 4. Real-time global gaze tracking across ALL stances (front, left, right, edge dock/peek!)
+        // 4. Real-time global gaze tracking across ALL stances + natural idle saccades when no external coords arrive
         float rawMouseX = 0f, rawMouseY = 0f;
+        boolean hasLiveGaze = false;
         if (eyeTracking && !sleepy && activeMotion == null && PetLiveEffects.readGlobalGaze(now, gazeBuf)) {
             float petCenterX = winX + viewW * 0.5f;
             float petCenterY = winY + viewH * 0.5f;
@@ -551,10 +556,29 @@ final class ChibiHeadLive2dRenderer {
             float dy = (gazeBuf[1] - petCenterY) / Math.max(80f, screenH * 0.24f);
             rawMouseX = clamp(dx, -1f, 1f);
             rawMouseY = clamp(dy, -1f, 1f);
+            hasLiveGaze = true;
+            nextSaccadeAtMs = now + 2600L + random.nextInt(2200);
+        } else if (eyeTracking && !sleepy && activeMotion == null && !reduceMotion) {
+            // Natural idle saccades when in third-party apps without touch coordinates
+            if (now >= nextSaccadeAtMs) {
+                nextSaccadeAtMs = now + 2200L + random.nextInt(2600);
+                if (random.nextFloat() < 0.35f) {
+                    saccadeX = 0f;
+                    saccadeY = 0f;
+                } else if (isDocked) {
+                    saccadeX = (random.nextFloat() * 2f - 1f) * 0.55f;
+                    saccadeY = -0.62f + random.nextFloat() * 0.75f;
+                } else {
+                    saccadeX = (random.nextFloat() * 2f - 1f) * 0.68f;
+                    saccadeY = -0.42f + random.nextFloat() * 0.77f;
+                }
+            }
+            rawMouseX = saccadeX;
+            rawMouseY = saccadeY;
         }
         float mouseGazeX = 0f, mouseGazeY = 0f;
         if (eyeTracking && !sleepy && activeMotion == null) {
-            if (isDocked) {
+            if (isDocked && hasLiveGaze) {
                 // Rotate screen gaze vector into the ±78° tilted head's local coordinates!
                 float edgeAngDeg = dockSide == 0 ? 78f : -78f;
                 double invRad = Math.toRadians(-edgeAngDeg);
@@ -568,7 +592,7 @@ final class ChibiHeadLive2dRenderer {
         }
         float targetEyeX = clamp(mouseGazeX + m.eyeShiftX, -1f, 1f);
         float targetEyeY = clamp(mouseGazeY + m.eyeShiftY, -1f, 1f);
-        float eyeSpeed = MOTION_EAT.equals(activeMotion) ? 24f : 14f;
+        float eyeSpeed = MOTION_EAT.equals(activeMotion) ? 24f : (hasLiveGaze ? 14f : 7.5f);
         currEyeX += (targetEyeX - currEyeX) * Math.min(1f, dt * eyeSpeed);
         currEyeY += (targetEyeY - currEyeY) * Math.min(1f, dt * eyeSpeed);
 
@@ -681,7 +705,7 @@ final class ChibiHeadLive2dRenderer {
 
         // 9. Draw Cookie Prop (for eat motion)
         if (m.hasCookie && m.cookieAlpha > 0.01f) {
-            drawCookieProp(canvas, cx, cy, fitScale, m);
+            drawCookieProp(canvas, drawOriginX, drawOriginY, fitScale, totalAngleDeg, breath, m);
         }
 
         // 10. Draw Expression Particles
@@ -741,11 +765,7 @@ final class ChibiHeadLive2dRenderer {
             if (("07_eye_white_L".equals(id) || "08_eye_iris_L".equals(id)) && isClosedL) continue;
 
             int save = canvas.save();
-            canvas.translate(ox, oy);
-            canvas.scale(fitScale * (1f + m.squashX), fitScale * (1f + m.squashY));
-            canvas.translate(0f, canvasH * 0.12f);
-            canvas.rotate(totalAngleDeg);
-            canvas.translate(-canvasW * 0.5f, -canvasH * 0.62f + breath * 4f);
+            applyHeadTransform(canvas, ox, oy, fitScale, totalAngleDeg, breath, m);
 
             // 2.5D depth parallax
             if ("01_back_hair".equals(id)) {
@@ -753,7 +773,7 @@ final class ChibiHeadLive2dRenderer {
             } else if ("02_face_base".equals(id)) {
                 canvas.translate(px * 0.15f, py * 0.15f);
             } else if ("03_mouth".equals(id)) {
-                canvas.translate(px * 0.45f, py * 0.40f);
+                applyMouthParallax(canvas);
             } else if (id.startsWith("04_") || id.startsWith("05_") || id.startsWith("06_")
                     || id.startsWith("07_") || id.startsWith("08_") || id.startsWith("09_")) {
                 canvas.translate(px * 0.48f, py * 0.42f);
@@ -796,7 +816,7 @@ final class ChibiHeadLive2dRenderer {
                 canvas.restoreToCount(save);
                 continue;
             } else if ("03_mouth".equals(id) && lipOpen > 0.08f) {
-                drawOpenMouth(canvas, 608f, 892f, lipOpen, alpha);
+                drawOpenMouth(canvas, MOUTH_X, MOUTH_Y, lipOpen, alpha);
                 canvas.restoreToCount(save);
                 continue;
             }
@@ -985,18 +1005,32 @@ final class ChibiHeadLive2dRenderer {
         canvas.drawOval(tmpRect, drawPaint);
     }
 
-    private void drawCookieProp(Canvas canvas, float cx, float cy, float fitScale, MotionOut m) {
+    private void applyHeadTransform(Canvas canvas, float ox, float oy, float fitScale,
+                                    float angle, float breath, MotionOut m) {
+        canvas.translate(ox, oy);
+        canvas.scale(fitScale * (1f + m.squashX), fitScale * (1f + m.squashY));
+        canvas.translate(0f, canvasH * 0.12f);
+        canvas.rotate(angle);
+        canvas.translate(-canvasW * 0.5f, -canvasH * 0.62f + breath * 4f);
+    }
+
+    private void applyMouthParallax(Canvas canvas) {
+        canvas.translate(currHeadX * 32f * 0.45f, currHeadY * 18f * 0.40f);
+    }
+
+    private void drawCookieProp(Canvas canvas, float ox, float oy, float fitScale,
+                                float angle, float breath, MotionOut m) {
         int save = canvas.save();
-        float x = cx + m.cookieX * fitScale;
-        float y = cy + m.cookieY * fitScale;
-        float r = 46f * m.cookieScale * fitScale;
+        float r = 46f * m.cookieScale;
         int a = Math.round(clamp(m.cookieAlpha, 0f, 1f) * 255f);
-        canvas.translate(x, y);
+        applyHeadTransform(canvas, ox, oy, fitScale, angle, breath, m);
+        applyMouthParallax(canvas);
+        canvas.translate(m.cookieX + canvasW * 0.5f, m.cookieY + canvasH * 0.5f);
         drawPaint.setStyle(Paint.Style.FILL);
         drawPaint.setColor(Color.argb(a, 218, 165, 98));
         canvas.drawCircle(0f, 0f, r, drawPaint);
         drawPaint.setStyle(Paint.Style.STROKE);
-        drawPaint.setStrokeWidth(3.5f * fitScale);
+        drawPaint.setStrokeWidth(3.5f);
         drawPaint.setColor(Color.argb(a, 146, 98, 52));
         canvas.drawCircle(0f, 0f, r, drawPaint);
         // Chocolate chips
@@ -1099,35 +1133,49 @@ final class ChibiHeadLive2dRenderer {
                 break;
 
             case MOTION_EAT: {
-                out.hasCookie = true;
-                if (p < 0.30f) {
-                    float u = p / 0.30f;
-                    out.cookieX = 280f * (1f - u) + 12f * u;
-                    out.cookieY = 90f * (1f - u) + 150f * u;
-                    out.cookieScale = 0.75f + 0.35f * u;
-                    out.cookieAlpha = Math.min(1f, u * 2.2f);
-                    out.eyeShiftX = (1f - u) * 0.65f;
-                    out.eyeShiftY = 0.55f;
-                    out.mouthOpen = Math.max(0f, (u - 0.55f) / 0.45f) * 0.85f;
-                } else if (p < 0.78f) {
-                    float u = (p - 0.30f) / 0.48f;
-                    out.cookieX = 6f;
-                    out.cookieY = 152f;
-                    out.cookieScale = Math.max(0f, 1.05f - u * 1.15f);
-                    out.cookieAlpha = Math.max(0f, 1f - u * 1.2f);
-                    out.eyeShiftY = 0.35f * (1f - u);
-                    out.mouthOpen = Math.abs((float) Math.sin(u * Math.PI * 6.0)) * 0.62f;
-                    out.squashX = (float) Math.sin(u * Math.PI * 6.0) * 0.03f;
-                    out.squashY = -(float) Math.sin(u * Math.PI * 6.0) * 0.03f;
-                    if (expressionOverlay && eatCrumbsStage == 0 && u > 0.15f) {
+                final float mouthX = MOUTH_X - canvasW * 0.5f;
+                final float mouthY = MOUTH_Y - canvasH * 0.5f;
+                if (p < 0.34f) {
+                    out.hasCookie = true;
+                    float u = p / 0.34f;
+                    float ease = u * u * (3f - 2f * u);
+                    out.cookieX = 160f * (1f - ease) + mouthX * ease;
+                    out.cookieY = 175f * (1f - ease) + mouthY * ease - (float) Math.sin(u * Math.PI) * 55f;
+                    out.cookieScale = 0.72f + 0.32f * Math.min(1f, u * 1.6f);
+                    out.cookieAlpha = Math.min(1f, u * 2.6f);
+                    out.eyeShiftX = clamp((out.cookieX + 68f) / 240f, -0.85f, 0.85f);
+                    out.eyeShiftY = clamp((out.cookieY - 194f) / 240f, -0.75f, 0.90f);
+                    out.mouthOpen = Math.max(0f, (u - 0.45f) / 0.55f) * 0.95f;
+                } else if (p < 0.44f) {
+                    out.hasCookie = true;
+                    float u = (p - 0.34f) / 0.10f;
+                    out.cookieX = mouthX;
+                    out.cookieY = mouthY;
+                    out.cookieScale = 1.04f * (1f - u);
+                    out.cookieAlpha = 1f - u;
+                    out.eyeShiftX = 0f;
+                    out.eyeShiftY = 0.45f * (1f - u);
+                    out.mouthOpen = 0.95f * (1f - u);
+                    out.squashX = 0.06f * (float) Math.sin(u * Math.PI);
+                    out.squashY = -0.05f * (float) Math.sin(u * Math.PI);
+                    if (expressionOverlay && eatCrumbsStage == 0) {
                         eatCrumbsStage = 1;
-                        spawnParticles(4, 6, 0f, 120f);
+                        spawnParticles(4, 7, mouthX, mouthY);
+                        spawnParticles(1, 3, mouthX, -140f);
                     }
+                } else if (p < 0.80f) {
+                    float u = (p - 0.44f) / 0.36f;
+                    float chew = (float) Math.sin(u * Math.PI * 5.0);
+                    out.mouthOpen = Math.abs(chew) * 0.46f;
+                    out.squashX = chew * 0.035f;
+                    out.squashY = -chew * 0.035f;
+                    out.blushBoost = 0.65f;
+                    out.angleZ = (float) Math.sin(u * Math.PI * 2.5) * 4.5f;
                 } else {
-                    out.cookieAlpha = 0f;
+                    float u = (p - 0.80f) / 0.20f;
                     out.flatEyes = 1f;
-                    out.blushBoost = 0.85f;
-                    out.angleZ = (float) Math.sin((p - 0.78f) / 0.22f * Math.PI * 2.0) * 5f;
+                    out.blushBoost = 0.90f;
+                    out.angleZ = (float) Math.sin(u * Math.PI * 2.0) * 5.5f;
                 }
                 break;
             }

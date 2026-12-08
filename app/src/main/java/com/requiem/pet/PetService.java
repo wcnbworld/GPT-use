@@ -712,7 +712,13 @@ public final class PetService extends Service {
     }
     private void dockGeometry() {
         String mode=visibleDockStage();
-        bodySize(dp(EdgeDock.visibleWidth(repository.size(),mode,false)),dp("half".equals(mode)?repository.bodyHeight():EdgeDock.height(repository.size(),mode)));
+        if (pet.chibiOverlayActive() && ("head".equals(mode) || "half".equals(mode))) {
+            int s = repository.size();
+            float wFactor = "half".equals(mode) ? 0.82f : 0.56f;
+            bodySize(dp(s * wFactor), dp(s * 1.12f));
+        } else {
+            bodySize(dp(EdgeDock.visibleWidth(repository.size(),mode,false)),dp("half".equals(mode)?repository.bodyHeight():EdgeDock.height(repository.size(),mode)));
+        }
         pet.dockMode(mode,dockSide);
     }
     private void advanceDock(){
@@ -728,12 +734,6 @@ public final class PetService extends Service {
             expandDock();
             if (pet != null && pet.chibiOverlayActive()) {
                 pet.chibiRenderer().startPopOutFromEdge(popSide);
-                int screenW = screenSize().x;
-                int inset = dp(32);
-                params.x = popSide == 0 ? Math.min(Math.max(0, screenW - params.width), inset)
-                        : Math.max(0, screenW - params.width - inset);
-                constrain(); update();
-                repository.position(params.x, params.y);
                 pet.invalidate();
             }
         }
@@ -786,7 +786,8 @@ public final class PetService extends Service {
     private void expandDock(boolean publishWindow) {
         if (!docked) return;
         int beforeHeight = params.height;
-        docked = false;dockStage="head";peekY=-1;repository.dockStage("full"); bodySize(dp(repository.size()),dp(repository.bodyHeight()));
+        docked = false;dockStage="head";peekY=-1;repository.dockStage("full");
+        bodySize(dp(repository.size()),dp(pet.chibiOverlayActive() ? pet.displayBodyHeight() : repository.bodyHeight()));
         params.x = EdgeDock.x(dockSide, params.width, screenSize().x);
         params.y -= Math.max(0, (params.height - beforeHeight) / 2);
         pet.dockMode("full", dockSide); constrain();

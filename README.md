@@ -1,6 +1,8 @@
-# 桌宠软件 · 当前源码 v0.2.276
+# 桌宠软件 · 当前源码 v0.2.279
 
-当前版本以 `app/build.gradle` 为准：v0.2.276，versionCode 278。包名 `com.requiem.pet`。
+当前版本以 `app/build.gradle` 为准：v0.2.279，versionCode 281。包名 `com.requiem.pet`。
+
+大头 Live2D 的饼干跟随嘴部定位，加入咬合、碎屑、咀嚼与收尾表情。调整贴边弹出和闲置视线。
 
 修复大头 Live2D 的大小即时调整、贴边尺寸同步、头发透明边缘、跳跃、追视及气泡位置。
 
