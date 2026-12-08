@@ -472,7 +472,7 @@ public final class AiController {
         }
     }
     private String petDisplayName() {
-        try { String n = pet.snapshot().optString("petName", "桌宠"); return n.trim().isEmpty() ? "桌宠" : n.trim(); }
+        try { String n = pet.petName(); return (n == null || n.trim().isEmpty()) ? "桌宠" : n.trim(); }
         catch (Exception ignored) { return "桌宠"; }
     }
     synchronized void recordDeparture(String text){if(cloudRestoring)return;append("assistant",text,"proactive");prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);postProactiveNotification(petDisplayName()+" · 出门提醒",text);}
@@ -1552,7 +1552,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         latestReply = visibleResponse; latestAt = System.currentTimeMillis();latestAutomaticNewsAt=0;latestAutomaticContentAt=proactive?latestAt:0;latestWatchContentAt=watchFrame!=null?latestAt:0;
                         prefs.edit().putString("messages", history.toString()).apply();
                         if(proactive||outside)PetWidgetProvider.refresh(context);
-                        if(proactive&&!visibleResponse.isBlank())postProactiveNotification(petDisplayName(),visibleResponse);
+                        if(proactive&&!visibleResponse.trim().isEmpty())postProactiveNotification(petDisplayName(),visibleResponse);
                         pet.interact("happy");
                     }
                 }

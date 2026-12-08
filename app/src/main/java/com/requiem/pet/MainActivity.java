@@ -767,11 +767,6 @@ public final class MainActivity extends Activity {
             try{
                 if(ai.busy())return "桌宠正在回复，请等回复完成再修改人设";
                 ai.settings.savePersona(persona);
-                boolean wantNotify = config.optBoolean("proactiveNotify", ai.settings.proactiveNotify());
-                ai.settings.saveProactiveNotify(wantNotify);
-                if (wantNotify && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12));
-                }
                 ai.settingsSaved();
                 runOnUiThread(MainActivity.this::push);
                 return "";
@@ -790,6 +785,11 @@ public final class MainActivity extends Activity {
                 int casualInterval = IntervalValue.configSeconds(config, "casualIntervalSeconds", "casualInterval", ai.settings.casualIntervalSeconds());
                 ai.settings.save(config.getString("endpoint"), config.getString("model"), ai.settings.persona(),
                     config.optString("key"), config.optBoolean("proactive"), interval, config.optBoolean("casual", ai.settings.casual()), casualInterval, config.optBoolean("imageSupport",AiProtocol.vision(config.getString("model"))));
+                boolean wantNotify = config.optBoolean("proactiveNotify", ai.settings.proactiveNotify());
+                ai.settings.saveProactiveNotify(wantNotify);
+                if (wantNotify && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12));
+                }
                 ai.settingsSaved();
                 runOnUiThread(()->{resetCapabilityTests();push();});
                 return "";

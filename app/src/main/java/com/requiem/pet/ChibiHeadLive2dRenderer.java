@@ -1260,4 +1260,28 @@ final class ChibiHeadLive2dRenderer {
     private static float clamp(float v, float lo, float hi) {
         return Math.max(lo, Math.min(hi, v));
     }
+
+    void release() {
+        for (Layer l : layers) {
+            if (l.bmp != null && !l.bmp.isRecycled()) l.bmp.recycle();
+            l.bmp = null;
+        }
+        layers.clear();
+        releaseSideHead(turnRight);
+        releaseSideHead(turnLeft);
+        loaded = false;
+        loadFailed = false;
+    }
+
+    private static void releaseSideHead(SideHead sh) {
+        if (sh == null) return;
+        if (sh.baseBmp != null && !sh.baseBmp.isRecycled()) sh.baseBmp.recycle();
+        if (sh.closedBmp != null && !sh.closedBmp.isRecycled()) sh.closedBmp.recycle();
+        if (sh.irisBmp != null && !sh.irisBmp.isRecycled()) sh.irisBmp.recycle();
+        if (sh.lashBmp != null && !sh.lashBmp.isRecycled()) sh.lashBmp.recycle();
+        sh.baseBmp = null;
+        sh.closedBmp = null;
+        sh.irisBmp = null;
+        sh.lashBmp = null;
+    }
 }
