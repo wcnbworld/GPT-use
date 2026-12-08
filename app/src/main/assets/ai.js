@@ -332,7 +332,7 @@ window.renderAI = function (snapshot) {
   $('chat-stop').hidden=!aiState.busy;
   $('reply-streaming').checked=aiState.streaming!==false;
   $('ai-flavor-enabled').checked=aiState.aiFlavorEnabled!==false;
-  $('ai-flavor-status').textContent=aiState.aiFlavorEnabled===false?'已关闭，仅使用本地台词':aiState.aiFlavorStatus||'少量AI台词已开启，互动时按需补充';
+  $('ai-flavor-status').textContent=aiState.aiFlavorEnabled===false?'已关闭，仅使用本地台词':(aiState.aiFlavorStatus||((aiState.aiFlavorTouchCount||0)>0?`已存 ${aiState.aiFlavorTouchCount} 条点击 / ${aiState.aiFlavorIdleCount||0} 条待机台词，随人设与记忆持续更新`:'已开启，点击桌宠后自动结合人设与记忆生成语料库'));
   renderCapabilities();
   $('screen-share').textContent = aiState.screenActive ? '停止读取' : '开启读取';
   $('screen-share').setAttribute('aria-pressed', String(aiState.screenActive));
@@ -699,6 +699,7 @@ setInterval(renewChatInput,5000);
 document.addEventListener('visibilitychange',renewChatInput);
 
 $('ai-flavor-enabled').addEventListener('change',()=>{if(!nativeMode||typeof Native.aiFlavorConfigure!=='function'){showToast('请在新版安卓安装包中使用');return;}Native.aiFlavorConfigure($('ai-flavor-enabled').checked);});
+if($('ai-flavor-refresh'))$('ai-flavor-refresh').addEventListener('click',()=>{if(!nativeMode||typeof Native.aiFlavorRefresh!=='function'){showToast('请在新版安卓安装包中使用');return;}Native.aiFlavorRefresh();});
 
 function renderWake(value){
  if(nativeMode&&(!value||typeof value.enabled!=='boolean'))return;

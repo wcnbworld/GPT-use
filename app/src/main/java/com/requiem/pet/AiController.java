@@ -640,7 +640,7 @@ public final class AiController {
         JSONArray visibleChat=MessageGroups.display(history,"chat");
         try {
             return new JSONObject().put("gameQuiet",gameQuiet.snapshot()).put("news",newsSnapshot()).put("search",searchSnapshot()).put("apiSchemes",apiSchemeSnapshot()).put("config", settings.snapshot()).put("watchConfig",watchSettings.snapshot()).put("purchaseLearning",prefs.getBoolean("purchaseLearning",true)).put("purchaseStatus",!prefs.getBoolean("purchaseLearning",true)?"购买观察已关闭":!memories.automatic()?"自动记忆未开启，购买信息不会写入长期记忆":purchaseTrail.status()).put("busy", busy())
-                .put("phoneSuggestions",phoneOffers.snapshot(SystemClock.elapsedRealtime())).put("aiFlavorEnabled",prefs.getBoolean("aiFlavor",true)).put("aiFlavorStatus",flavorStatus).put("streamToken",activeStreamId).put("streaming",streaming()).put("partialReply",partialReply).put("pendingPrompt",pendingPrompt).put("requestPhase",requestPhase).put("automaticBusy",busy()&&automaticWork).put("inputPaused",inputBlocked()).put("messages",visibleChat).put("chatHasOlder",hasOlderChat(visibleChat)).put("chatHistoryVersion",chatHistoryVersion).put("proactiveMessages",MessageGroups.display(history,"proactive")).put("latestReply", latestReply)
+                .put("phoneSuggestions",phoneOffers.snapshot(SystemClock.elapsedRealtime())).put("aiFlavorEnabled",prefs.getBoolean("aiFlavor",true)).put("aiFlavorStatus",flavorStatus).put("aiFlavorTouchCount",pet.aiFlavorTouchCount()).put("aiFlavorIdleCount",pet.aiFlavorIdleCount()).put("streamToken",activeStreamId).put("streaming",streaming()).put("partialReply",partialReply).put("pendingPrompt",pendingPrompt).put("requestPhase",requestPhase).put("automaticBusy",busy()&&automaticWork).put("inputPaused",inputBlocked()).put("messages",visibleChat).put("chatHasOlder",hasOlderChat(visibleChat)).put("chatHistoryVersion",chatHistoryVersion).put("proactiveMessages",MessageGroups.display(history,"proactive")).put("latestReply", latestReply)
                 .put("latestAt", latestAt).put("error", lastError).put("screenActive", ScreenService.active)
                 .put("together",together).put("watchStatus",watchStatus).put("autoWatch",autoWatchSnapshot()).put("watchCaptureMode",watchCaptureMode()).put("watchScreenshotInterval",screenshotInterval()).put("watchCaptureStats",JsonData.object("attempts",screenshotAttempts,"successes",screenshotSuccesses,"lastAt",screenshotLastAt,"error",screenshotError)).put("watchInterval",watchInterval()).put("outsideInterval",outsideInterval()).put("screenReady", ScreenService.frameReady()).put("screenStatus", ScreenService.uiStatus()).put("screenSingleShotAvailable",AiRoutePolicy.singleShot(true,together&&!watchScreenshot(),OneShotScreenCapture.available())).put("screenAttachAvailable",attachReason.isEmpty()).put("screenAttachSelectable",screenAttachmentSelectable()).put("screenAttachReason",attachReason).put("memory", memorySnapshot())
                 .put("proactiveStatus", proactiveStatus()).put("notice", lastNotice).put("requests",requestLog.snapshot());
@@ -1269,26 +1269,35 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
         });
     }
     private boolean flavorAllowed(){return prefs.getBoolean("aiFlavor",true)&&!gameQuiet.active()&&!inputBlocked()&&!cloudRestoring&&!OutsideCameraActivity.isActive()&&!cloudAuthUi&&!together&&!chatOpen&&!pet.quiet()&&!pet.focusRunning()&&!"sleep".equals(pet.action())&&settings.ready()&&context.getSystemService(PowerManager.class).isInteractive()&&!context.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();}
-    public void flavorInteraction(){
-        if(!flavorAllowed()||busy())return;
+    public void flavorInteraction(){flavorInteraction(false);}
+    public String refreshFlavors(){
+        if(!prefs.getBoolean("aiFlavor",true))return "请先开启「持续更新互动语料库」开关";
+        if(!settings.ready())return "请先在日常接口配置 API Key";
+        if(busy())return "桌宠正在处理其他请求，请稍后再试";
+        boolean started=flavorInteraction(true);
+        return started?"正在结合人设与记忆更新语料库，完成后自动替换…":"正在更新中，请稍候";
+    }
+    private boolean flavorInteraction(boolean force){
+        if((!force&&!flavorAllowed())||(force&&(!prefs.getBoolean("aiFlavor",true)||!settings.ready()||cloudRestoring))||busy())return false;
         final String endpoint,model,persona;
         synchronized(settings){endpoint=settings.endpoint();model=settings.model();persona=settings.persona();}
         String scene=TouchReplies.night(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))?"night":"day";
-        final int cacheTicket=pet.flavorInteraction(endpoint+"|"+model+"|"+persona+"|"+scene,scene,System.currentTimeMillis());
-        if(cacheTicket<0)return;
-        synchronized(this){if(cloudRestoring||!busy.compareAndSet(false,true)){pet.finishFlavors(cacheTicket,"",System.currentTimeMillis());return;}automaticWork=true;flavorRunning=true;}
+        final int cacheTicket=pet.flavorInteraction(endpoint+"|"+model+"|"+persona,scene,System.currentTimeMillis(),force);
+        if(cacheTicket<0)return false;
+        synchronized(this){if(cloudRestoring||!busy.compareAndSet(false,true)){pet.finishFlavors(cacheTicket,"",System.currentTimeMillis());return false;}automaticWork=true;flavorRunning=true;}
         final int ticket=generation.get();
         final String background,avoided=pet.flavorAvoided();
         final long flavorMemoryRevision=memories.revision();
         synchronized(this){
             JSONArray rows=new JSONArray();
-            for(int i=history.length()-1;i>=0&&rows.length()<4;i--){
+            for(int i=history.length()-1;i>=0&&rows.length()<8;i--){
                 JSONObject row=history.optJSONObject(i);if(row==null||!"chat".equals(row.optString("category","chat"))||row.optString("content").startsWith("[主动陪伴]"))continue;
-                String text=row.optString("content");rows.put(JsonData.object("role",row.optString("role"),"content",text.substring(0,Math.min(240,text.length()))));
+                String text=row.optString("content");rows.put(JsonData.object("role",row.optString("role"),"content",text.substring(0,Math.min(260,text.length()))));
             }
-            String memory=memories.context();background=rows.toString()+"\n已有记忆："+memory.substring(0,Math.min(800,memory.length()));
+            String memory=memories.context();background=rows.toString()+"
+长期记忆："+memory.substring(0,Math.min(1600,memory.length()));
         }
-        flavorStatus="正在少量补充备用台词，点击仍立即回应";
+        flavorStatus="正在结合人设与记忆更新语料库，点击仍立即回应…";
         worker.execute(()->{
             String response="";
             try{
@@ -1300,21 +1309,27 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                 settings.assertNoKeysIn(request.toString());watchSettings.assertNoKeysIn(request.toString());searchSettings.assertNoKeyIn(request.toString());
                 if(AiProvider.identify(endpoint).equals("doubao"))AiThinking.apply(request,endpoint,"disabled");
                 if(ticket!=generation.get())throw new CancellationException();
-                response=trackedSend("互动台词补充","日常接口",endpoint,key,request);
+                response=trackedSend("互动语料库更新","日常接口",endpoint,key,request);
                 if(!key.isEmpty()&&response.contains(key))throw new IllegalArgumentException("台词包含密钥，已丢弃");
                 settings.assertNoKeysIn(response);watchSettings.assertNoKeysIn(response);searchSettings.assertNoKeyIn(response);
-            }catch(Exception failure){response="";/* Keep local lines; never show raw private/provider responses. */}
+            }catch(Exception failure){response="";/* Keep existing corpus; never show raw private/provider responses. */}
             final String result=response;
             main.post(()->{
                 try{
                     synchronized(AiController.this){
-                        boolean current=ticket==generation.get()&&flavorAllowed()&&memories.revision()==flavorMemoryRevision;
+                        boolean stillAllowed=force?(prefs.getBoolean("aiFlavor",true)&&settings.ready()&&!cloudRestoring):flavorAllowed();
+                        boolean current=ticket==generation.get()&&stillAllowed&&memories.revision()==flavorMemoryRevision;
                         boolean accepted=pet.finishFlavors(cacheTicket,current?result:"",System.currentTimeMillis());
-                        if(ticket==generation.get())flavorStatus=accepted?"备用台词已补充，后续互动和首页待机少量穿插":"本次未补充，继续使用本地台词；聊天不受影响";
+                        if(ticket==generation.get()){
+                            flavorStatus=accepted
+                                ?("已更新语料库：现有 "+pet.aiFlavorTouchCount()+" 条点击 / "+pet.aiFlavorIdleCount()+" 条待机台词，持续自动滚动替换")
+                                :("本次未更新，继续沿用已有语料（现有 "+pet.aiFlavorTouchCount()+" 条点击台词）");
+                        }
                     }
                 }finally{flavorRunning=false;automaticWork=false;drainingAutomatic=false;busy.set(false);}
             });
         });
+        return true;
     }
     private boolean automaticAllowed(){
         int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);

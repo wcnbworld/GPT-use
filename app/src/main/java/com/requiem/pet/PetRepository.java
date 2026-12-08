@@ -182,12 +182,18 @@ public final class PetRepository {
     public int maxTaps() { int maximum=4;JSONArray items=catalog.items(appearance());for(int i=0;i<items.length();i++){String t=items.optJSONObject(i).optString("trigger");if(t.matches("click[1-8]"))maximum=Math.max(maximum,Integer.parseInt(t.substring(5)));}return maximum; }
     public synchronized boolean focusRunning() { return state.focusDeadline > 0; }
     public synchronized String touchReply() { return touchReply; }
-    public synchronized void aiFlavorEnabled(boolean enabled){aiFlavorEnabled=enabled;if(!enabled){aiFlavors.clear();aiFlavorScene="";if(idleIsAi)idleReply="";}}
-    public synchronized void clearAiFlavors(){aiFlavors.clear();aiFlavorScene="";if(idleIsAi)idleReply="";}
-    public synchronized int flavorInteraction(String binding,String scene,long now){
+    public synchronized void aiFlavorEnabled(boolean enabled){aiFlavorEnabled=enabled;if(!enabled){aiFlavors.clear();aiFlavorScene="";if(idleIsAi)idleReply="";prefs.edit().putString("aiFlavorHistory",aiFlavors.serialize()).apply();}}
+    public synchronized void clearAiFlavors(){aiFlavors.clear();aiFlavorScene="";if(idleIsAi)idleReply="";prefs.edit().putString("aiFlavorHistory",aiFlavors.serialize()).apply();}
+    public synchronized int aiFlavorTouchCount(){return aiFlavors.touchCount();}
+    public synchronized int aiFlavorIdleCount(){return aiFlavors.idleCount();}
+    public synchronized int flavorInteraction(String binding,String scene,long now){return flavorInteraction(binding,scene,now,false);}
+    public synchronized int flavorInteraction(String binding,String scene,long now,boolean force){
         if(!aiFlavorEnabled)return -1;
-        aiFlavors.bind(binding);aiFlavorScene=scene;String line=aiFlavors.tap(now);if(!line.isEmpty())touchReply=line;
-        int ticket=aiFlavors.begin(now);prefs.edit().putString("aiFlavorHistory",aiFlavors.serialize()).putString("touchReply",touchReply).apply();return ticket;
+        aiFlavors.bind(binding);aiFlavorScene=scene;
+        if(!force){String line=aiFlavors.tap(now);if(!line.isEmpty())touchReply=line;}
+        int ticket=force?aiFlavors.beginForce(now):aiFlavors.begin(now);
+        prefs.edit().putString("aiFlavorHistory",aiFlavors.serialize()).putString("touchReply",touchReply).apply();
+        return ticket;
     }
     public synchronized boolean finishFlavors(int ticket,String text,long now){boolean accepted=aiFlavors.finish(ticket,text,now,touchReplies.recent());prefs.edit().putString("aiFlavorHistory",aiFlavors.serialize()).apply();return accepted;}
     public synchronized String flavorAvoided(){java.util.List<String> ai=aiFlavors.recent(),local=touchReplies.recent();return new JSONArray(ai.subList(Math.max(0,ai.size()-20),ai.size())).toString()+new JSONArray(local.subList(Math.max(0,local.size()-16),local.size())).toString();}
@@ -260,7 +266,7 @@ public final class PetRepository {
         long now=System.currentTimeMillis();int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         String context=focusRunning()?"focus":TouchReplies.night(hour)?"night":"day";
         if(idleReply.isEmpty()||!context.equals(idleReplyContext)||now<idleReplyAt||now-idleReplyAt>=45000){
-            idleReply=aiFlavorEnabled&&context.equals(aiFlavorScene)?aiFlavors.idle(now):"";idleIsAi=!idleReply.isEmpty();if(idleReply.isEmpty())idleReply=touchReplies.idle(focusRunning(),hour);idleReplyAt=now;idleReplyContext=context;
+            idleReply=aiFlavorEnabled?aiFlavors.idle(now):"";idleIsAi=!idleReply.isEmpty();if(idleReply.isEmpty())idleReply=touchReplies.idle(focusRunning(),hour);idleReplyAt=now;idleReplyContext=context;
             prefs.edit().putString("touchReplies",new JSONArray(touchReplies.recent()).toString()).putString("aiFlavorHistory",aiFlavors.serialize()).apply();
         }
         return idleReply;
