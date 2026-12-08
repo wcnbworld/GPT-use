@@ -437,10 +437,13 @@ public final class AiController {
         try {
             android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
             if (nm == null || !nm.areNotificationsEnabled()) return false;
-            String channelId = "pet_proactive_message";
+            String channelId = "pet_proactive_message_v2";
             android.app.NotificationChannel ch = new android.app.NotificationChannel(
-                channelId, "桌宠主动消息", android.app.NotificationManager.IMPORTANCE_HIGH);
+                channelId, "桌宠主动消息（横幅）", android.app.NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("桌宠主动对话、新闻简讯、出门、充电与邮件提醒的顶部横幅提醒");
+            ch.enableVibration(true);
+            ch.enableLights(true);
+            ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
             if (nm.getNotificationChannel(channelId).getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) return false;
             android.content.Intent intent = new android.content.Intent(context, MainActivity.class)
@@ -460,6 +463,9 @@ public final class AiController {
                 .setContentText(cleanBody)
                 .setStyle(new android.app.Notification.BigTextStyle().bigText(cleanBody))
                 .setCategory(android.app.Notification.CATEGORY_MESSAGE)
+                .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
+                .setShowWhen(true)
+                .setDefaults(android.app.Notification.DEFAULT_ALL)
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build();

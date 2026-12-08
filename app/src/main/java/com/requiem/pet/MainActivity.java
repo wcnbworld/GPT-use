@@ -923,6 +923,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void purchaseConfigure(boolean enabled){runOnUiThread(()->{ai.configurePurchases(enabled);push();});}
         @JavascriptInterface public String notificationConfigure(String payload){try{NotificationForwarder.configure(MainActivity.this,new JSONObject(payload));runOnUiThread(MainActivity.this::push);return "";}catch(Exception invalid){return invalid.getMessage()==null?"通知设置保存失败":invalid.getMessage();}}
         @JavascriptInterface public void mailReminderOpen(){runOnUiThread(()->startActivity(new Intent(MainActivity.this,MailReminderActivity.class)));}
+        @JavascriptInterface public void triggerChibiMotion(String motionId){ PetService.triggerChibiMotion(motionId); }
         @JavascriptInterface public void setProactiveNotify(boolean enabled){
             ai.settings.saveProactiveNotify(enabled);
             if (enabled && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

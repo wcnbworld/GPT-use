@@ -763,3 +763,12 @@ if ($('top-proactive-notify')) {
     if (window.Native?.setProactiveNotify) window.Native.setProactiveNotify(next);
   });
 }
+
+if ($('chibi-motion-bar')) {
+  $('chibi-motion-bar').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-chibi-motion]');
+    if (btn && window.Native?.triggerChibiMotion) {
+      window.Native.triggerChibiMotion(btn.dataset.chibiMotion);
+    }
+  });
+}

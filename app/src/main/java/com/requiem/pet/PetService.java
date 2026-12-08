@@ -90,6 +90,19 @@ public final class PetService extends Service {
     private long chibiJumpStartMs, chibiJumpDurationMs;
     private int chibiJumpFromX, chibiJumpFromY, chibiJumpToX, chibiJumpToY, chibiJumpDirX, chibiJumpDirY;
     private float lastDragDx;
+    private float lastTapNormY = 0.5f;
+    static void triggerChibiMotion(String motionId) {
+        PetService service = current;
+        if (service != null && motionId != null) {
+            service.handler.post(() -> {
+                if (current == service && service.pet != null) {
+                    if (service.docked) service.expandDock();
+                    service.pet.chibiRenderer().playMotion(motionId, service.repository.expressionOverlay());
+                    service.pet.invalidate();
+                }
+            });
+        }
+    }
     private final Runnable chibiJumpStep = new Runnable() {
         @Override public void run() {
             if (!chibiJumping || pet == null || params == null) { chibiJumping = false; return; }
@@ -426,7 +439,7 @@ public final class PetService extends Service {
             boolean wasDocked = docked;
             if(docked)advanceDock();
             if (repository.chibiLive2dOverlay() && !wasDocked && pet != null) {
-                pet.chibiRenderer().onSingleTap(0.5f, repository.expressionOverlay());
+                pet.chibiRenderer().onSingleTap(lastTapNormY, repository.expressionOverlay());
                 pet.invalidate();
             }
             long before=repository.actionSequence();repository.tapAction();ai.flavorInteraction();
@@ -529,6 +542,7 @@ public final class PetService extends Service {
             if (event.getPointerCount() > 1) { gestures.cancel(); accepted[0]=false; return true; }
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        lastTapNormY = pet.getHeight() > 0 ? Math.max(0f, Math.min(1f, event.getY() / pet.getHeight())) : 0.5f;
                         if(repository.eyeTracking()){PetLiveEffects.setActivePointerScreenPoint(event.getRawX(),event.getRawY());PetLiveEffects.setGlobalGazeScreenPoint(event.getRawX(),event.getRawY(),SystemClock.uptimeMillis());}
                         stopWander();
                         origin[0] = params.x; origin[1] = params.y;

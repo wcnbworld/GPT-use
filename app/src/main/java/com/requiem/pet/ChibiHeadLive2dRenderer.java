@@ -39,6 +39,12 @@ final class ChibiHeadLive2dRenderer {
     static final String MOTION_ANGRY = "angry";
     static final String MOTION_DISGUST = "disgust";
     static final String MOTION_EAT = "eat";
+    static final String MOTION_WINK = "wink";
+    static final String MOTION_NOD = "nod";
+    static final String MOTION_SHAKE = "shake";
+    static final String MOTION_SURPRISED = "surprised";
+    static final String MOTION_SHY = "shy";
+    static final String MOTION_SLEEPY = "sleepy";
     static final String MOTION_JUMP_LEFT = "jumpLeft";
     static final String MOTION_JUMP_RIGHT = "jumpRight";
     static final String MOTION_JUMP_UP_LEFT = "jumpUpLeft";
@@ -78,7 +84,7 @@ final class ChibiHeadLive2dRenderer {
     private static final class MotionOut {
         float headX, headY, angleZ, offsetX, offsetY, squashX, squashY;
         float eyeOpenR = 1f, eyeOpenL = 1f, eyeShiftX, eyeShiftY;
-        float flatEyes, blushBoost, mouthOpen;
+        float flatEyes, blushBoost, mouthOpen, browY;
         float turnRightBlend, turnLeftBlend;
         int browMode; // 0=normal, 1=furrow, 2=angry, 3=disgust
         boolean hasCookie;
@@ -274,10 +280,10 @@ final class ChibiHeadLive2dRenderer {
     void onSingleTap(float normY, boolean expressionOverlay) {
         long now = SystemClock.uptimeMillis();
         noteInteraction(now);
-        // Record tap timestamp in 4-second rolling window
+        // Record deliberate single-tap timestamps in 7-second rolling window (distinct from 200ms multi-tap features)
         int keep = 0;
         for (int i = 0; i < recentTapCount; i++) {
-            if (now - recentTapMs[i] <= 4000L) recentTapMs[keep++] = recentTapMs[i];
+            if (now - recentTapMs[i] <= 7000L) recentTapMs[keep++] = recentTapMs[i];
         }
         if (keep < recentTapMs.length) recentTapMs[keep++] = now;
         else {
@@ -298,14 +304,19 @@ final class ChibiHeadLive2dRenderer {
             recentTapCount = 0;
             return;
         }
-        if (normY > 0.62f && random.nextFloat() < 0.14f) {
-            playMotion(MOTION_DISGUST, expressionOverlay);
-            return;
+        float roll = random.nextFloat();
+        if (normY > 0.62f) {
+            if (roll < 0.28f) { playMotion(MOTION_DISGUST, expressionOverlay); return; }
+            if (roll < 0.46f) { playMotion(MOTION_SURPRISED, expressionOverlay); return; }
+            if (roll < 0.64f) { playMotion(MOTION_SHY, expressionOverlay); return; }
         }
-        if (random.nextFloat() < 0.80f) {
+        if (roll < 0.64f) {
             playMotion(MOTION_HAPPY, expressionOverlay);
+        } else if (roll < 0.78f) {
+            playMotion(MOTION_WINK, expressionOverlay);
+        } else if (roll < 0.90f) {
+            playMotion(MOTION_SHY, expressionOverlay);
         } else {
-            // Subtle cheerful bounce
             bowVel += 120f;
             wheatVel -= 120f;
             if (expressionOverlay) spawnParticles(0, 3, 0f, -210f);
@@ -319,9 +330,23 @@ final class ChibiHeadLive2dRenderer {
         if (replyText == null) return;
         if (containsAny(replyText, "饼干", "饿", "零食", "奶茶", "好吃", "投喂", "吃点")) {
             playMotion(MOTION_EAT, expressionOverlay);
+        } else if (containsAny(replyText, "生气", "发怒", "讨厌", "气死", "别惹")) {
+            playMotion(MOTION_ANGRY, expressionOverlay);
         } else if (containsAny(replyText, "嫌弃", "无语", "切~", "笨蛋", "哼")) {
             playMotion(MOTION_DISGUST, expressionOverlay);
-        } else if (containsAny(replyText, "开心", "喜欢", "谢谢", "可爱", "棒", "厉害", "哈哈", "嘿嘿")) {
+        } else if (containsAny(replyText, "惊讶", "哇", "居然", "真的吗", "吓一跳", "天哪")) {
+            playMotion(MOTION_SURPRISED, expressionOverlay);
+        } else if (containsAny(replyText, "害羞", "不好意思", "脸红", "夸我")) {
+            playMotion(MOTION_SHY, expressionOverlay);
+        } else if (containsAny(replyText, "秘密", "调皮", "眨眼", "嘿嘿")) {
+            playMotion(MOTION_WINK, expressionOverlay);
+        } else if (containsAny(replyText, "不行", "不要", "才不是", "不可以", "没门")) {
+            playMotion(MOTION_SHAKE, expressionOverlay);
+        } else if (containsAny(replyText, "好的", "没问题", "当然", "嗯嗯", "收到", "答应")) {
+            playMotion(MOTION_NOD, expressionOverlay);
+        } else if (containsAny(replyText, "困", "晚安", "想睡", "打盹")) {
+            playMotion(MOTION_SLEEPY, expressionOverlay);
+        } else if (containsAny(replyText, "开心", "喜欢", "谢谢", "可爱", "棒", "厉害", "哈哈")) {
             playMotion(MOTION_HAPPY, expressionOverlay);
         }
     }
@@ -357,6 +382,28 @@ final class ChibiHeadLive2dRenderer {
                 break;
             case MOTION_EAT:
                 motionDurationMs = 2900L;
+                break;
+            case MOTION_WINK:
+                motionDurationMs = 1500L;
+                if (expressionOverlay) spawnParticles(0, 3, -150f, -200f);
+                break;
+            case MOTION_NOD:
+                motionDurationMs = 1600L;
+                break;
+            case MOTION_SHAKE:
+                motionDurationMs = 1700L;
+                break;
+            case MOTION_SURPRISED:
+                motionDurationMs = 1650L;
+                if (expressionOverlay) spawnParticles(0, 4, 0f, -230f);
+                break;
+            case MOTION_SHY:
+                motionDurationMs = 2600L;
+                if (expressionOverlay) spawnParticles(1, 4, 0f, -180f);
+                break;
+            case MOTION_SLEEPY:
+                motionDurationMs = 3400L;
+                if (expressionOverlay) spawnParticles(5, 2, 210f, -240f);
                 break;
             case MOTION_JUMP_LEFT:
             case MOTION_JUMP_RIGHT:
@@ -751,7 +798,7 @@ final class ChibiHeadLive2dRenderer {
                     || id.startsWith("07_") || id.startsWith("08_") || id.startsWith("09_")) {
                 canvas.translate(px * 0.48f, py * 0.42f);
             } else if ("10_eyebrows".equals(id)) {
-                canvas.translate(px * 0.52f, py * 0.48f);
+                canvas.translate(px * 0.52f, py * 0.48f + m.browY);
             } else if ("11_front_hair".equals(id)) {
                 canvas.translate(px * 0.30f, py * 0.25f);
             } else if ("12_bow".equals(id)) {
@@ -1045,7 +1092,7 @@ final class ChibiHeadLive2dRenderer {
         out.headX = 0f; out.headY = 0f; out.angleZ = 0f;
         out.offsetX = 0f; out.offsetY = 0f; out.squashX = 0f; out.squashY = 0f;
         out.eyeOpenR = 1f; out.eyeOpenL = 1f; out.eyeShiftX = 0f; out.eyeShiftY = 0f;
-        out.flatEyes = 0f; out.blushBoost = 0f; out.mouthOpen = 0f;
+        out.flatEyes = 0f; out.blushBoost = 0f; out.mouthOpen = 0f; out.browY = 0f;
         out.turnRightBlend = 0f; out.turnLeftBlend = 0f;
         out.browMode = 0; out.hasCookie = false; out.popOutSide = -1;
         out.popOutProgress = 0f; out.popOutWindup = 0f; out.popOutArcY = 0f;
@@ -1093,6 +1140,76 @@ final class ChibiHeadLive2dRenderer {
                 out.angleZ = 8.5f * env;
                 out.offsetX = 18f * env;
                 break;
+
+            case MOTION_WINK:
+                out.eyeOpenR = 1f - 0.98f * env;
+                out.eyeOpenL = 1f;
+                out.angleZ = 7.5f * env;
+                out.headX = 0.35f * env;
+                out.browY = -7f * env;
+                out.mouthOpen = 0.20f * env;
+                break;
+
+            case MOTION_NOD: {
+                float nWave = (float) Math.sin(p * Math.PI * 4.0);
+                float down = Math.max(0f, nWave);
+                out.headY = down * 0.95f;
+                out.offsetY = down * 36f;
+                out.squashY = -down * 0.035f;
+                out.squashX = down * 0.025f;
+                out.mouthOpen = 0.18f * env;
+                break;
+            }
+
+            case MOTION_SHAKE: {
+                float sWave = (float) Math.sin(p * Math.PI * 5.0) * env;
+                out.headX = sWave * 1.15f;
+                out.angleZ = -sWave * 6.5f;
+                out.eyeShiftX = -sWave * 0.45f;
+                out.browY = 4f * env;
+                break;
+            }
+
+            case MOTION_SURPRISED: {
+                float hop = (float) Math.sin(Math.min(1f, p * 2.4f) * Math.PI);
+                out.offsetY = -hop * 55f;
+                out.squashY = hop * 0.075f - (1f - hop) * 0.02f * env;
+                out.squashX = -hop * 0.05f + (1f - hop) * 0.02f * env;
+                out.browY = -22f * env;
+                out.mouthOpen = 0.90f * env;
+                break;
+            }
+
+            case MOTION_SHY:
+                out.blushBoost = 0.85f * env;
+                out.angleZ = -8.5f * env + (float) Math.sin(p * Math.PI * 3.5) * 1.8f * env;
+                out.headY = 0.45f * env;
+                out.headX = -0.35f * env;
+                out.eyeShiftX = (float) Math.sin(p * Math.PI * 2.6) * 0.65f * env;
+                out.eyeShiftY = 0.25f * env;
+                out.browY = 7f * env;
+                break;
+
+            case MOTION_SLEEPY: {
+                if (p < 0.78f) {
+                    float dp = p / 0.78f;
+                    float droop = (float) Math.sin(dp * Math.PI * 0.5);
+                    out.eyeOpenR = 1f - droop;
+                    out.eyeOpenL = 1f - droop;
+                    out.headY = droop * 0.85f;
+                    out.offsetY = droop * 28f;
+                    out.browY = droop * 9f;
+                } else {
+                    float wp = (p - 0.78f) / 0.22f;
+                    float jerk = (float) Math.sin(wp * Math.PI);
+                    out.offsetY = -jerk * 34f;
+                    out.angleZ = -jerk * 5f;
+                    out.squashY = jerk * 0.05f;
+                    out.squashX = -jerk * 0.03f;
+                    out.browY = -jerk * 16f;
+                }
+                break;
+            }
 
             case MOTION_EAT: {
                 final float mouthX = -80f;
