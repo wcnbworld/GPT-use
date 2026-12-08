@@ -640,7 +640,7 @@ public final class MainActivity extends Activity {
             if(resumed==MainActivity.this&&voice!=null)voice.speak("你好，这是一条聊天朗读测试。");
         });}
         @JavascriptInterface public void headphonePreview(){runOnUiThread(()->previewHeadphones("这是一条语音播报测试。"));}
-        @JavascriptInterface public void newsPreview(){runOnUiThread(()->{ai.previewNews((reply,error)->{if(error.isEmpty())previewHeadphones(reply);push();report(error.isEmpty()?"新闻已生成，可在对话中查看":error);});push();});}
+        @JavascriptInterface public void newsPreview(){runOnUiThread(()->{ai.previewNews((reply,error)->{if(error.isEmpty())previewHeadphones(reply);push();report(error.isEmpty()?(ai.settings.proactiveNotify()?"新闻已生成并推送到顶部横幅":"新闻已生成并试推横幅（自动推送请开启设置顶部开关）"):error);});push();});}
         @JavascriptInterface public void quickNote(String text){runOnUiThread(()->{
             if(text==null||text.trim().isEmpty()||text.trim().length()>4000){report("请输入1到4000字的笔记内容");return;}
             ai.completeLocalTask(new TaskCommand(text.trim(),0,"note",""),(reply,error)->{
@@ -942,7 +942,7 @@ public final class MainActivity extends Activity {
                     return;
                 }
                 boolean ok = ai.postProactiveNotification("新闻简讯测试", "这是一条顶部横幅测试；若只在通知栏未弹出横幅，请点「系统悬浮通知设置」开启悬浮通知。", true);
-                report(ok ? "已发送测试通知，请看屏幕顶部（若未弹横幅请点系统悬浮通知设置）" : "发送失败：请检查系统是否关闭了本应用通知权限");
+                report(ok ? (ai.settings.proactiveNotify() ? "已发送测试通知，请看屏幕顶部" : "测试横幅已发送（提示：请打开上方总开关，自动新闻/消息才会推送）") : "发送失败：请检查系统是否关闭了本应用通知权限");
             });
         }
         @JavascriptInterface public void openProactiveNotifyChannel(){

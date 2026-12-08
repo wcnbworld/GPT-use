@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 289
-        versionName '0.2.287-news-banner-fix'
+        versionCode 290
+        versionName '0.2.288-news-preview-banner'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
