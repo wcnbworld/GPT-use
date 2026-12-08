@@ -1294,8 +1294,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                 JSONObject row=history.optJSONObject(i);if(row==null||!"chat".equals(row.optString("category","chat"))||row.optString("content").startsWith("[主动陪伴]"))continue;
                 String text=row.optString("content");rows.put(JsonData.object("role",row.optString("role"),"content",text.substring(0,Math.min(260,text.length()))));
             }
-            String memory=memories.context();background=rows.toString()+"
-长期记忆："+memory.substring(0,Math.min(1600,memory.length()));
+            String memory=memories.context();background=rows.toString()+"\n长期记忆："+memory.substring(0,Math.min(1600,memory.length()));
         }
         flavorStatus="正在结合人设与记忆更新语料库，点击仍立即回应…";
         worker.execute(()->{
