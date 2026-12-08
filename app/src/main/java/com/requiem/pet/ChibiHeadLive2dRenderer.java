@@ -83,7 +83,7 @@ final class ChibiHeadLive2dRenderer {
 
     private static final class MotionOut {
         float headX, headY, angleZ, offsetX, offsetY, squashX, squashY;
-        float eyeOpenR = 1f, eyeOpenL = 1f, eyeShiftX, eyeShiftY;
+        float eyeOpenR = 1f, eyeOpenL = 1f, lidTilt = 0f, eyeShiftX, eyeShiftY;
         float flatEyes, blushBoost, mouthOpen, browY;
         float turnRightBlend, turnLeftBlend;
         int browMode; // 0=normal, 1=furrow, 2=angry, 3=disgust
@@ -694,8 +694,10 @@ final class ChibiHeadLive2dRenderer {
             }
         }
 
-        boolean isClosedR = (blinkVal * m.eyeOpenR < 0.22f) || (m.flatEyes > 0.45f) || sleepy;
-        boolean isClosedL = (blinkVal * m.eyeOpenL < 0.22f) || (m.flatEyes > 0.45f) || sleepy;
+        float openR = (sleepy || m.flatEyes > 0.45f) ? 0f : clamp(blinkVal * m.eyeOpenR, 0f, 1f);
+        float openL = (sleepy || m.flatEyes > 0.45f) ? 0f : clamp(blinkVal * m.eyeOpenL, 0f, 1f);
+        boolean isClosedR = (openR < 0.16f) || (m.flatEyes > 0.45f) || sleepy;
+        boolean isClosedL = (openL < 0.16f) || (m.flatEyes > 0.45f) || sleepy;
 
         float trBlend = currRightBlend;
         float tlBlend = currLeftBlend;
@@ -704,7 +706,7 @@ final class ChibiHeadLive2dRenderer {
         // 7. Draw Front 13-Layer Head
         if (frontAlpha > 0.01f) {
             drawFrontHead(canvas, frontAlpha, drawOriginX, drawOriginY, fitScale, totalAngleDeg,
-                    breath, m, isClosedR, isClosedL, lipOpen, expressionOverlay);
+                    breath, m, openR, openL, isClosedR, isClosedL, lipOpen, expressionOverlay);
         }
 
         // 8. Draw 3/4 Side Heads (3-layer gaze stack + subtle head follow + pure-black blink)
@@ -759,7 +761,8 @@ final class ChibiHeadLive2dRenderer {
 
     private void drawFrontHead(Canvas canvas, float alpha, float ox, float oy, float fitScale,
                                float totalAngleDeg, float breath, MotionOut m,
-                               boolean isClosedR, boolean isClosedL, float lipOpen, boolean expressionOverlay) {
+                               float openR, float openL, boolean isClosedR, boolean isClosedL,
+                               float lipOpen, boolean expressionOverlay) {
         float gazeShiftX = currEyeX * 24f;
         float gazeShiftY = currEyeY * 16f;
         float px = currHeadX * 32f;
@@ -812,6 +815,32 @@ final class ChibiHeadLive2dRenderer {
                 continue;
             }
 
+            // Half-closed upper eyelid clipping (reveals exact shaded skin of 02_face_base above eyelid!)
+            boolean halfR = !isClosedR && openR < 0.96f;
+            boolean halfL = !isClosedL && openL < 0.96f;
+            float lidYR = 696f + (1f - openR) * 132f;
+            float lidYL = 696f + (1f - openL) * 136f;
+            float tiltR = m.lidTilt * Math.min(1f, (1f - openR) * 2.5f);
+            float tiltL = m.lidTilt * Math.min(1f, (1f - openL) * 2.5f);
+
+            if (halfR && ("04_eye_white_R".equals(id) || "05_eye_iris_R".equals(id) || "06_eyelash_R".equals(id))) {
+                clipPath.reset();
+                clipPath.moveTo(280f, lidYR - tiltR);
+                clipPath.lineTo(560f, lidYR + tiltR);
+                clipPath.lineTo(560f, 920f);
+                clipPath.lineTo(280f, 920f);
+                clipPath.close();
+                canvas.clipPath(clipPath);
+            } else if (halfL && ("07_eye_white_L".equals(id) || "08_eye_iris_L".equals(id) || "09_eyelash_L".equals(id))) {
+                clipPath.reset();
+                clipPath.moveTo(650f, lidYL + tiltL);
+                clipPath.lineTo(940f, lidYL - tiltL);
+                clipPath.lineTo(940f, 920f);
+                clipPath.lineTo(650f, 920f);
+                clipPath.close();
+                canvas.clipPath(clipPath);
+            }
+
             // Right eye (viewer's left) iris & lashes
             if ("05_eye_iris_R".equals(id)) {
                 canvas.translate(440f, 775f);
@@ -840,13 +869,41 @@ final class ChibiHeadLive2dRenderer {
             dstRect.set(l.x, l.y, l.x + l.w, l.y + l.h);
             canvas.drawBitmap(l.bmp, null, dstRect, bmpPaint);
 
-            // Extra happy/shy blush boost on face_base
+            // Draw crisp upper eyelid lash line & crease outside clip when half-closed
+            if ("06_eyelash_R".equals(id) && halfR) {
+                canvas.restoreToCount(save);
+                save = canvas.save();
+                canvas.translate(ox, oy);
+                canvas.scale(fitScale * (1f + m.squashX), fitScale * (1f + m.squashY));
+                canvas.translate(0f, canvasH * 0.12f);
+                canvas.rotate(totalAngleDeg);
+                canvas.translate(-canvasW * 0.5f + px * 0.48f, -canvasH * 0.62f + breath * 4f + py * 0.42f);
+                drawHalfClosedEyelid(canvas, lidYR, tiltR, false, alpha);
+            } else if ("09_eyelash_L".equals(id) && halfL) {
+                canvas.restoreToCount(save);
+                save = canvas.save();
+                canvas.translate(ox, oy);
+                canvas.scale(fitScale * (1f + m.squashX), fitScale * (1f + m.squashY));
+                canvas.translate(0f, canvasH * 0.12f);
+                canvas.rotate(totalAngleDeg);
+                canvas.translate(-canvasW * 0.5f + px * 0.48f, -canvasH * 0.62f + breath * 4f + py * 0.42f);
+                drawHalfClosedEyelid(canvas, lidYL, tiltL, true, alpha);
+            }
+
+            // Extra happy/shy soft layered blush boost on face_base
             if ("02_face_base".equals(id) && m.blushBoost > 0.02f && expressionOverlay) {
                 drawPaint.setStyle(Paint.Style.FILL);
-                drawPaint.setColor(Color.argb(Math.min(185, Math.round(m.blushBoost * 135f * alpha)), 255, 128, 132));
-                tmpRect.set(290f, 820f, 452f, 905f);
+                int aOuter = Math.min(72, Math.round(m.blushBoost * 56f * alpha));
+                int aInner = Math.min(88, Math.round(m.blushBoost * 68f * alpha));
+                drawPaint.setColor(Color.argb(aOuter, 255, 138, 142));
+                tmpRect.set(288f, 818f, 456f, 908f);
                 canvas.drawOval(tmpRect, drawPaint);
-                tmpRect.set(758f, 820f, 920f, 905f);
+                tmpRect.set(754f, 818f, 922f, 908f);
+                canvas.drawOval(tmpRect, drawPaint);
+                drawPaint.setColor(Color.argb(aInner, 255, 118, 126));
+                tmpRect.set(318f, 835f, 428f, 892f);
+                canvas.drawOval(tmpRect, drawPaint);
+                tmpRect.set(782f, 835f, 892f, 892f);
                 canvas.drawOval(tmpRect, drawPaint);
             }
             // Draw custom expressive eyebrows cleanly over bangs (anime peek-through style)
@@ -925,6 +982,39 @@ final class ChibiHeadLive2dRenderer {
 
         bmpPaint.setAlpha(255);
         canvas.restoreToCount(save);
+    }
+
+    /** Crisp half-closed upper eyelid lash line + outer wing + soft eyelid crease. */
+    private void drawHalfClosedEyelid(Canvas canvas, float lidY, float tilt, boolean isLeftEye, float alpha) {
+        int a = Math.round(alpha * 255f);
+        drawPaint.setStyle(Paint.Style.STROKE);
+        drawPaint.setStrokeCap(Paint.Cap.ROUND);
+        drawPaint.setStrokeJoin(Paint.Join.ROUND);
+
+        float xStart = isLeftEye ? 694f : 334f;
+        float xEnd   = isLeftEye ? 890f : 514f;
+        float yStart = isLeftEye ? (lidY + tilt) : (lidY - tilt);
+        float yEnd   = isLeftEye ? (lidY - tilt) : (lidY + tilt);
+
+        // Main dark-brown upper lash line
+        drawPaint.setColor(Color.argb(a, 50, 32, 26));
+        drawPaint.setStrokeWidth(12.5f);
+        canvas.drawLine(xStart, yStart, xEnd, yEnd, drawPaint);
+
+        // Outer eyelash flick
+        drawPaint.setStrokeWidth(7.5f);
+        if (!isLeftEye) {
+            canvas.drawLine(xStart, yStart, xStart - 16f, yStart - 10f, drawPaint);
+        } else {
+            canvas.drawLine(xEnd, yEnd, xEnd + 16f, yEnd - 10f, drawPaint);
+        }
+
+        // Soft upper eyelid crease above the lowered lid
+        drawPaint.setColor(Color.argb(Math.round(alpha * 125f), 125, 86, 72));
+        drawPaint.setStrokeWidth(3.8f);
+        float cStart = isLeftEye ? 724f : 368f;
+        float cEnd   = isLeftEye ? 848f : 484f;
+        canvas.drawLine(cStart, lidY - 23f, cEnd, lidY - 23f, drawPaint);
     }
 
     /** Pure-black blink / sleepy closed eye with zero blue bleed. */
@@ -1092,7 +1182,7 @@ final class ChibiHeadLive2dRenderer {
         MotionOut out = motionOut;
         out.headX = 0f; out.headY = 0f; out.angleZ = 0f;
         out.offsetX = 0f; out.offsetY = 0f; out.squashX = 0f; out.squashY = 0f;
-        out.eyeOpenR = 1f; out.eyeOpenL = 1f; out.eyeShiftX = 0f; out.eyeShiftY = 0f;
+        out.eyeOpenR = 1f; out.eyeOpenL = 1f; out.lidTilt = 0f; out.eyeShiftX = 0f; out.eyeShiftY = 0f;
         out.flatEyes = 0f; out.blushBoost = 0f; out.mouthOpen = 0f; out.browY = 0f;
         out.turnRightBlend = 0f; out.turnLeftBlend = 0f;
         out.browMode = 0; out.hasCookie = false; out.popOutSide = -1;
@@ -1116,36 +1206,51 @@ final class ChibiHeadLive2dRenderer {
                 out.squashY = -0.03f * env;
                 break;
 
-            case MOTION_IMPATIENT:
+            case MOTION_IMPATIENT: {
+                float hold = Math.min(1f, env * 1.45f);
                 out.browMode = 1;
+                out.eyeOpenR = 1f - 0.54f * hold;
+                out.eyeOpenL = 1f - 0.54f * hold;
+                out.lidTilt = 0f;
                 out.angleZ = (float) Math.sin(p * Math.PI * 6.0) * 5.5f * env;
                 out.eyeShiftX = (float) Math.sin(p * Math.PI * 2.0) * 0.82f;
-                out.eyeShiftY = -0.35f * env;
-                out.mouthOpen = 0.18f * env;
+                out.eyeShiftY = -0.22f * env;
+                out.mouthOpen = 0.16f * env;
                 out.offsetY = -Math.abs((float) Math.sin(p * Math.PI * 4.0)) * 14f;
                 break;
+            }
 
-            case MOTION_ANGRY:
+            case MOTION_ANGRY: {
+                float hold = Math.min(1f, env * 1.45f);
                 out.browMode = 2;
-                out.blushBoost = env * 0.85f;
+                out.eyeOpenR = 1f - 0.34f * hold;
+                out.eyeOpenL = 1f - 0.34f * hold;
+                out.lidTilt = 12f * hold;
+                out.blushBoost = env * 0.90f;
                 out.angleZ = (float) Math.sin(p * Math.PI * 10.0) * 7.5f * env;
                 out.offsetX = (float) Math.sin(p * Math.PI * 12.0) * 14f * env;
                 out.squashX = 0.05f * env;
                 out.squashY = -0.04f * env;
                 out.mouthOpen = 0.42f * env;
                 break;
+            }
 
-            case MOTION_DISGUST:
+            case MOTION_DISGUST: {
+                float hold = Math.min(1f, env * 1.45f);
                 out.browMode = 3;
-                out.eyeShiftX = -0.75f * env;
-                out.eyeShiftY = -0.35f * env;
+                out.eyeOpenR = 1f - 0.58f * hold;
+                out.eyeOpenL = 1f - 0.58f * hold;
+                out.lidTilt = -5f * hold;
+                out.eyeShiftX = -0.78f * env;
+                out.eyeShiftY = -0.22f * env;
                 out.angleZ = 8.5f * env;
                 out.offsetX = 18f * env;
                 break;
+            }
 
             case MOTION_WINK:
                 out.eyeOpenR = (p > 0.12f && p < 0.84f) ? 0f : 1f;
-                out.eyeOpenL = 1f;
+                out.eyeOpenL = 1f - 0.18f * env;
                 out.blushBoost = 0.55f * env;
                 out.angleZ = 8.5f * env;
                 out.headX = 0.38f * env;
@@ -1183,15 +1288,20 @@ final class ChibiHeadLive2dRenderer {
                 break;
             }
 
-            case MOTION_SHY:
+            case MOTION_SHY: {
+                float hold = Math.min(1f, env * 1.35f);
+                out.eyeOpenR = 1f - 0.38f * hold;
+                out.eyeOpenL = 1f - 0.38f * hold;
+                out.lidTilt = -4f * hold;
                 out.blushBoost = 1.25f * env;
                 out.angleZ = -8.5f * env + (float) Math.sin(p * Math.PI * 3.5) * 1.8f * env;
                 out.headY = 0.45f * env;
                 out.headX = -0.35f * env;
                 out.eyeShiftX = (float) Math.sin(p * Math.PI * 2.6) * 0.65f * env;
-                out.eyeShiftY = 0.25f * env;
+                out.eyeShiftY = 0.22f * env;
                 out.browY = 7f * env;
                 break;
+            }
 
             case MOTION_SLEEPY: {
                 if (p < 0.78f) {
@@ -1199,6 +1309,7 @@ final class ChibiHeadLive2dRenderer {
                     float droop = (float) Math.sin(dp * Math.PI * 0.5);
                     out.eyeOpenR = 1f - droop;
                     out.eyeOpenL = 1f - droop;
+                    out.lidTilt = -7f * droop;
                     out.headY = droop * 0.85f;
                     out.offsetY = droop * 28f;
                     out.browY = droop * 9f;
