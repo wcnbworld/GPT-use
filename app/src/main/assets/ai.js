@@ -767,8 +767,12 @@ if ($('top-proactive-notify')) {
 if ($('chibi-motion-bar')) {
   $('chibi-motion-bar').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-chibi-motion]');
-    if (btn && window.Native?.triggerChibiMotion) {
+    if (!btn) return;
+    if (window.Native?.triggerChibiMotion) {
       window.Native.triggerChibiMotion(btn.dataset.chibiMotion);
+      if (typeof showToast === 'function') showToast('已触发表情：' + btn.textContent.trim());
+    } else if (typeof showToast === 'function') {
+      showToast('请在安卓安装版开启悬浮窗后测试表情');
     }
   });
 }

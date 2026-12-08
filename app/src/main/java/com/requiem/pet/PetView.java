@@ -388,7 +388,7 @@ public final class PetView extends View {
                 viewReady(curAction, sequence, 0);
                 presentedSequence = sequence;
             }
-            if (isAttachedToWindow() && getVisibility() == VISIBLE && !repository.reduceMotion()) {
+            if (isAttachedToWindow() && getVisibility() == VISIBLE && (!repository.reduceMotion() || chibi.isBusyWithMotion())) {
                 postInvalidateOnAnimation();
             }
             return;

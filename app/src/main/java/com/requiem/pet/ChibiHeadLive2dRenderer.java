@@ -142,8 +142,13 @@ final class ChibiHeadLive2dRenderer {
     private long lastTickMs;
 
     // Rapid-tap emotion tracking & idle autonomy
+    private static final String[] TAP_CYCLE_MOTIONS = {
+            MOTION_HAPPY, MOTION_WINK, MOTION_SHY, MOTION_SURPRISED,
+            MOTION_EAT, MOTION_DISGUST, MOTION_NOD, MOTION_SHAKE
+    };
     private final long[] recentTapMs = new long[8];
     private int recentTapCount;
+    private int tapCycleIndex;
     private long impatientCooldownUntilMs;
     private long nextCookieAtMs;
     private long sideFacingSinceMs;
@@ -276,14 +281,14 @@ final class ChibiHeadLive2dRenderer {
         dragVelX = 0f;
     }
 
-    /** Triggered on single tap when NOT docked; implements happy / impatient / angry / disgust rules. */
+    /** Triggered on single tap when NOT docked; cycles expressions cleanly and avoids infinite angry lock. */
     void onSingleTap(float normY, boolean expressionOverlay) {
         long now = SystemClock.uptimeMillis();
         noteInteraction(now);
-        // Record deliberate single-tap timestamps in 7-second rolling window (distinct from 200ms multi-tap features)
+        // Track deliberate single-tap timestamps in a 5-second rolling window (distinct from 200ms multi-tap gestures)
         int keep = 0;
         for (int i = 0; i < recentTapCount; i++) {
-            if (now - recentTapMs[i] <= 7000L) recentTapMs[keep++] = recentTapMs[i];
+            if (now - recentTapMs[i] <= 5000L) recentTapMs[keep++] = recentTapMs[i];
         }
         if (keep < recentTapMs.length) recentTapMs[keep++] = now;
         else {
@@ -292,35 +297,27 @@ final class ChibiHeadLive2dRenderer {
         }
         recentTapCount = keep;
 
+        // After impatient, 2 more quick taps triggers angry ONCE, then resets cooldown cleanly (no infinite loop!)
         if (now < impatientCooldownUntilMs && recentTapCount >= 2) {
             playMotion(MOTION_ANGRY, expressionOverlay);
-            impatientCooldownUntilMs = now + 18_000L;
+            impatientCooldownUntilMs = 0L;
             recentTapCount = 0;
             return;
         }
-        if (recentTapCount >= 3) {
+        if (recentTapCount >= 4) {
             playMotion(MOTION_IMPATIENT, expressionOverlay);
-            impatientCooldownUntilMs = now + 15_000L;
+            impatientCooldownUntilMs = now + 12_000L;
             recentTapCount = 0;
             return;
         }
-        float roll = random.nextFloat();
-        if (normY > 0.62f) {
-            if (roll < 0.28f) { playMotion(MOTION_DISGUST, expressionOverlay); return; }
-            if (roll < 0.46f) { playMotion(MOTION_SURPRISED, expressionOverlay); return; }
-            if (roll < 0.64f) { playMotion(MOTION_SHY, expressionOverlay); return; }
+        String nextMotion = TAP_CYCLE_MOTIONS[tapCycleIndex % TAP_CYCLE_MOTIONS.length];
+        tapCycleIndex++;
+        if (normY > 0.66f && MOTION_HAPPY.equals(nextMotion)) {
+            nextMotion = MOTION_DISGUST;
         }
-        if (roll < 0.64f) {
-            playMotion(MOTION_HAPPY, expressionOverlay);
-        } else if (roll < 0.78f) {
-            playMotion(MOTION_WINK, expressionOverlay);
-        } else if (roll < 0.90f) {
-            playMotion(MOTION_SHY, expressionOverlay);
-        } else {
-            bowVel += 120f;
-            wheatVel -= 120f;
-            if (expressionOverlay) spawnParticles(0, 3, 0f, -210f);
-        }
+        bowVel += 90f;
+        wheatVel -= 90f;
+        playMotion(nextMotion, expressionOverlay);
     }
 
     /** Triggered when an AI reply arrives so the chibi head reacts contextually. */
@@ -469,9 +466,9 @@ final class ChibiHeadLive2dRenderer {
             p.x = originX + (random.nextFloat() - 0.5f) * 180f;
             p.y = originY + (random.nextFloat() - 0.5f) * 80f;
             p.vx = (random.nextFloat() - 0.5f) * 70f;
-            p.vy = type == 4 ? (-60f - random.nextFloat() * 80f) : (-55f - random.nextFloat() * 55f);
-            p.gravity = type == 4 ? 420f : 0f;
-            p.size = type == 4 ? (8f + random.nextFloat() * 6f) : (22f + random.nextFloat() * 14f);
+            p.vy = type == 4 ? (-80f - random.nextFloat() * 90f) : (-95f - random.nextFloat() * 65f);
+            p.gravity = type == 4 ? 460f : 0f;
+            p.size = type == 4 ? (16f + random.nextFloat() * 10f) : (78f + random.nextFloat() * 34f);
             p.life = 0f;
             p.maxLife = type == 4 ? 0.75f : (1.25f + random.nextFloat() * 0.45f);
             p.phase = random.nextFloat() * 6.283f;
@@ -809,9 +806,8 @@ final class ChibiHeadLive2dRenderer {
                 canvas.rotate(wheatPos * 0.40f, l.pivotX, l.pivotY);
             }
 
-            // Custom eyebrows for impatient/angry/disgust
+            // Skip default eyebrow layer when custom expressive brows are active (drawn over bangs below)
             if ("10_eyebrows".equals(id) && m.browMode != 0) {
-                drawCustomEyebrows(canvas, m.browMode, alpha);
                 canvas.restoreToCount(save);
                 continue;
             }
@@ -847,11 +843,16 @@ final class ChibiHeadLive2dRenderer {
             // Extra happy/shy blush boost on face_base
             if ("02_face_base".equals(id) && m.blushBoost > 0.02f && expressionOverlay) {
                 drawPaint.setStyle(Paint.Style.FILL);
-                drawPaint.setColor(Color.argb(Math.round(m.blushBoost * 95f * alpha), 255, 138, 138));
-                tmpRect.set(295f, 825f, 445f, 900f);
+                drawPaint.setColor(Color.argb(Math.min(185, Math.round(m.blushBoost * 135f * alpha)), 255, 128, 132));
+                tmpRect.set(290f, 820f, 452f, 905f);
                 canvas.drawOval(tmpRect, drawPaint);
-                tmpRect.set(765f, 825f, 915f, 900f);
+                tmpRect.set(758f, 820f, 920f, 905f);
                 canvas.drawOval(tmpRect, drawPaint);
+            }
+            // Draw custom expressive eyebrows cleanly over bangs (anime peek-through style)
+            if ("11_front_hair".equals(id) && m.browMode != 0) {
+                canvas.translate(px * 0.22f, py * 0.23f + m.browY);
+                drawCustomEyebrows(canvas, m.browMode, alpha * 0.92f);
             }
 
             canvas.restoreToCount(save);
@@ -1066,7 +1067,7 @@ final class ChibiHeadLive2dRenderer {
                 drawPaint.setColor(Color.argb(a, 198, 140, 74));
                 canvas.drawCircle(px, py, Math.max(2f, sz * 0.6f), drawPaint);
             } else {
-                textPaint.setTextSize(Math.max(12f, sz * 1.3f));
+                textPaint.setTextSize(Math.max(24f, sz * 1.15f));
                 if (p.type == 1) {
                     textPaint.setColor(Color.argb(a, 245, 110, 140));
                     canvas.drawText("♥", px, py, textPaint);
@@ -1117,10 +1118,11 @@ final class ChibiHeadLive2dRenderer {
 
             case MOTION_IMPATIENT:
                 out.browMode = 1;
-                out.angleZ = (float) Math.sin(p * Math.PI * 6.0) * 5.2f * env;
-                out.eyeShiftX = (float) Math.sin(p * Math.PI * 2.0) * 0.72f;
-                out.eyeShiftY = -0.25f * env;
-                out.offsetY = -Math.abs((float) Math.sin(p * Math.PI * 4.0)) * 12f;
+                out.angleZ = (float) Math.sin(p * Math.PI * 6.0) * 5.5f * env;
+                out.eyeShiftX = (float) Math.sin(p * Math.PI * 2.0) * 0.82f;
+                out.eyeShiftY = -0.35f * env;
+                out.mouthOpen = 0.18f * env;
+                out.offsetY = -Math.abs((float) Math.sin(p * Math.PI * 4.0)) * 14f;
                 break;
 
             case MOTION_ANGRY:
@@ -1142,12 +1144,13 @@ final class ChibiHeadLive2dRenderer {
                 break;
 
             case MOTION_WINK:
-                out.eyeOpenR = 1f - 0.98f * env;
+                out.eyeOpenR = (p > 0.12f && p < 0.84f) ? 0f : 1f;
                 out.eyeOpenL = 1f;
-                out.angleZ = 7.5f * env;
-                out.headX = 0.35f * env;
-                out.browY = -7f * env;
-                out.mouthOpen = 0.20f * env;
+                out.blushBoost = 0.55f * env;
+                out.angleZ = 8.5f * env;
+                out.headX = 0.38f * env;
+                out.browY = -10f * env;
+                out.mouthOpen = 0.32f * env;
                 break;
 
             case MOTION_NOD: {
@@ -1181,7 +1184,7 @@ final class ChibiHeadLive2dRenderer {
             }
 
             case MOTION_SHY:
-                out.blushBoost = 0.85f * env;
+                out.blushBoost = 1.25f * env;
                 out.angleZ = -8.5f * env + (float) Math.sin(p * Math.PI * 3.5) * 1.8f * env;
                 out.headY = 0.45f * env;
                 out.headX = -0.35f * env;
