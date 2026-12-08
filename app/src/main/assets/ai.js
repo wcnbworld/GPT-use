@@ -763,6 +763,16 @@ if ($('top-proactive-notify')) {
     if (window.Native?.setProactiveNotify) window.Native.setProactiveNotify(next);
   });
 }
+if ($('top-proactive-notify-test')) {
+  $('top-proactive-notify-test').addEventListener('click', () => {
+    if (window.Native?.testProactiveNotify) window.Native.testProactiveNotify();
+  });
+}
+if ($('top-proactive-notify-channel')) {
+  $('top-proactive-notify-channel').addEventListener('click', () => {
+    if (window.Native?.openProactiveNotifyChannel) window.Native.openProactiveNotifyChannel();
+  });
+}
 
 if ($('chibi-motion-bar')) {
   $('chibi-motion-bar').addEventListener('click', (e) => {

@@ -926,10 +926,42 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void triggerChibiMotion(String motionId){ PetService.triggerChibiMotion(motionId); }
         @JavascriptInterface public void setProactiveNotify(boolean enabled){
             ai.settings.saveProactiveNotify(enabled);
-            if (enabled && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12));
+            if (enabled) {
+                ai.ensureProactiveChannel();
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12));
+                }
             }
             runOnUiThread(MainActivity.this::push);
+        }
+        @JavascriptInterface public void testProactiveNotify(){
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12);
+                    report("请先允许通知权限后再测试横幅");
+                    return;
+                }
+                boolean ok = ai.postProactiveNotification("新闻简讯测试", "这是一条顶部横幅测试；若只在通知栏未弹出横幅，请点「系统悬浮通知设置」开启悬浮通知。", true);
+                report(ok ? "已发送测试通知，请看屏幕顶部（若未弹横幅请点系统悬浮通知设置）" : "发送失败：请检查系统是否关闭了本应用通知权限");
+            });
+        }
+        @JavascriptInterface public void openProactiveNotifyChannel(){
+            runOnUiThread(() -> {
+                ai.ensureProactiveChannel();
+                try {
+                    Intent i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, AiController.PROACTIVE_CHANNEL_ID);
+                    startActivity(i);
+                } catch (RuntimeException fallback) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } catch (RuntimeException ignored) {
+                        report("请在手机系统设置 → 应用通知中开启「桌宠主动消息（顶部横幅）」的悬浮通知");
+                    }
+                }
+            });
         }
         @JavascriptInterface public void notificationAccess(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}catch(RuntimeException unavailable){report("请在系统设置搜索通知使用权，允许桌宠软件");}});}
         @JavascriptInterface public String outsideConfigure(int seconds){try{ai.configureOutside(seconds);runOnUiThread(MainActivity.this::push);return "";}catch(IllegalArgumentException failure){return failure.getMessage();}}
