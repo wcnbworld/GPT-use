@@ -22,7 +22,7 @@ android {
         minSdk 26
         targetSdk 35
         versionCode 291
-        versionName '0.2.289-stable-top-banner'
+        versionName '0.2.289-system-notify-fix'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

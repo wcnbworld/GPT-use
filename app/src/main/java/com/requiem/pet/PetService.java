@@ -628,15 +628,26 @@ public final class PetService extends Service {
             }
             if (!togetherMenu && ai.latestAt() > seenReply) {
                 seenReply = ai.latestAt();
+                final long replyStamp = seenReply;
                 boolean newsReply=ai.automaticNewsReply(seenReply);
                 boolean automatic=ai.automaticReply(seenReply);
                 if (unlocked && !repository.quiet() && !chatWindow.isShowing()
                     && (!automatic||ai.automaticReplyAllowed(seenReply)) && (!newsReply||!ai.newsPausedForGame())) {
-                    String reply=ai.latestReply();
-                    if(automatic||newsReply){
-                        boolean gameAllowed=automatic&&ai.gameQuietActive()&&ai.automaticReplyAllowed(seenReply);
-                        showAutomaticBubble(reply,newsReply,newsReply,gameAllowed,false,shown->{});
-                    }else showReplyBubble(reply,true,!MainActivity.isForeground()&&!VoiceCaptureActivity.isActive());
+                    final String reply=ai.latestReply();
+                    final boolean fNews=newsReply, fAuto=automatic;
+                    Runnable presentReply = () -> {
+                        if (current != PetService.this || seenReply != replyStamp || repository.quiet() || chatWindow.isShowing()) return;
+                        if(fAuto||fNews){
+                            boolean gameAllowed=fAuto&&ai.gameQuietActive()&&ai.automaticReplyAllowed(replyStamp);
+                            showAutomaticBubble(reply,fNews,fNews,gameAllowed,false,shown->{});
+                        }else showReplyBubble(reply,true,!MainActivity.isForeground()&&!VoiceCaptureActivity.isActive());
+                    };
+                    long sinceNotice = SystemClock.uptimeMillis() - ai.lastProactiveNotifyAt;
+                    if (ai.lastProactiveNotifyAt > 0L && sinceNotice >= 0L && sinceNotice < 3000L) {
+                        handler.postDelayed(presentReply, 5200L);
+                    } else {
+                        presentReply.run();
+                    }
                 }
             }
             if(!desktopBubbleHome.isEmpty())checkDesktopBubble();

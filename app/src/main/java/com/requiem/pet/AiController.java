@@ -432,37 +432,26 @@ public final class AiController {
         automaticWatchStatus=automaticTogether?"自动一起看中，离开选定应用即暂停评价":"等待解锁、结束相机或完成登录授权";
     }
     static final String PROACTIVE_CHANNEL_ID = "pet_proactive_message_v3";
-    static final String PROACTIVE_ARCHIVE_CHANNEL_ID = "pet_proactive_archive_v1";
     private int proactiveNotifySeq = 0;
     volatile long lastProactiveNotifyAt = 0L;
     void ensureProactiveChannel() {
         try {
             android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
             if (nm == null) return;
-            if (nm.getNotificationChannel(PROACTIVE_CHANNEL_ID) == null) {
-                android.app.NotificationChannel ch = new android.app.NotificationChannel(
-                    PROACTIVE_CHANNEL_ID, "桌宠主动消息（顶部横幅）", android.app.NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("桌宠主动对话、新闻简讯、出门、充电与邮件提醒的顶部横幅提醒");
-                ch.enableVibration(true);
-                ch.setVibrationPattern(new long[]{0L, 120L});
-                ch.enableLights(true);
-                ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-                android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build();
-                ch.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION), attrs);
-                nm.createNotificationChannel(ch);
-            }
-            if (nm.getNotificationChannel(PROACTIVE_ARCHIVE_CHANNEL_ID) == null) {
-                android.app.NotificationChannel archive = new android.app.NotificationChannel(
-                    PROACTIVE_ARCHIVE_CHANNEL_ID, "桌宠消息通知栏留存", android.app.NotificationManager.IMPORTANCE_DEFAULT);
-                archive.setDescription("顶部悬浮横幅展示时同步留存在系统通知栏中的历史消息");
-                archive.setSound(null, null);
-                archive.enableVibration(false);
-                archive.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-                nm.createNotificationChannel(archive);
-            }
+            if (nm.getNotificationChannel(PROACTIVE_CHANNEL_ID) != null) return;
+            android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                PROACTIVE_CHANNEL_ID, "桌宠主动消息（顶部横幅）", android.app.NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("桌宠主动对话、新闻简讯、出门、充电与邮件提醒的顶部通知栏横幅");
+            ch.enableVibration(true);
+            ch.setVibrationPattern(new long[]{0L, 120L});
+            ch.enableLights(true);
+            ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+            ch.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION), attrs);
+            nm.createNotificationChannel(ch);
         } catch (Exception ignored) { }
     }
     boolean postProactiveNotification(String categoryOrTitle, String body) {
@@ -471,53 +460,47 @@ public final class AiController {
     @SuppressWarnings("deprecation")
     boolean postProactiveNotification(String categoryOrTitle, String body, boolean ignoreSwitch) {
         if ((!ignoreSwitch && !settings.proactiveNotify()) || body == null || body.trim().isEmpty()) return false;
-        String cleanBody = body.trim();
-        String petName = petDisplayName();
-        String finalTitle = petName;
-        if (categoryOrTitle != null && !categoryOrTitle.trim().isEmpty()) {
-            String tag = categoryOrTitle.trim();
-            finalTitle = tag.startsWith(petName) ? tag : (petName + " · " + tag);
-        }
-        long holdMs = Math.max(5500L, Math.min(9500L, 4200L + cleanBody.length() * 65L));
-        boolean overlayShown = TopBannerOverlay.show(context, finalTitle, cleanBody, holdMs);
-        boolean postedSystem = false;
         try {
             android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
-            if (nm != null && nm.areNotificationsEnabled()) {
-                ensureProactiveChannel();
-                String channelId = overlayShown ? PROACTIVE_ARCHIVE_CHANNEL_ID : PROACTIVE_CHANNEL_ID;
-                android.app.NotificationChannel existing = nm.getNotificationChannel(channelId);
-                if (existing == null || existing.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE) {
-                    android.content.Intent intent = new android.content.Intent(context, MainActivity.class)
-                        .setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                    android.app.PendingIntent open = android.app.PendingIntent.getActivity(
-                        context, 912, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
-                    android.app.Notification.Builder builder = new android.app.Notification.Builder(context, channelId)
-                        .setSmallIcon(R.drawable.ic_pet)
-                        .setContentTitle(finalTitle)
-                        .setContentText(cleanBody)
-                        .setStyle(new android.app.Notification.BigTextStyle().bigText(cleanBody))
-                        .setCategory(android.app.Notification.CATEGORY_MESSAGE)
-                        .setGroup("pet_proactive_group")
-                        .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
-                        .setWhen(System.currentTimeMillis())
-                        .setShowWhen(true)
-                        .setContentIntent(open)
-                        .setAutoCancel(true);
-                    if (!overlayShown) {
-                        builder.setPriority(android.app.Notification.PRIORITY_HIGH);
-                    }
-                    nm.notify(9120 + (proactiveNotifySeq++ & 7), builder.build());
-                    postedSystem = true;
-                }
+            if (nm == null || !nm.areNotificationsEnabled()) return false;
+            ensureProactiveChannel();
+            android.app.NotificationChannel existing = nm.getNotificationChannel(PROACTIVE_CHANNEL_ID);
+            if (existing != null && existing.getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) return false;
+            android.content.Intent intent = new android.content.Intent(context, MainActivity.class)
+                .setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            android.app.PendingIntent open = android.app.PendingIntent.getActivity(
+                context, 912, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            String cleanBody = body.trim();
+            String petName = petDisplayName();
+            String finalTitle = petName;
+            if (categoryOrTitle != null && !categoryOrTitle.trim().isEmpty()) {
+                String tag = categoryOrTitle.trim();
+                finalTitle = tag.startsWith(petName) ? tag : (petName + " · " + tag);
             }
-        } catch (SecurityException ignored) {
-        } catch (Exception ignored) {
-        }
-        if (overlayShown || postedSystem) {
+            android.app.Notification notice = new android.app.Notification.Builder(context, PROACTIVE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_pet)
+                .setContentTitle(finalTitle)
+                .setContentText(cleanBody)
+                .setStyle(new android.app.Notification.BigTextStyle().bigText(cleanBody))
+                .setCategory(android.app.Notification.CATEGORY_MESSAGE)
+                .setGroup("pet_proactive_group")
+                .setGroupAlertBehavior(android.app.Notification.GROUP_ALERT_ALL)
+                .setPriority(android.app.Notification.PRIORITY_HIGH)
+                .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
+                .setWhen(System.currentTimeMillis())
+                .setShowWhen(true)
+                .setOnlyAlertOnce(false)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build();
             lastProactiveNotifyAt = android.os.SystemClock.uptimeMillis();
+            nm.notify(9120 + (proactiveNotifySeq++ & 7), notice);
+            return true;
+        } catch (SecurityException ignored) {
+            return false;
+        } catch (Exception ignored) {
+            return false;
         }
-        return overlayShown || postedSystem;
     }
     private String petDisplayName() {
         try { String n = pet.petName(); return (n == null || n.trim().isEmpty()) ? "桌宠" : n.trim(); }
