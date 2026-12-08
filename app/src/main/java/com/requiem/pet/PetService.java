@@ -673,7 +673,7 @@ public final class PetService extends Service {
     }
     private void updateNotification() {
         long now = SystemClock.uptimeMillis();
-        if (now - notificationAt < 10000) return;
+        if (now - notificationAt < 10000 || now - ai.lastProactiveNotifyAt < 8000) return;
         notificationAt = now;
         org.json.JSONObject status = ai.proactiveStatus();
         String text = overlayWaiting?"悬浮暂不可用，等待系统恢复；可点收起桌宠停止等待":"主动聊天：" + status.optString("message");
