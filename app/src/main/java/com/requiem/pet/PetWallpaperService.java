@@ -218,6 +218,7 @@ public final class PetWallpaperService extends WallpaperService {
         @Override public Bundle onCommand(String command,int x,int y,int z,Bundle extras,boolean resultRequested){
             if("android.wallpaper.tap".equals(command)&&visible&&!destroyed){
                 long now=SystemClock.uptimeMillis();
+                if(!isPreview()&&repository.eyeTracking())PetLiveEffects.setGlobalGazeScreenPoint(x,y,now);
                 if(live2dMode()){
                     live2dRenderer.gaze(x,y,now);
                     trackingUntil=now+1600;
@@ -241,6 +242,10 @@ public final class PetWallpaperService extends WallpaperService {
             if(event==null||destroyed||!visible)return;
             touchEvents++;
             int action=event.getActionMasked();float x=event.getX(),y=event.getY();long now=SystemClock.uptimeMillis();
+            if(!isPreview()&&repository.eyeTracking()&&(action==MotionEvent.ACTION_DOWN
+                ||action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP)){
+                PetLiveEffects.setGlobalGazeScreenPoint(x,y,now);
+            }
             boolean isL2d=live2dMode();
             if(action==MotionEvent.ACTION_DOWN){
                 downX=x;downY=y;downAt=now;

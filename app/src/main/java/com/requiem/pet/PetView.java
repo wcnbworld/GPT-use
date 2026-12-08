@@ -302,10 +302,11 @@ public final class PetView extends View {
     private final Runnable animationFrame=()->{if(isAttachedToWindow()&&getVisibility()==VISIBLE)invalidate();};
     private boolean materialShown(){return activeClip!=null&&!frames.isEmpty()&&!chibiOverlayActive();}
     String displayPack(){return ActionScale.sourcePack(materialShown(),activeClip==null?"":activeClip.pack,repository.appearance());}
-    int displayScale(){return EdgeDock.usesEdgeArtwork(dockMode)?100:ActionScale.displayed(materialShown(),materialShown()?repository.actionScale(displayPack(),activeClip.source):100);}
+    int displayScale(){if(chibiOverlayActive())return 100;return EdgeDock.usesEdgeArtwork(dockMode)?100:ActionScale.displayed(materialShown(),materialShown()?repository.actionScale(displayPack(),activeClip.source):100);}
     boolean alignedMaterial(){org.json.JSONObject r=materialShown()?repository.catalog().item(displayPack(),activeClip.source):null;return r!=null&&r.optBoolean("alignEnabled",false);}
     private String alignmentViewportKey="";private int alignmentViewportPercent=100;
     int displayViewportScale(){
+        if(chibiOverlayActive())return 100;
         int percent=displayScale();if(!alignedMaterial())return percent;
         org.json.JSONObject r=repository.catalog().item(displayPack(),activeClip.source);
         String key=activeClip.key+":"+r+":"+repository.size()+":"+getResources().getDisplayMetrics().densityDpi;
@@ -319,7 +320,7 @@ public final class PetView extends View {
         }
         alignmentViewportKey=key;alignmentViewportPercent=Math.min(200,Math.max(Math.max(100,percent),(int)Math.ceil(needed*100)));return alignmentViewportPercent;
     }
-    float displayBodyHeight(){return Appearance.height(repository.size(),displayPack());}
+    float displayBodyHeight(){if(chibiOverlayActive())return repository.size();return Appearance.height(repository.size(),displayPack());}
     private boolean ownsMaterial(String pack,String action){return materialShown()&&pack.equals(activeClip.pack)&&action.equals(activeClip.source);}
     private int displayFps(String action){return materialShown()?repository.actionFps(displayPack(),activeClip.source):repository.actionFps(action);}
     private boolean useOriginalTiming(String action){return renderedDelays.length>0&&materialShown()&&repository.originalGif(displayPack(),activeClip.source);}
@@ -355,6 +356,7 @@ public final class PetView extends View {
     private void drawPet(Canvas canvas) {
         Bitmap previousFrame=hitBitmap;
         hitBitmap=null;vectorHit.setEmpty();tabHit=false;dockRevealClip.setEmpty();
+        if (!repository.chibiLive2dOverlay()) releaseChibi();
         if ("tab".equals(dockMode)) {
             tabHit=true;
             color("#8F7CA4"); canvas.drawRoundRect(0, 0, logicalWidth(), logicalHeight(), logicalWidth() / 2f, logicalWidth() / 2f, paint);
@@ -362,7 +364,6 @@ public final class PetView extends View {
             canvas.drawText(dockSide == 0 ? "›" : "‹", logicalWidth() / 2f, logicalHeight() / 2f + paint.getTextSize() * .35f, paint);
             paint.setTextAlign(Paint.Align.LEFT); return;
         }
-        if (!repository.chibiLive2dOverlay()) releaseChibi();
         if (chibiOverlayActive()) {
             ChibiHeadLive2dRenderer chibi = chibiRenderer();
             chibiHitBounds.setEmpty();
@@ -371,7 +372,8 @@ public final class PetView extends View {
             String curAction = viewAction();
             boolean speakingNow = SpeechMouthLevel.isFresh(android.os.SystemClock.uptimeMillis())
                     || PetLiveEffects.isSpeaking(curAction, repository.actionTrigger(curAction), repository.actionName(curAction));
-            chibi.draw(canvas, logicalWidth(), logicalHeight(), screenLoc[0], screenLoc[1],
+            float baseSizePx = repository.size() * dm.density;
+            chibi.draw(canvas, logicalWidth(), logicalHeight(), baseSizePx, screenLoc[0], screenLoc[1],
                     dm.widthPixels, dm.heightPixels, dockMode, dockSide, dragging, speakingNow,
                     repository.eyeTracking(), repository.naturalBlink(), repository.expressionOverlay(),
                     repository.audioLipSync(), repository.reduceMotion(), chibiHitBounds);

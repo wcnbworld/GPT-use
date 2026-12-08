@@ -312,7 +312,7 @@ public final class PetRepository {
         }
         if(!editor.commit())throw new IllegalArgumentException("设置保存失败，请检查存储空间");
         if(key.startsWith("wallpaper")||"eyeTracking".equals(key)||"naturalBlink".equals(key)||"reduceMotion".equals(key))PetWallpaperService.changed();
-        if("overlayMode".equals(key))PetService.invalidatePet();
+        if("overlayMode".equals(key)||"size".equals(key)||"opacity".equals(key)||"edgeMode".equals(key)||"snap".equals(key))PetService.settingsChanged();
         if("petName".equals(key)||"appearance".equals(key))PetWidgetProvider.refresh(widgetContext);
     }
     public String appearance() { return Appearance.normalize(prefs.getString("singleAppearancePack", "q")); }

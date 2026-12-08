@@ -70,6 +70,7 @@ public final class PetService extends Service {
     private int lastVisualScale=100,lastViewportScale=100;private String lastDisplayPack="";
     private final Runnable resizeAction=this::applySettings;
     static void invalidatePet(){PetService service=current;if(service!=null&&service.pet!=null)service.pet.postInvalidateOnAnimation();}
+    static void settingsChanged(){PetService service=current;if(service!=null)service.handler.post(()->{if(current==service){service.applySettings();if(service.pet!=null)service.pet.postInvalidateOnAnimation();}});}
     static void actionSizeChanged(PetView view){PetService service=current;if(service!=null&&service.pet==view){service.handler.removeCallbacks(service.resizeAction);service.handler.post(service.resizeAction);}}
     static void replyActionChanged(){
         MainActivity.replyActionChanged();
@@ -87,7 +88,7 @@ public final class PetService extends Service {
     private String lastEdgeMode = "", lastAppearance = "", lastOverlayMode = "";
     private boolean chibiJumping;
     private long chibiJumpStartMs, chibiJumpDurationMs;
-    private int chibiJumpFromX, chibiJumpFromY, chibiJumpToX, chibiJumpToY;
+    private int chibiJumpFromX, chibiJumpFromY, chibiJumpToX, chibiJumpToY, chibiJumpDirX, chibiJumpDirY;
     private float lastDragDx;
     private final Runnable chibiJumpStep = new Runnable() {
         @Override public void run() {
@@ -108,11 +109,44 @@ public final class PetService extends Service {
                 pet.invalidate();
                 return;
             }
-            // Move window smoothly during airborne window [0.20, 0.78] matching the jump arc!
-            float moveP = Math.max(0f, Math.min(1f, (p - 0.20f) / 0.58f));
-            float smooth = moveP * moveP * (3f - 2f * moveP);
-            params.x = Math.round(chibiJumpFromX + (chibiJumpToX - chibiJumpFromX) * smooth);
-            params.y = Math.round(chibiJumpFromY + (chibiJumpToY - chibiJumpFromY) * smooth);
+            // True ballistic window trajectory so horizontal, UP, and DOWN all feel like real jumps!
+            if (chibiJumpDirX != 0) {
+                float u = Math.max(0f, Math.min(1f, (p - 0.20f) / 0.58f));
+                float arcY = -4f * u * (1f-u) * dp(26);
+                params.x = Math.round(chibiJumpFromX + (chibiJumpToX - chibiJumpFromX) * u);
+                params.y = Math.round(chibiJumpFromY + arcY);
+            } else if (chibiJumpDirY < 0) {
+                // UP jump: crouch dip -> fast ballistic launch with -18dp overshoot -> settle onto target Y
+                float yPos;
+                if (p < 0.24f) {
+                    yPos = chibiJumpFromY + (p / 0.24f) * dp(8);
+                } else if (p < 0.74f) {
+                    float u = (p - 0.24f) / 0.50f;
+                    float rise = 1f - (float) Math.pow(1f - u, 2.4);
+                    float overshoot = -4f * u * (1f-u) * dp(18);
+                    yPos = chibiJumpFromY + (1f-u)*dp(8) + (chibiJumpToY - chibiJumpFromY) * rise + overshoot;
+                } else {
+                    yPos = chibiJumpToY;
+                }
+                params.x = chibiJumpFromX;
+                params.y = Math.round(yPos);
+            } else {
+                // DOWN jump: hop UP first off a ledge -> gravity-accelerated drop -> squash touchdown
+                float yPos;
+                if (p < 0.22f) {
+                    float u = p / 0.22f;
+                    yPos = chibiJumpFromY - (float) Math.sin(u * Math.PI * 0.5) * dp(22);
+                } else if (p < 0.70f) {
+                    float u = (p - 0.22f) / 0.48f;
+                    float peakY = chibiJumpFromY - dp(22);
+                    float drop = (float) Math.pow(u, 2.1);
+                    yPos = peakY + (chibiJumpToY - peakY) * drop;
+                } else {
+                    yPos = chibiJumpToY;
+                }
+                params.x = chibiJumpFromX;
+                params.y = Math.round(yPos);
+            }
             constrain(); update();
             handler.postDelayed(this, 16L);
         }
@@ -325,7 +359,7 @@ public final class PetService extends Service {
                 screenOn = Intent.ACTION_SCREEN_ON.equals(intent.getAction());
                 if (!screenOn && pet != null) pet.setVisibility(View.GONE);
                 else updateCharacterVisibility();
-                if (!screenOn) { PhotoResultsWindow.closeAll(); removeBubble(); chatWindow.close(); if (gestures != null) gestures.cancel(); }
+                if (!screenOn) { PetLiveEffects.clearActivePointer(); PhotoResultsWindow.closeAll(); removeBubble(); chatWindow.close(); if (gestures != null) gestures.cancel(); }
             }
         };
         IntentFilter filter = new IntentFilter(); filter.addAction(Intent.ACTION_SCREEN_OFF); filter.addAction(Intent.ACTION_SCREEN_ON);
@@ -486,9 +520,10 @@ public final class PetService extends Service {
             // Cross-app pass-through is controlled by the window region, not a false View return.
             // Keep a missed pixel from falling through to this clickable View's default handler.
             if(!accepted[0])return true;
-            if (event.getPointerCount() > 1) { gestures.cancel(); accepted[0]=false; return true; }
+            if (event.getPointerCount() > 1) { PetLiveEffects.clearActivePointer(); gestures.cancel(); accepted[0]=false; return true; }
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        if(repository.eyeTracking()){PetLiveEffects.setActivePointerScreenPoint(event.getRawX(),event.getRawY());PetLiveEffects.setGlobalGazeScreenPoint(event.getRawX(),event.getRawY(),SystemClock.uptimeMillis());}
                         stopWander();
                         origin[0] = params.x; origin[1] = params.y;
                         gestures.configure(repository.maxTaps(),holdVoice()?new long[]{600}:repository.holdThresholds());
@@ -496,14 +531,17 @@ public final class PetService extends Service {
                         if(docked)pet.beginDockTap();
                         break;
                     case MotionEvent.ACTION_MOVE:
+                        if(repository.eyeTracking())PetLiveEffects.setActivePointerScreenPoint(event.getRawX(),event.getRawY());
                         for(int i=0;i<event.getHistorySize();i++)gestures.moveHistorical(event.getHistoricalX(i)+event.getRawX()-event.getX(),event.getHistoricalY(i)+event.getRawY()-event.getY());
                         gestures.move(event.getRawX(), event.getRawY()); break;
                     case MotionEvent.ACTION_UP:
+                        PetLiveEffects.clearActivePointer();
                         for(int i=0;i<event.getHistorySize();i++)gestures.moveHistorical(event.getHistoricalX(i)+event.getRawX()-event.getX(),event.getHistoricalY(i)+event.getRawY()-event.getY());
                         gestures.up(event.getRawX(), event.getRawY(), event.getEventTime());
                         if(!gestures.active())settleDockGesture();
                         accepted[0]=false;break;
                     case MotionEvent.ACTION_CANCEL:
+                        PetLiveEffects.clearActivePointer();
                         gestures.cancel(); accepted[0]=false; break;
                 }
             return true;
@@ -709,7 +747,7 @@ public final class PetService extends Service {
         int roomR = Math.max(0, maxX - params.x);
         int roomU = Math.max(0, params.y - minY);
         int roomD = Math.max(0, maxY - params.y);
-        int minStep = dp(48);
+        int minStep = dp(34);
         String facing = pet.chibiRenderer().currentFacing();
         double wL = roomL >= minStep ? (ChibiHeadLive2dRenderer.FACING_LEFT.equals(facing) ? 33.0 : 27.5) : 0.0;
         double wR = roomR >= minStep ? (ChibiHeadLive2dRenderer.FACING_RIGHT.equals(facing) ? 33.0 : 27.5) : 0.0;
@@ -721,17 +759,19 @@ public final class PetService extends Service {
         int dx = 0, dy = 0, dirX = 0, dirY = 0;
         if (roll < wL) {
             dirX = -1;
-            dx = -Math.min(roomL, dp(72) + (int) (Math.random() * dp(96)));
+            dx = -Math.min(roomL, dp(34) + (int) (Math.random() * dp(38)));
         } else if (roll < wL + wR) {
             dirX = 1;
-            dx = Math.min(roomR, dp(72) + (int) (Math.random() * dp(96)));
+            dx = Math.min(roomR, dp(34) + (int) (Math.random() * dp(38)));
         } else if (roll < wL + wR + wU) {
             dirY = -1;
-            dy = -Math.min(roomU, dp(80) + (int) (Math.random() * dp(80)));
+            dy = -Math.min(roomU, dp(46) + (int) (Math.random() * dp(46)));
         } else {
             dirY = 1;
-            dy = Math.min(roomD, dp(80) + (int) (Math.random() * dp(80)));
+            dy = Math.min(roomD, dp(46) + (int) (Math.random() * dp(46)));
         }
+        chibiJumpDirX = dirX;
+        chibiJumpDirY = dirY;
         chibiJumpFromX = params.x;
         chibiJumpFromY = params.y;
         chibiJumpToX = Math.max(minX, Math.min(maxX, params.x + dx));
@@ -759,7 +799,7 @@ public final class PetService extends Service {
         String overlayMode = repository.overlayMode();
         if (!displayPack.equals(lastDisplayPack)||visualScale!=lastVisualScale||viewportScale!=lastViewportScale || size != lastSize || !mode.equals(lastEdgeMode) || snap != lastSnap || !repository.appearance().equals(lastAppearance) || !overlayMode.equals(lastOverlayMode)) {
             boolean overlayChanged = !overlayMode.equals(lastOverlayMode);
-            if (overlayChanged) stopWander();
+            if (overlayChanged || chibiJumping && size!=lastSize) stopWander();
             lastOverlayMode = overlayMode;
             boolean scaleChanged=visualScale!=lastVisualScale||viewportScale!=lastViewportScale||!displayPack.equals(lastDisplayPack);lastViewportScale=viewportScale;lastVisualScale=visualScale;lastDisplayPack=displayPack;
             int oldWidth=params.width,oldHeight=params.height;
@@ -1034,7 +1074,20 @@ public final class PetService extends Service {
             bubbleMeasuredAngle=cameraBodyAngle;
         }
         int height=Math.max(1,bubble.getMeasuredHeight());
-        BubbleRotation.Placement position=BubbleRotation.place(size.x,size.y,params.x,params.y,params.width,params.height,width,height,cameraBodyAngle,dp(8),dp(20));
+        int anchorY = params.y, anchorH = params.height, bubbleGap = dp(8);
+        if (pet != null && pet.chibiOverlayActive() && cameraBodyAngle == 0) {
+            android.graphics.Rect painted = docked ? null : pet.freePaintedBounds(params.width,params.height);
+            if (painted != null) {
+                anchorY = params.y + painted.top;
+                anchorH = painted.height();
+            } else {
+                int trim = Math.round(params.height * 0.16f);
+                anchorY = params.y + trim;
+                anchorH = Math.max(dp(24), params.height - trim * 2);
+            }
+            bubbleGap = dp(2);
+        }
+        BubbleRotation.Placement position=BubbleRotation.place(size.x,size.y,params.x,anchorY,params.width,anchorH,width,height,cameraBodyAngle,bubbleGap,dp(20));
         bubbleParams.width=swap?height:width;bubbleParams.height=swap?width:height;bubbleParams.x=position.x;bubbleParams.y=position.y;
         int topPadding=dp(position.pointsUp?18:10),bottomPadding=dp(position.pointsUp?10:18);
         if(bubble.getPaddingTop()!=topPadding||bubble.getPaddingBottom()!=bottomPadding)bubble.setPadding(dp(12),topPadding,dp(12),bottomPadding);

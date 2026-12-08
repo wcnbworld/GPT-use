@@ -122,6 +122,7 @@ final class ChibiHeadLive2dRenderer {
     private float currRightBlend, currLeftBlend;
     private float currEdgeBlend, edgeSlide;
     private int lastEdgeSide; // 0=left, 1=right
+    private boolean wasDocked;
 
     // Blink & sleep
     private float blinkVal = 1f;
@@ -154,6 +155,7 @@ final class ChibiHeadLive2dRenderer {
         this.lastTickMs = now;
         this.lastInteractionMs = now;
         this.nextBlinkAtMs = now + 2200L;
+        this.nextReturnFrontAtMs = now + 22_000L + random.nextInt(18_000);
         this.nextCookieAtMs = now + 180_000L + random.nextInt(120_000);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setFakeBoldText(true);
@@ -452,7 +454,7 @@ final class ChibiHeadLive2dRenderer {
     }
 
     /** Main 60fps draw entry point called from PetView.onDraw(). Populates hitBounds for accurate touch mask. */
-    void draw(Canvas canvas, int viewW, int viewH, int winX, int winY, int screenW, int screenH,
+    void draw(Canvas canvas, int viewW, int viewH, float baseSizePx, int winX, int winY, int screenW, int screenH,
               String dockMode, int dockSide, boolean dragging, boolean speaking,
               boolean eyeTracking, boolean naturalBlink, boolean expressionOverlay,
               boolean audioLipSync, boolean reduceMotion, RectF hitBounds) {
@@ -465,7 +467,18 @@ final class ChibiHeadLive2dRenderer {
         float t = now / 1000f;
 
         boolean isDocked = "head".equals(dockMode) || "half".equals(dockMode);
-        if (isDocked) lastEdgeSide = dockSide;
+        if (isDocked) {
+            lastEdgeSide = dockSide;
+            if (!wasDocked) {
+                // Snap immediately into docked side-head pose on frame 1 -> ZERO tiny-head flash!
+                activeMotion = null;
+                currEdgeBlend = 1f;
+                edgeSlide = "half".equals(dockMode) ? 1f : 0f;
+                currRightBlend = dockSide == 0 ? 1f : 0f;
+                currLeftBlend = dockSide == 1 ? 1f : 0f;
+            }
+        }
+        wasDocked = isDocked;
 
         // 1. Sleep / night doze & idle autonomy
         if (!isDocked && !dragging && !speaking && activeMotion == null && !reduceMotion) {
@@ -489,10 +502,13 @@ final class ChibiHeadLive2dRenderer {
                     playMotion(MOTION_EAT, expressionOverlay);
                 }
             }
-            // Gently return from side idle to front idle after 16-26s
-            if (!sleepy && !FACING_FRONT.equals(idleFacing) && nextReturnFrontAtMs > 0 && now >= nextReturnFrontAtMs) {
-                nextReturnFrontAtMs = 0;
-                if (random.nextFloat() < 0.65f) idleFacing = FACING_FRONT;
+            // Naturally keep left/right/front facing; occasionally switch randomly among all 3 stances
+            if (!sleepy && nextReturnFrontAtMs > 0 && now >= nextReturnFrontAtMs) {
+                nextReturnFrontAtMs = now + 22_000L + random.nextInt(18_000);
+                if (random.nextFloat() < 0.25f) {
+                    int pick = random.nextInt(3);
+                    idleFacing = pick == 0 ? FACING_FRONT : (pick == 1 ? FACING_LEFT : FACING_RIGHT);
+                }
             }
         } else if (speaking || dragging) {
             sleepy = false;
@@ -531,8 +547,8 @@ final class ChibiHeadLive2dRenderer {
         if (eyeTracking && !sleepy && activeMotion == null && PetLiveEffects.readGlobalGaze(now, gazeBuf)) {
             float petCenterX = winX + viewW * 0.5f;
             float petCenterY = winY + viewH * 0.5f;
-            float dx = (gazeBuf[0] - petCenterX) / Math.max(120f, screenW * 0.42f);
-            float dy = (gazeBuf[1] - petCenterY) / Math.max(120f, screenH * 0.36f);
+            float dx = (gazeBuf[0] - petCenterX) / Math.max(80f, screenW * 0.28f);
+            float dy = (gazeBuf[1] - petCenterY) / Math.max(80f, screenH * 0.24f);
             rawMouseX = clamp(dx, -1f, 1f);
             rawMouseY = clamp(dy, -1f, 1f);
         }
@@ -603,10 +619,11 @@ final class ChibiHeadLive2dRenderer {
             p.y += p.vy * dt;
         }
 
-        // 6. Compute viewport transform (full idle vs docked head/half vs pop-out)
-        float fitScale = Math.min((viewW * 0.88f) / canvasW, (viewH * 0.88f) / canvasH);
+        // 6. Compute viewport transform: ALWAYS use baseSizePx so full idle, docked head, half peek & pop-out are 100% identical in physical size!
+        float safeBase = Math.max(48f, baseSizePx);
+        float fitScale = (safeBase * 0.88f) / canvasW;
         float cx = viewW * 0.5f;
-        float cy = viewH * 0.56f;
+        float cy = viewH * 0.54f;
         float drawOriginX = cx + m.offsetX * fitScale;
         float drawOriginY = cy + m.offsetY * fitScale;
         float totalAngleDeg = headAngleDeg;
@@ -622,9 +639,6 @@ final class ChibiHeadLive2dRenderer {
         } else if (currEdgeBlend > 0.005f) {
             float b = currEdgeBlend;
             float edgeAng = lastEdgeSide == 0 ? 78f : -78f;
-            // For compact docked windows, scale by height so the tilted head fills nicely at the screen edge
-            float edgeScale = Math.min((viewH * 0.90f) / canvasW, (viewH * 0.90f) / canvasH);
-            fitScale = fitScale + (edgeScale - fitScale) * b;
             float depthModelPx = -24f + edgeSlide * 182f;
             computeEdgeOrigin(lastEdgeSide, depthModelPx, edgeAng, fitScale, viewW, viewH);
             drawOriginX = drawOriginX + (edgeOrigin[0] - drawOriginX) * b;
@@ -709,8 +723,8 @@ final class ChibiHeadLive2dRenderer {
     private void drawFrontHead(Canvas canvas, float alpha, float ox, float oy, float fitScale,
                                float totalAngleDeg, float breath, MotionOut m,
                                boolean isClosedR, boolean isClosedL, float lipOpen, boolean expressionOverlay) {
-        float gazeShiftX = currEyeX * 19f;
-        float gazeShiftY = currEyeY * 13f;
+        float gazeShiftX = currEyeX * 24f;
+        float gazeShiftY = currEyeY * 16f;
         float px = currHeadX * 32f;
         float py = currHeadY * 18f;
         float eyePerspR = 1f + currHeadX * 0.04f;
@@ -745,9 +759,9 @@ final class ChibiHeadLive2dRenderer {
                 canvas.translate(px * 0.48f, py * 0.42f);
             } else if ("10_eyebrows".equals(id)) {
                 canvas.translate(px * 0.52f, py * 0.48f);
-            } else if ("11_front_hair_headband".equals(id)) {
+            } else if ("11_front_hair".equals(id)) {
                 canvas.translate(px * 0.30f, py * 0.25f);
-            } else if ("12_bow_ribbon".equals(id)) {
+            } else if ("12_bow".equals(id)) {
                 canvas.translate(px * 0.35f, py * 0.22f);
                 canvas.rotate(bowPos * 0.42f, l.pivotX, l.pivotY);
             } else if ("13_wheat_clip".equals(id)) {
@@ -771,12 +785,12 @@ final class ChibiHeadLive2dRenderer {
                 canvas.translate(774f, 778f);
                 canvas.scale(eyePerspL, 1f);
                 canvas.translate(-774f + gazeShiftX, -778f + gazeShiftY);
-            } else if ("06_eye_lashes_R".equals(id) && isClosedR) {
+            } else if ("06_eyelash_R".equals(id) && isClosedR) {
                 if (m.flatEyes > 0.45f) drawHappyFlatEye(canvas, 440f, 782f, 68f, false, alpha);
                 else drawBlackClosedEye(canvas, 440f, 784f, 68f, false, alpha);
                 canvas.restoreToCount(save);
                 continue;
-            } else if ("09_eye_lashes_L".equals(id) && isClosedL) {
+            } else if ("09_eyelash_L".equals(id) && isClosedL) {
                 if (m.flatEyes > 0.45f) drawHappyFlatEye(canvas, 774f, 785f, 68f, true, alpha);
                 else drawBlackClosedEye(canvas, 774f, 787f, 68f, true, alpha);
                 canvas.restoreToCount(save);
@@ -844,8 +858,8 @@ final class ChibiHeadLive2dRenderer {
             }
         } else {
             // 3-layer Live2D gaze stack: sclera base -> clipped shifting irises -> clean eyelashes/bangs on top
-            float sideGazeX = currEyeX * 16f;
-            float sideGazeY = currEyeY * 11f;
+            float sideGazeX = currEyeX * 20f;
+            float sideGazeY = currEyeY * 14f;
             int irisSave = canvas.save();
             if (sh.scleraBoxes.size() >= 2) {
                 clipPath.reset();
@@ -1152,22 +1166,23 @@ final class ChibiHeadLive2dRenderer {
                 else out.turnLeftBlend = 1f;
                 if (p < 0.24f) {
                     float u = p / 0.24f;
-                    out.squashX = 0.12f * u;
-                    out.squashY = -0.13f * u;
-                    out.offsetY = 34f * u;
-                } else if (p < 0.78f) {
-                    float u = (p - 0.24f) / 0.54f;
+                    out.squashX = 0.16f * u;
+                    out.squashY = -0.18f * u;
+                    out.offsetY = 48f * u;
+                } else if (p < 0.74f) {
+                    float u = (p - 0.24f) / 0.50f;
                     float arc = (float) Math.sin(u * Math.PI);
-                    out.offsetY = -70f * arc;
-                    out.squashX = -0.08f * arc;
-                    out.squashY = 0.11f * arc;
-                    out.eyeShiftY = -0.55f * arc;
+                    out.offsetY = -45f * arc;
+                    out.squashX = -0.11f * arc;
+                    out.squashY = 0.15f * arc;
+                    out.angleZ = (isRight ? -9f : 9f) * arc;
+                    out.eyeShiftY = -0.65f * arc;
                 } else {
-                    float u = (p - 0.78f) / 0.22f;
+                    float u = (p - 0.74f) / 0.26f;
                     float land = (float) Math.sin(u * Math.PI);
-                    out.squashX = 0.08f * land;
-                    out.squashY = -0.07f * land;
-                    out.offsetY = 14f * land;
+                    out.squashX = 0.14f * land;
+                    out.squashY = -0.13f * land;
+                    out.offsetY = 26f * land;
                 }
                 break;
             }
@@ -1177,21 +1192,25 @@ final class ChibiHeadLive2dRenderer {
                 boolean isRight = MOTION_JUMP_DOWN_RIGHT.equals(activeMotion);
                 if (isRight) out.turnRightBlend = 1f;
                 else out.turnLeftBlend = 1f;
-                if (p < 0.18f) {
-                    float u = p / 0.18f;
-                    out.offsetY = -28f * u;
-                    out.squashX = -0.05f * u;
-                    out.squashY = 0.06f * u;
-                } else if (p < 0.72f) {
-                    float u = (p - 0.18f) / 0.54f;
-                    out.offsetY = 38f * (float) Math.sin(u * Math.PI);
-                    out.eyeShiftY = 0.55f * (float) Math.sin(u * Math.PI);
+                if (p < 0.22f) {
+                    float u = p / 0.22f;
+                    float hop = (float) Math.sin(u * Math.PI);
+                    out.offsetY = -36f * hop;
+                    out.squashX = -0.09f * hop;
+                    out.squashY = 0.11f * hop;
+                    out.angleZ = (isRight ? -7f : 7f) * hop;
+                } else if (p < 0.70f) {
+                    float u = (p - 0.22f) / 0.48f;
+                    float fall = (float) Math.sin(u * Math.PI);
+                    out.squashX = -0.07f * fall;
+                    out.squashY = 0.10f * fall;
+                    out.eyeShiftY = 0.65f * fall;
                 } else {
-                    float u = (p - 0.72f) / 0.28f;
+                    float u = (p - 0.70f) / 0.30f;
                     float land = (float) Math.sin(u * Math.PI);
-                    out.squashX = 0.13f * land;
-                    out.squashY = -0.12f * land;
-                    out.offsetY = 24f * land;
+                    out.squashX = 0.17f * land;
+                    out.squashY = -0.15f * land;
+                    out.offsetY = 34f * land;
                 }
                 break;
             }

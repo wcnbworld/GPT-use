@@ -95,7 +95,7 @@ final class PetLiveEffects {
             outXY[1] = activePointerScreenY;
             return true;
         }
-        if (globalTargetScreenX >= 0f && globalTargetScreenY >= 0f && nowMs - globalTargetAtMs <= 3200L) {
+        if (globalTargetScreenX >= 0f && globalTargetScreenY >= 0f && nowMs - globalTargetAtMs <= 4500L) {
             outXY[0] = globalTargetScreenX;
             outXY[1] = globalTargetScreenY;
             return true;

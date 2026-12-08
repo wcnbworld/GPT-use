@@ -1,6 +1,8 @@
-# 桌宠软件 · 当前源码 v0.2.275
+# 桌宠软件 · 当前源码 v0.2.276
 
-当前版本以 `app/build.gradle` 为准：v0.2.275，versionCode 277。包名 `com.requiem.pet`。
+当前版本以 `app/build.gradle` 为准：v0.2.276，versionCode 278。包名 `com.requiem.pet`。
+
+修复大头 Live2D 的大小即时调整、贴边尺寸同步、头发透明边缘、跳跃、追视及气泡位置。
 
 悬浮窗新增独立大头 Live2D 模式，内置 19 个 WebP 部件。可在「设置 → 角色与外观 → 显示 → 悬浮窗小形象模式」切换，默认使用原有小形象。
 
