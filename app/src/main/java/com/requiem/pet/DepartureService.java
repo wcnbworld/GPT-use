@@ -141,7 +141,7 @@ public final class DepartureService extends Service implements LocationListener 
             if(state==DepartureDeliveryPolicy.State.EXPIRED)pending="";
             else if(state==DepartureDeliveryPolicy.State.READY){
                 JSONObject info=DeviceInfo.read(DepartureService.this,false);String text="好像出门啦，钥匙别落下。"+(info.has("battery_percent")?"手机还有"+info.optInt("battery_percent")+"%电。":"");
-                if(PetService.batteryNotice(text)||ai.settings.proactiveNotify()){long sentAt=System.currentTimeMillis();policy.delivered(sentAt);prefs(DepartureService.this).edit().putLong("lastAt",sentAt).apply();ai.recordDeparture(text);pending="";deliveryStatus="出门提醒已显示";}
+                if(PetService.batteryNotice(text)||ai.settings.proactiveNotifyAllowed("departure")){long sentAt=System.currentTimeMillis();policy.delivered(sentAt);prefs(DepartureService.this).edit().putLong("lastAt",sentAt).apply();ai.recordDeparture(text);pending="";deliveryStatus="出门提醒已显示";}
             }
         }
         main.postDelayed(this,15000);

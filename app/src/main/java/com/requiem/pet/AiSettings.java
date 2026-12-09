@@ -156,8 +156,25 @@ public final class AiSettings {
     public String thinking() { return prefs.getString("thinking", "default"); }
     public boolean vision() { return prefs.getBoolean("imageSupport",AiProtocol.vision(model())); }
     public boolean proactive() { return prefs.getBoolean("proactive", false); }
+    static final String[] PROACTIVE_NOTIFY_CATEGORIES = {"chat", "news", "departure", "battery", "mail"};
     public boolean proactiveNotify() { return prefs.getBoolean("proactiveNotify", false); }
     public synchronized void saveProactiveNotify(boolean enabled) { prefs.edit().putBoolean("proactiveNotify", enabled).apply(); }
+    public boolean proactiveNotifyCategory(String category) {
+        if (category == null || category.trim().isEmpty()) return true;
+        return prefs.getBoolean("proactiveNotify_" + category.trim(), true);
+    }
+    public synchronized void saveProactiveNotifyCategory(String category, boolean enabled) {
+        if (category == null || category.trim().isEmpty()) return;
+        prefs.edit().putBoolean("proactiveNotify_" + category.trim(), enabled).apply();
+    }
+    public boolean proactiveNotifyAllowed(String category) {
+        return proactiveNotify() && proactiveNotifyCategory(category);
+    }
+    private JSONObject proactiveNotifyCategoriesSnapshot() throws Exception {
+        JSONObject out = new JSONObject();
+        for (String key : PROACTIVE_NOTIFY_CATEGORIES) out.put(key, proactiveNotifyCategory(key));
+        return out;
+    }
     public int intervalSeconds() { return prefs.contains("intervalSeconds") ? prefs.getInt("intervalSeconds", 600) : IntervalValue.legacyMinutes(prefs.getInt("interval", 10), 10); }
     public boolean casual() { return prefs.getBoolean("casual", true); }
     public int casualIntervalSeconds() { return prefs.contains("casualIntervalSeconds") ? prefs.getInt("casualIntervalSeconds", 1800) : IntervalValue.legacyMinutes(prefs.getInt("casualInterval", 30), 30); }
@@ -180,7 +197,7 @@ public final class AiSettings {
     }
     public JSONObject snapshot() {
         try { return new JSONObject().put("endpoint", endpoint()).put("model", model()).put("persona", persona()).put("personaBase",personaBase()).put("personaRevision",personaRevision())
-            .put("provider",AiProvider.identify(endpoint())).put("hasKey", ready()).put("proactive", proactive()).put("proactiveNotify", proactiveNotify()).put("intervalSeconds", intervalSeconds()).put("casual", casual())
+            .put("provider",AiProvider.identify(endpoint())).put("hasKey", ready()).put("proactive", proactive()).put("proactiveNotify", proactiveNotify()).put("proactiveNotifyCategories", proactiveNotifyCategoriesSnapshot()).put("intervalSeconds", intervalSeconds()).put("casual", casual())
             .put("casualIntervalSeconds", casualIntervalSeconds()).put("bubbleSeconds", bubbleSeconds()).put("vision", vision()).put("thinking",thinking()).put("profiles",profilesSnapshot()).put("timedGreeting",timedGreeting()); }
         catch (Exception ignored) { return new JSONObject(); }
     }

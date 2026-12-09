@@ -455,11 +455,14 @@ public final class AiController {
         } catch (Exception ignored) { }
     }
     boolean postProactiveNotification(String categoryOrTitle, String body) {
-        return postProactiveNotification(categoryOrTitle, body, false);
+        return postProactiveNotification("chat", categoryOrTitle, body, false);
+    }
+    boolean postProactiveNotification(String categoryOrTitle, String body, boolean ignoreSwitch) {
+        return postProactiveNotification("chat", categoryOrTitle, body, ignoreSwitch);
     }
     @SuppressWarnings("deprecation")
-    boolean postProactiveNotification(String categoryOrTitle, String body, boolean ignoreSwitch) {
-        if ((!ignoreSwitch && !settings.proactiveNotify()) || body == null || body.trim().isEmpty()) return false;
+    boolean postProactiveNotification(String categoryKey, String categoryOrTitle, String body, boolean ignoreSwitch) {
+        if ((!ignoreSwitch && !settings.proactiveNotifyAllowed(categoryKey)) || body == null || body.trim().isEmpty()) return false;
         try {
             android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
             if (nm == null || !nm.areNotificationsEnabled()) return false;
@@ -506,7 +509,7 @@ public final class AiController {
         try { String n = pet.petName(); return (n == null || n.trim().isEmpty()) ? "桌宠" : n.trim(); }
         catch (Exception ignored) { return "桌宠"; }
     }
-    synchronized void recordDeparture(String text){if(cloudRestoring)return;append("assistant",text,"proactive");prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);postProactiveNotification(petDisplayName()+" · 出门提醒",text);}
+    synchronized void recordDeparture(String text){if(cloudRestoring)return;append("assistant",text,"proactive");prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);postProactiveNotification("departure",petDisplayName()+" · 出门提醒",text,false);}
     void configureContinuity(boolean enabled){prefs.edit().putBoolean("topicContinuity",enabled).apply();lifeMemory.clear();main.removeCallbacks(expireLifeMemory);}
     boolean continuityEnabled(){return prefs.getBoolean("topicContinuity",true);}
     public void cancelNotification(){if(notificationRunning)cancel();}
@@ -988,7 +991,7 @@ public final class AiController {
                 if(!failure.isEmpty()){news.failed(failure,System.currentTimeMillis());listener.complete("",failure);return;}
                 String reply=result.broadcast();news.spoke(result,System.currentTimeMillis());
                 synchronized(AiController.this){append("user","[主动陪伴] [新闻简讯] 获取真实新闻","proactive");append("assistant",reply,"proactive");latestReply=reply;latestAt=System.currentTimeMillis();latestAutomaticNewsAt=automatic?latestAt:0;latestAutomaticContentAt=automatic?latestAt:0;latestWatchContentAt=0;lastError="";lastNotice="";prefs.edit().putString("messages",history.toString()).apply();PetWidgetProvider.refresh(context);}
-                postProactiveNotification(petDisplayName()+" · 新闻简讯",reply,!automatic);
+                postProactiveNotification("news",petDisplayName()+" · 新闻简讯",reply,!automatic);
                 newsFetching.set(false);released=true;
                 listener.complete(reply,"");
                 } finally {automaticWork=false;drainingAutomatic=false;if(!released)newsFetching.set(false);}
@@ -1598,7 +1601,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         latestReply = visibleResponse; latestAt = System.currentTimeMillis();latestAutomaticNewsAt=0;latestAutomaticContentAt=proactive?latestAt:0;latestWatchContentAt=watchFrame!=null?latestAt:0;
                         prefs.edit().putString("messages", history.toString()).apply();
                         if(proactive||outside)PetWidgetProvider.refresh(context);
-                        if(proactive&&!visibleResponse.trim().isEmpty())postProactiveNotification(petDisplayName(),visibleResponse);
+                        if(proactive&&!visibleResponse.trim().isEmpty())postProactiveNotification("chat",petDisplayName(),visibleResponse,false);
                         pet.interact("happy");
                     }
                 }

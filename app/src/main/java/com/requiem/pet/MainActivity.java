@@ -935,6 +935,10 @@ public final class MainActivity extends Activity {
             }
             runOnUiThread(MainActivity.this::push);
         }
+        @JavascriptInterface public void setProactiveNotifyCategory(String category, boolean enabled){
+            ai.settings.saveProactiveNotifyCategory(category, enabled);
+            runOnUiThread(MainActivity.this::push);
+        }
         @JavascriptInterface public void testProactiveNotify(){
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

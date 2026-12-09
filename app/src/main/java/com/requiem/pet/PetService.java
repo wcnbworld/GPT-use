@@ -333,11 +333,11 @@ public final class PetService extends Service {
                         mailBubblePending=true;
                         showAutomaticBubble(mailText,false,false,false,true,shown->{
                             mailBubblePending=false;
-                            boolean notified=ai.postProactiveNotification("邮件提醒",mailText);
+                            boolean notified=ai.postProactiveNotification("mail","邮件提醒",mailText,false);
                             if(shown||notified)mailReminders.delivered(provider,account);
                         });
                     }else if(ai.settings.proactiveNotify()){
-                        if(ai.postProactiveNotification("邮件提醒",mailText))mailReminders.delivered(provider,account);
+                        if(ai.postProactiveNotification("mail","邮件提醒",mailText,false))mailReminders.delivered(provider,account);
                     }
                 }
             }
@@ -671,7 +671,7 @@ public final class PetService extends Service {
                     }
                 }
             }
-            if(battery!=null)battery.pulse(unlocked&&!ai.gameQuietActive()&&!repository.quiet()&&(ai.settings.proactiveNotify()||(!ai.busy()&&!chatWindow.isShowing()&&bubble==null&&!VoiceCaptureActivity.isActive())));
+            if(battery!=null)battery.pulse(unlocked&&!ai.gameQuietActive()&&!repository.quiet()&&(ai.settings.proactiveNotifyAllowed("battery")||(!ai.busy()&&!chatWindow.isShowing()&&bubble==null&&!VoiceCaptureActivity.isActive())));
             handler.postDelayed(this, screenOn ? 1000 : 15_000);
         }
     };

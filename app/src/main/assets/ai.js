@@ -401,6 +401,12 @@ window.renderAI = function (snapshot) {
     $('ai-proactive').checked = config.proactive;
     if ($('ai-proactive-notify')) $('ai-proactive-notify').checked = config.proactiveNotify === true;
     if ($('top-proactive-notify')) $('top-proactive-notify').setAttribute('aria-checked', String(config.proactiveNotify === true));
+    const notifyCats = config.proactiveNotifyCategories || {};
+    document.querySelectorAll('[data-notify-cat]').forEach(btn => {
+      const key = btn.dataset.notifyCat;
+      btn.setAttribute('aria-checked', String(notifyCats[key] !== false));
+    });
+    if ($('proactive-notify-cats')) $('proactive-notify-cats').classList.toggle('is-dimmed', config.proactiveNotify !== true);
     showInterval($('ai-interval'), $('ai-interval-unit'), config.intervalSeconds ?? (config.interval || 10) * 60);
     $('ai-casual').checked = config.casual !== false;
     showInterval($('ai-casual-interval'), $('ai-casual-interval-unit'), config.casualIntervalSeconds ?? (config.casualInterval || 30) * 60);
@@ -761,9 +767,22 @@ if ($('top-proactive-notify')) {
     $('top-proactive-notify').setAttribute('aria-checked', String(next));
     if ($('ai-proactive-notify')) $('ai-proactive-notify').checked = next;
     if (aiState?.config) aiState.config.proactiveNotify = next;
+    if ($('proactive-notify-cats')) $('proactive-notify-cats').classList.toggle('is-dimmed', !next);
     if (window.Native?.setProactiveNotify) window.Native.setProactiveNotify(next);
   });
 }
+document.querySelectorAll('[data-notify-cat]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.notifyCat;
+    const next = btn.getAttribute('aria-checked') !== 'true';
+    btn.setAttribute('aria-checked', String(next));
+    if (aiState?.config) {
+      aiState.config.proactiveNotifyCategories = aiState.config.proactiveNotifyCategories || {};
+      aiState.config.proactiveNotifyCategories[key] = next;
+    }
+    if (window.Native?.setProactiveNotifyCategory) window.Native.setProactiveNotifyCategory(key, next);
+  });
+});
 if ($('top-proactive-notify-test')) {
   $('top-proactive-notify-test').addEventListener('click', () => {
     if (window.Native?.testProactiveNotify) window.Native.testProactiveNotify();

@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 292
-        versionName '0.2.290-auto-corpus-update'
+        versionCode 293
+        versionName '0.2.291-notify-categories-settings'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
