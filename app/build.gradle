@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 293
-        versionName '0.2.291-notify-categories-settings'
+        versionCode 294
+        versionName '0.2.292-notify-stack-mode-filter'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

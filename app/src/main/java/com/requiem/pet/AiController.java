@@ -432,7 +432,8 @@ public final class AiController {
         automaticWatchStatus=automaticTogether?"自动一起看中，离开选定应用即暂停评价":"等待解锁、结束相机或完成登录授权";
     }
     static final String PROACTIVE_CHANNEL_ID = "pet_proactive_message_v3";
-    private int proactiveNotifySeq = 0;
+    static final String PROACTIVE_GROUP_KEY = "pet_proactive_group";
+    static final int PROACTIVE_SUMMARY_ID = 9119;
     volatile long lastProactiveNotifyAt = 0L;
     void ensureProactiveChannel() {
         try {
@@ -471,8 +472,11 @@ public final class AiController {
             if (existing != null && existing.getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) return false;
             android.content.Intent intent = new android.content.Intent(context, MainActivity.class)
                 .setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int seq = (prefs.getInt("proactiveNotifySeq", 0) + 1) % 1000;
+            prefs.edit().putInt("proactiveNotifySeq", seq).apply();
+            int notifyId = 9120 + seq;
             android.app.PendingIntent open = android.app.PendingIntent.getActivity(
-                context, 912, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+                context, notifyId, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
             String cleanBody = body.trim();
             String petName = petDisplayName();
             String finalTitle = petName;
@@ -480,30 +484,73 @@ public final class AiController {
                 String tag = categoryOrTitle.trim();
                 finalTitle = tag.startsWith(petName) ? tag : (petName + " · " + tag);
             }
+            long nowMs = System.currentTimeMillis();
             android.app.Notification notice = new android.app.Notification.Builder(context, PROACTIVE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_pet)
                 .setContentTitle(finalTitle)
                 .setContentText(cleanBody)
                 .setStyle(new android.app.Notification.BigTextStyle().bigText(cleanBody))
                 .setCategory(android.app.Notification.CATEGORY_MESSAGE)
-                .setGroup("pet_proactive_group")
-                .setGroupAlertBehavior(android.app.Notification.GROUP_ALERT_ALL)
+                .setGroup(PROACTIVE_GROUP_KEY)
+                .setGroupAlertBehavior(android.app.Notification.GROUP_ALERT_CHILDREN)
                 .setPriority(android.app.Notification.PRIORITY_HIGH)
                 .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
-                .setWhen(System.currentTimeMillis())
+                .setWhen(nowMs)
                 .setShowWhen(true)
                 .setOnlyAlertOnce(false)
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build();
             lastProactiveNotifyAt = android.os.SystemClock.uptimeMillis();
-            nm.notify(9120 + (proactiveNotifySeq++ & 7), notice);
+            nm.notify(notifyId, notice);
+            postProactiveGroupSummary(nm, petName, open, nowMs);
             return true;
         } catch (SecurityException ignored) {
             return false;
         } catch (Exception ignored) {
             return false;
         }
+    }
+    private void postProactiveGroupSummary(android.app.NotificationManager nm, String petName, android.app.PendingIntent open, long nowMs) {
+        try {
+            android.service.notification.StatusBarNotification[] active = nm.getActiveNotifications();
+            java.util.List<android.service.notification.StatusBarNotification> children = new java.util.ArrayList<>();
+            for (android.service.notification.StatusBarNotification sbn : active) {
+                if (sbn == null || sbn.getId() == PROACTIVE_SUMMARY_ID) continue;
+                android.app.Notification n = sbn.getNotification();
+                if (n != null && PROACTIVE_GROUP_KEY.equals(n.getGroup())) {
+                    children.add(sbn);
+                }
+            }
+            if (children.size() < 2) return;
+            children.sort((a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+            android.app.Notification.InboxStyle inbox = new android.app.Notification.InboxStyle()
+                .setBigContentTitle(petName + " · " + children.size() + " 条新消息")
+                .setSummaryText("共 " + children.size() + " 条桌宠消息");
+            int limit = Math.min(children.size(), 6);
+            for (int i = 0; i < limit; i++) {
+                android.os.Bundle extras = children.get(i).getNotification().extras;
+                CharSequence t = extras != null ? extras.getCharSequence(android.app.Notification.EXTRA_TITLE) : null;
+                CharSequence c = extras != null ? extras.getCharSequence(android.app.Notification.EXTRA_TEXT) : null;
+                String line = (t != null && t.length() > 0 ? t + "：" : "") + (c != null ? c : "");
+                if (!line.trim().isEmpty()) inbox.addLine(line);
+            }
+            android.app.Notification summary = new android.app.Notification.Builder(context, PROACTIVE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_pet)
+                .setContentTitle(petName)
+                .setContentText("收到 " + children.size() + " 条新消息")
+                .setStyle(inbox)
+                .setGroup(PROACTIVE_GROUP_KEY)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(android.app.Notification.GROUP_ALERT_CHILDREN)
+                .setWhen(nowMs)
+                .setShowWhen(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build();
+            nm.notify(PROACTIVE_SUMMARY_ID, summary);
+        } catch (Exception ignored) { }
     }
     private String petDisplayName() {
         try { String n = pet.petName(); return (n == null || n.trim().isEmpty()) ? "桌宠" : n.trim(); }
@@ -1601,7 +1648,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                         latestReply = visibleResponse; latestAt = System.currentTimeMillis();latestAutomaticNewsAt=0;latestAutomaticContentAt=proactive?latestAt:0;latestWatchContentAt=watchFrame!=null?latestAt:0;
                         prefs.edit().putString("messages", history.toString()).apply();
                         if(proactive||outside)PetWidgetProvider.refresh(context);
-                        if(proactive&&!visibleResponse.trim().isEmpty())postProactiveNotification("chat",petDisplayName(),visibleResponse,false);
+                        if(proactive&&watchFrame==null&&!outside&&!together&&!OutsideCameraActivity.isActive()&&!visibleResponse.trim().isEmpty())postProactiveNotification("chat",petDisplayName(),visibleResponse,false);
                         pet.interact("happy");
                     }
                 }
