@@ -657,9 +657,15 @@ final class ChibiHeadLive2dRenderer {
             p.y += p.vy * dt;
         }
 
-        // 6. Compute viewport transform: ALWAYS use baseSizePx so full idle, docked head, half peek & pop-out are 100% identical in physical size!
+        // 6. Compute viewport transform: compact scale & deeper edge tuck when docked so big head occupies far less edge area, smoothly restoring to 100% on pop-out!
         float safeBase = Math.max(48f, baseSizePx);
-        float fitScale = (safeBase * 0.88f) / canvasW;
+        float dockScaleMul = 1f;
+        if (m.popOutSide >= 0) {
+            dockScaleMul = 0.76f + 0.24f * m.popOutProgress;
+        } else if (currEdgeBlend > 0.005f) {
+            dockScaleMul = 1f - 0.24f * currEdgeBlend;
+        }
+        float fitScale = (safeBase * 0.88f * dockScaleMul) / canvasW;
         float cx = viewW * 0.5f;
         float cy = viewH * 0.54f;
         float drawOriginX = cx + m.offsetX * fitScale;
@@ -669,7 +675,7 @@ final class ChibiHeadLive2dRenderer {
         if (m.popOutSide >= 0) {
             float prog = m.popOutProgress;
             float startAng = m.popOutSide == 0 ? 78f : -78f;
-            float peekDepth = 158f + m.popOutWindup;
+            float peekDepth = 50f + m.popOutWindup;
             float[] edgeOrigin = computeEdgeOrigin(m.popOutSide, peekDepth, startAng, fitScale, viewW, viewH);
             drawOriginX = edgeOrigin[0] + (drawOriginX - edgeOrigin[0]) * prog;
             drawOriginY = edgeOrigin[1] + (drawOriginY - edgeOrigin[1]) * prog + m.popOutArcY * fitScale;
@@ -677,7 +683,7 @@ final class ChibiHeadLive2dRenderer {
         } else if (currEdgeBlend > 0.005f) {
             float b = currEdgeBlend;
             float edgeAng = lastEdgeSide == 0 ? 78f : -78f;
-            float depthModelPx = -24f + edgeSlide * 182f;
+            float depthModelPx = -175f + edgeSlide * 225f;
             float[] edgeOrigin = computeEdgeOrigin(lastEdgeSide, depthModelPx, edgeAng, fitScale, viewW, viewH);
             drawOriginX = drawOriginX + (edgeOrigin[0] - drawOriginX) * b;
             drawOriginY = drawOriginY + (edgeOrigin[1] - drawOriginY) * b;

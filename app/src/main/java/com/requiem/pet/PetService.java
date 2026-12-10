@@ -744,8 +744,9 @@ public final class PetService extends Service {
         String mode=visibleDockStage();
         if (repository.chibiLive2dOverlay() && ("head".equals(mode) || "half".equals(mode))) {
             int s = repository.size();
-            float wFactor = "half".equals(mode) ? 0.82f : 0.56f;
-            bodySize(dp(s * wFactor), dp(s * 1.12f));
+            float wFactor = "half".equals(mode) ? 0.54f : 0.34f;
+            float hFactor = "half".equals(mode) ? 0.86f : 0.84f;
+            bodySize(dp(s * wFactor), dp(s * hFactor));
         } else {
             bodySize(dp(EdgeDock.visibleWidth(repository.size(),mode,false)),dp("half".equals(mode)?repository.bodyHeight():EdgeDock.height(repository.size(),mode)));
         }
