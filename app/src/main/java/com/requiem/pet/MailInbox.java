@@ -168,7 +168,7 @@ final class MailInbox {
             if (b < 0) throw new EOFException();
             if (b == '\n') {
                 String value = new String(bytes.toByteArray(), StandardCharsets.ISO_8859_1);
-                if (value.endsWith("\r\n")) return value.substring(0, value.length() - 1);
+                if (value.endsWith("\r")) return value.substring(0, value.length() - 1);
                 return value;
             }
             bytes.write(b);
