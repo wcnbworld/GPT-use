@@ -34,13 +34,20 @@ public final class MailReminderActivity extends Activity {
         scroll.addView(content);
         setContentView(scroll);
         text("邮件提醒",24);
-        text("桌宠在桌面运行时定期查信。",15);
+        text("默认开启 IMAP 实时推送，来新邮件即刻提醒并展示摘要。",15);
         if (!result.isEmpty()) text(result,15);
-        button("检查间隔 · " + mail.minutes() + " 分钟", () -> {
-            int[] values = {5,15,30,60};
-            new AlertDialog.Builder(this).setTitle("检查间隔")
-                .setItems(new String[]{"5 分钟","15 分钟","30 分钟","60 分钟"}, (dialog,index) -> {
-                    mail.minutes(values[index]);
+        String freqLabel = mail.realtime() ? "实时推送（来信即提醒）" : (mail.minutes() + " 分钟轮询");
+        button("检查模式 · " + freqLabel, () -> {
+            int[] values = {0, 1, 5, 15, 30, 60};
+            new AlertDialog.Builder(this).setTitle("邮件检查模式")
+                .setItems(new String[]{"实时推送（推荐，来信即提醒）","每 1 分钟轮询","每 5 分钟轮询","每 15 分钟轮询","每 30 分钟轮询","每 60 分钟轮询"}, (dialog,index) -> {
+                    if (values[index] == 0) {
+                        mail.realtime(true);
+                    } else {
+                        mail.realtime(false);
+                        mail.minutes(values[index]);
+                    }
+                    PetService.refreshMailWatcher();
                     render();
                 }).show();
         });
@@ -63,7 +70,7 @@ public final class MailReminderActivity extends Activity {
             enabled.setTextColor(0xff294735);
             enabled.setChecked(account.enabled());
             enabled.setEnabled(!working);
-            enabled.setOnCheckedChangeListener((view,checked) -> mail.enable(provider,checked));
+            enabled.setOnCheckedChangeListener((view,checked) -> { mail.enable(provider,checked); PetService.refreshMailWatcher(); });
             content.addView(enabled);
         }
         button(connected?"更新邮箱授权":"连接邮箱", () -> credentials(provider,account.address()));
@@ -77,6 +84,7 @@ public final class MailReminderActivity extends Activity {
             button("断开连接", () -> new AlertDialog.Builder(this).setMessage("断开 " + provider.label + " 并移除本机授权？")
                 .setNegativeButton("取消",null).setPositiveButton("断开",(dialog,which) -> {
                     mail.disconnect(provider);
+                    PetService.refreshMailWatcher();
                     result = "邮箱已断开";
                     render();
                 }).show());
@@ -100,7 +108,7 @@ public final class MailReminderActivity extends Activity {
                 String secret = password.getText().toString().trim();
                 password.setText("");
                 String value = provider == MailReminders.Provider.GMAIL ? secret.replace(" ","") : secret;
-                run(() -> { mail.connect(provider,login,value); return provider.label + "已连接"; });
+                run(() -> { mail.connect(provider,login,value); PetService.refreshMailWatcher(); return provider.label + "已连接（已开启实时推送）"; });
             }).show();
     }
 

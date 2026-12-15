@@ -7,15 +7,18 @@ import android.util.Base64;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 final class MailReminders {
     static final String PREFS = "mail-reminders";
     static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    private static final int MAX_STORED_PREVIEWS = 5;
 
     enum Provider {
         GMAIL("Gmail", "imap.gmail.com"),
@@ -36,9 +39,30 @@ final class MailReminders {
             prefs.getBoolean(key+"enabled",false), prefs.getLong(key+"last",0), prefs.getInt(key+"pending",0));
     }
 
+    boolean realtime() { return prefs.getBoolean("realtime", true); }
+
+    void realtime(boolean value) { prefs.edit().putBoolean("realtime", value).apply(); }
+
     int minutes() { return prefs.getInt("minutes", 15); }
 
     void minutes(int value) { prefs.edit().putInt("minutes",value).apply(); }
+
+    String decryptPassword(Provider provider) throws Exception {
+        String prefix = provider.name() + ".";
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key(false),
+            new GCMParameterSpec(128, Base64.decode(prefs.getString(prefix+"iv",""), Base64.NO_WRAP)));
+        return new String(cipher.doFinal(Base64.decode(prefs.getString(prefix+"secret",""), Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    }
+
+    void markLoginRejected(Provider provider, String revision) {
+        synchronized (MailReminders.class) {
+            Account current = account(provider);
+            if (current.enabled() && current.revision().equals(revision)) {
+                prefs.edit().putString(provider.name()+".status", "登录失败，请更新授权码").apply();
+            }
+        }
+    }
 
     String status(Provider p) { return prefs.getString(p.name()+".status",""); }
 
@@ -84,7 +108,7 @@ final class MailReminders {
         String prefix = provider.name()+".";
         Account previous = account(provider);
         boolean same = previous.address().equalsIgnoreCase(address);
-        MailInbox.Cursor cursor = MailInbox.check(provider.host,address,password,
+        MailInbox.CheckResult result = MailInbox.checkWithPreviews(provider.host,address,password,
             same?prefs.getLong(prefix+"validity",0):0,same?prefs.getLong(prefix+"next",0):0);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE,key(true));
@@ -94,16 +118,87 @@ final class MailReminders {
             SharedPreferences.Editor edit = prefs.edit().putString(prefix+"address",address)
                 .putString(prefix+"revision",UUID.randomUUID().toString()).putBoolean(prefix+"enabled",true)
                 .putString(prefix+"secret",encrypted).putString(prefix+"iv",Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP));
-            storeResult(edit,prefix,cursor,same?account(provider).pending():0);
+            if (!same) edit.remove(prefix+"previews");
+            storeResult(edit,prefix,result,same?account(provider).pending():0);
             if (!edit.commit()) throw new IOException("邮箱配置保存失败");
         }
     }
 
-    private void storeResult(SharedPreferences.Editor edit, String prefix, MailInbox.Cursor cursor, int pending) {
+    private void storeResult(SharedPreferences.Editor edit, String prefix, MailInbox.CheckResult result, int pending) {
         long now = System.currentTimeMillis();
+        MailInbox.Cursor cursor = result.cursor();
         edit.putLong(prefix+"validity",cursor.validity()).putLong(prefix+"next",cursor.next())
             .putInt(prefix+"pending",(int)Math.min(9999L,(long)pending+cursor.arrivals())).putLong(prefix+"last",now)
             .putLong(prefix+"due",now+minutes()*60_000L).putString(prefix+"status","");
+        if (result.previews() != null && !result.previews().isEmpty()) {
+            JSONArray merged = new JSONArray();
+            for (MailInbox.Preview p : result.previews()) {
+                if (merged.length() >= MAX_STORED_PREVIEWS) break;
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("from", p.from());
+                    o.put("subject", p.subject());
+                    o.put("snippet", p.snippet());
+                    merged.put(o);
+                } catch (Exception ignored) { }
+            }
+            JSONArray existing = readPreviews(prefix);
+            for (int i = 0; i < existing.length() && merged.length() < MAX_STORED_PREVIEWS; i++) {
+                JSONObject prev = existing.optJSONObject(i);
+                if (prev != null) merged.put(prev);
+            }
+            edit.putString(prefix+"previews", merged.toString());
+        }
+    }
+
+    private JSONArray readPreviews(String prefix) {
+        try {
+            String raw = prefs.getString(prefix+"previews", "");
+            if (raw != null && !raw.isEmpty()) return new JSONArray(raw);
+        } catch (Exception ignored) { }
+        return new JSONArray();
+    }
+
+    String formatNotice(Provider provider, Account shown) {
+        int count = Math.max(1, shown.pending());
+        JSONArray list;
+        synchronized (MailReminders.class) {
+            list = readPreviews(provider.name() + ".");
+        }
+        if (list.length() == 0) {
+            return provider.label + "有 " + count + " 封新邮件";
+        }
+        if (count == 1) {
+            JSONObject item = list.optJSONObject(0);
+            if (item == null) return provider.label + "有 1 封新邮件";
+            String from = item.optString("from", "").trim();
+            String subject = item.optString("subject", "").trim();
+            String snippet = item.optString("snippet", "").trim();
+            StringBuilder sb = new StringBuilder();
+            sb.append(provider.label).append("新邮件");
+            if (!from.isEmpty()) sb.append("｜发件人：").append(from);
+            if (!subject.isEmpty()) sb.append("\n主题：").append(subject);
+            if (!snippet.isEmpty()) sb.append("\n内容：").append(snippet);
+            return sb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(provider.label).append("有 ").append(count).append(" 封新邮件：");
+        int limit = Math.min(list.length(), 3);
+        for (int i = 0; i < limit; i++) {
+            JSONObject item = list.optJSONObject(i);
+            if (item == null) continue;
+            String from = item.optString("from", "").trim();
+            String subject = item.optString("subject", "").trim();
+            String snippet = item.optString("snippet", "").trim();
+            sb.append("\n").append(i + 1).append(". ");
+            if (!from.isEmpty()) sb.append("[").append(from).append("] ");
+            if (!subject.isEmpty()) sb.append(subject);
+            if (!snippet.isEmpty()) {
+                if (!subject.isEmpty()) sb.append("：");
+                sb.append(snippet.length() > 48 ? snippet.substring(0, 48).trim() + "…" : snippet);
+            }
+        }
+        return sb.toString();
     }
 
     void check(Provider provider, boolean force) {
@@ -116,12 +211,12 @@ final class MailReminders {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Base64.decode(prefs.getString(prefix+"iv",""),Base64.NO_WRAP)));
             String password = new String(cipher.doFinal(Base64.decode(prefs.getString(prefix+"secret",""),Base64.NO_WRAP)),StandardCharsets.UTF_8);
-            MailInbox.Cursor cursor = MailInbox.check(provider.host,start.address(),password,prefs.getLong(prefix+"validity",0),prefs.getLong(prefix+"next",0));
+            MailInbox.CheckResult result = MailInbox.checkWithPreviews(provider.host,start.address(),password,prefs.getLong(prefix+"validity",0),prefs.getLong(prefix+"next",0));
             synchronized (MailReminders.class) {
                 Account current = account(provider);
                 if (!current.enabled() || !current.revision().equals(start.revision())) return;
                 SharedPreferences.Editor edit = prefs.edit();
-                storeResult(edit,prefix,cursor,current.pending());
+                storeResult(edit,prefix,result,current.pending());
                 edit.apply();
             }
         } catch (Exception failure) {
@@ -137,8 +232,12 @@ final class MailReminders {
     void delivered(Provider provider, Account shown) {
         synchronized (MailReminders.class) {
             Account current = account(provider);
-            if (current.revision().equals(shown.revision())) prefs.edit()
-                .putInt(provider.name()+".pending",Math.max(0,current.pending()-shown.pending())).apply();
+            if (current.revision().equals(shown.revision())) {
+                int remaining = Math.max(0, current.pending() - shown.pending());
+                SharedPreferences.Editor edit = prefs.edit().putInt(provider.name()+".pending", remaining);
+                if (remaining == 0) edit.remove(provider.name()+".previews");
+                edit.apply();
+            }
         }
     }
 }

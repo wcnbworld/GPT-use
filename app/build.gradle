@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 295
-        versionName '0.2.293-chibi-compact-edge-dock'
+        versionCode 297
+        versionName '0.2.295-realtime-mail-idle'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

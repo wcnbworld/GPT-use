@@ -317,29 +317,53 @@ public final class PetService extends Service {
     }
 
     private MailReminders mailReminders;
+    private MailIdleWatcher mailIdle;
     private boolean checkingMail;
+
+    static void refreshMailWatcher() {
+        PetService service = current;
+        if (service != null && service.handler != null) {
+            service.handler.post(() -> {
+                if (service.mailIdle != null) service.mailIdle.sync();
+                service.deliverPendingMail();
+            });
+        }
+    }
+
+    private void deliverPendingMail() {
+        if (mailReminders == null || !repository.overlayActive) return;
+        for (MailReminders.Provider provider : MailReminders.Provider.values()) {
+            MailReminders.Account account = mailReminders.account(provider);
+            if (!account.enabled()) continue;
+            if (account.pending() > 0 && !mailBubblePending && !ai.gameQuietActive()) {
+                final String mailText = mailReminders.formatNotice(provider, account);
+                final String mailTitle = provider.label + "新邮件";
+                if (bubble == null && automaticBubbleAllowed() && !ai.busy()) {
+                    mailBubblePending = true;
+                    showAutomaticBubble(mailText, false, false, false, true, shown -> {
+                        mailBubblePending = false;
+                        boolean notified = ai.postProactiveNotification("mail", mailTitle, mailText, false);
+                        if (shown || notified) mailReminders.delivered(provider, account);
+                    });
+                } else if (ai.settings.proactiveNotifyAllowed("mail")) {
+                    if (ai.postProactiveNotification("mail", mailTitle, mailText, false)) mailReminders.delivered(provider, account);
+                }
+            }
+        }
+    }
+
     private final Runnable mailTick = new Runnable() {
         @Override public void run() {
             handler.postDelayed(this,30_000);
-            if (checkingMail || mailReminders == null || !repository.overlayActive) return;
+            if (mailReminders == null || !repository.overlayActive) return;
+            if (mailIdle != null) mailIdle.sync();
+            deliverPendingMail();
+            if (checkingMail || mailReminders.realtime()) return;
             boolean checkDue = false;
             for (MailReminders.Provider provider : MailReminders.Provider.values()) {
                 MailReminders.Account account = mailReminders.account(provider);
                 if (!account.enabled()) continue;
                 checkDue |= mailReminders.due(provider);
-                if(account.pending()>0&&!mailBubblePending&&!ai.gameQuietActive()){
-                    final String mailText=provider.label+"有 "+account.pending()+" 封新邮件";
-                    if(bubble==null&&automaticBubbleAllowed()&&!ai.busy()){
-                        mailBubblePending=true;
-                        showAutomaticBubble(mailText,false,false,false,true,shown->{
-                            mailBubblePending=false;
-                            boolean notified=ai.postProactiveNotification("mail","邮件提醒",mailText,false);
-                            if(shown||notified)mailReminders.delivered(provider,account);
-                        });
-                    }else if(ai.settings.proactiveNotify()){
-                        if(ai.postProactiveNotification("mail","邮件提醒",mailText,false))mailReminders.delivered(provider,account);
-                    }
-                }
             }
             if (!checkDue) return;
             checkingMail = true;
@@ -347,7 +371,7 @@ public final class PetService extends Service {
                 try {
                     for (MailReminders.Provider provider : MailReminders.Provider.values()) mailReminders.check(provider,false);
                 } finally {
-                    handler.post(() -> checkingMail = false);
+                    handler.post(() -> { checkingMail = false; deliverPendingMail(); });
                 }
             });
         }
@@ -356,6 +380,8 @@ public final class PetService extends Service {
     @Override public void onCreate() {
         super.onCreate(); current=this;repository = PetRepository.get(this); ai = AiController.get(this); seenReply = ai.latestAt();
         mailReminders = new MailReminders(this);
+        mailIdle = new MailIdleWatcher(mailReminders, () -> handler.post(this::deliverPendingMail));
+        mailIdle.sync();
         handler.post(mailTick);
         if(Build.VERSION.SDK_INT>=31)try{maximumTouchOpacity=getSystemService(android.hardware.input.InputManager.class).getMaximumObscuringOpacityForTouch();}catch(RuntimeException unavailable){maximumTouchOpacity=0.8f;}
         if(repository.focusRunning())repository.focus("cancel",0);
@@ -1271,6 +1297,7 @@ public final class PetService extends Service {
         if(announcements!=null)announcements.stop();
         WakeWordService.pause(this);DepartureService.pause(this);
         if(battery!=null)battery.close();
+        if(mailIdle!=null)mailIdle.stopAll();
         getSharedPreferences("overlay_lifecycle",0).edit().putLong("lastServiceStopAt",System.currentTimeMillis()).apply();
         if(current==this)current=null;
         ai.chatOpen(false);
