@@ -392,12 +392,14 @@ public final class AiController {
         ScreenService.modeChanged();
         return "";
     }
-    private final Runnable gameTrWake = () -> {
-        if (!gameTrActive) return;
-        PowerManager pm = context.getSystemService(PowerManager.class);
-        android.app.KeyguardManager km = context.getSystemService(android.app.KeyguardManager.class);
-        boolean unlocked = pm != null && pm.isInteractive() && (km == null || !km.isKeyguardLocked());
-        gameTrPulse(unlocked);
+    private final Runnable gameTrWake = new Runnable() {
+        @Override public void run() {
+            if (!gameTrActive) return;
+            PowerManager pm = context.getSystemService(PowerManager.class);
+            android.app.KeyguardManager km = context.getSystemService(android.app.KeyguardManager.class);
+            boolean unlocked = pm != null && pm.isInteractive() && (km == null || !km.isKeyguardLocked());
+            gameTrPulse(unlocked);
+        }
     };
     public void onGameTrFrameReady() {
         if (!gameTrActive || gameTrBusy) return;
