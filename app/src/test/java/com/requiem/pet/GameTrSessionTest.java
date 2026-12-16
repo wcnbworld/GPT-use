@@ -37,4 +37,34 @@ public class GameTrSessionTest {
         }
         assertEquals("", GameTrPolicy.extractEnglishLines("FPS 60"));
     }
+
+    @Test public void rollingRowsAndMenuChanges() {
+        GameTrSession s=new GameTrSession();
+        s.select("a");
+        s.remember("Start\nSave","开始 保存");
+        assertEquals("Load",s.delta("Save\nLoad"));
+        assertEquals("Exit",s.delta("Start\nSave\nExit"));
+        assertEquals("Save game",s.delta("Save game"));
+        assertEquals("",s.delta("Save"));
+        s.remember("Save\nLoad","Load","读取");
+        assertNull(s.cached("Save\nLoad"));
+        assertEquals("读取",s.cached("Load"));
+        s.select("b");
+        assertEquals("Load",s.delta("Load"));
+    }
+
+    @Test public void localCadenceAndOrientation() {
+        GameTrSession s=new GameTrSession();
+        assertEquals("",s.regionKey(720,1280));
+        s.select("a");
+        assertNotEquals(s.regionKey(720,1280),s.regionKey(1280,720));
+        for(int i=0;i<3;i++) s.pace(false,false,true);
+        assertEquals(3500,s.delay);
+        s.pace(true,false,false);
+        assertEquals(200,s.delay);
+        s.pace(false,false,false);
+        assertEquals(400,s.delay);
+        for(int i=0;i<3;i++) s.pace(false,true,false);
+        assertEquals(2000,s.delay);
+    }
 }

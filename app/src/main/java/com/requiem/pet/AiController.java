@@ -69,7 +69,7 @@ public final class AiController {
     private final AutoWatchSettings autoWatch;
     private final AutoWatchPolicy autoWatchPolicy=new AutoWatchPolicy();
     private final GameTrSettings gameTr;
-    private GameTrSession gameTrSession = new GameTrSession();
+    private volatile GameTrSession gameTrSession = new GameTrSession();
     private final GameTrPolicy gameTrPolicy = new GameTrPolicy();
     private final AutoWatchPolicy gameTrAutoPolicy = new AutoWatchPolicy();
     private final AiHttpClient gameTrClient = new AiHttpClient();
@@ -367,8 +367,12 @@ public final class AiController {
         if (settings.ready() && (!needVision || settings.vision())) return settings;
         return null;
     }
+    String gameTrStats() { return gameTrSession.stats(); }
+    long gameTrDelay() { return GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) ? gameTrSession.delay : 500L; }
     private JSONObject gameTrSnapshot() {
-        return gameTr.snapshot(gameTrStatus, gameTrActive, automaticGameTr, gameTrCaptureReady(), ScreenService.active, OneShotScreenCapture.available());
+        JSONObject result=gameTr.snapshot(gameTrStatus, gameTrActive, automaticGameTr, gameTrCaptureReady(), ScreenService.active, OneShotScreenCapture.available());
+        try { result.put("stats",gameTrStats()); } catch(Exception ignored) {}
+        return result;
     }
     public void configureGameTr(JSONObject value) throws Exception {
         String oldEngine = gameTr.engine();
@@ -418,6 +422,12 @@ public final class AiController {
         main.postDelayed(gameTrWake, 250L);
         return "";
     }
+    private final Runnable gameTrRefresh = () -> {
+        if(gameTrActive && !gameTrBusy) {
+            gameTrPolicy.recheck();
+            onGameTrFrameReady();
+        }
+    };
     private final Runnable gameTrWake = new Runnable() {
         @Override public void run() {
             if (!gameTrActive) return;
@@ -454,6 +464,7 @@ public final class AiController {
         gameTrScreenshotFrame = null;
         gameTrPolicy.reset();
         main.removeCallbacks(gameTrWake);
+        main.removeCallbacks(gameTrRefresh);
         gameTrClient.cancel();
         gameTrStatus = "GAME TR 已停止";
         if (wasActive) ScreenService.modeChanged();
@@ -611,49 +622,76 @@ public final class AiController {
         gameTrRequestPackage = pkg;
         final long version = PhoneControlService.foregroundIdentityVersion();
         final GameTrSession session = gameTrSession;
-        gameTrPolicy.attempted(now, interval);
+        final boolean smart = GameTrSettings.ENGINE_SMART.equals(engine);
+        if(!smart) gameTrPolicy.attempted(now, interval);
         gameTrStatus = "GAME TR 正在识别英文…";
         gameTrExecutor.execute(() -> {
             String translated = "";
             String error = "";
             boolean waiting = false;
             boolean accepted = false;
-            String english = "";
+            String english = "", part = "";
+            long retryAt=0;
+            session.checks++;
             try {
                 session.select(pkg);
-                boolean smart = GameTrSettings.ENGINE_SMART.equals(engine);
+                if(smart && session.store==null) session.store=new GameTrStore(context.getNoBackupFilesDir());
                 boolean vision = GameTrSettings.ENGINE_VISION.equals(engine);
                 boolean probe = forced || session.canProbe(now);
                 String image = imageBase64;
                 if (!vision) {
-                    GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, probe);
-                    english = scan.text;
-                    if (smart && (english.isEmpty() || scan.uncertain) && gameTrApi(true) != null) {
-                        vision = forced || (english.isEmpty() ? probe : !session.unchanged(english));
-                        if (scan.crop != null && !forced) image = scan.crop;
+                    GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, probe,session,now,forced,context.getResources().getDisplayMetrics());
+                    if(scan==null) {
+                        session.duplicates++;
+                        session.pace(false,true,false);
+                    } else {
+                        english = scan.text;
+                        if (smart && (english.isEmpty() || scan.uncertain) && gameTrApi(true) != null) {
+                            vision = forced || (english.isEmpty() ? probe : !session.unchanged(english));
+                            if (scan.crop != null && !forced) image = scan.crop;
+                        }
+                        waiting = session.waitForText(english, now, forced);
+                        session.pace(waiting,session.unchanged(english),english.isEmpty());
                     }
-                    waiting = session.waitForText(english, now, forced);
                 }
                 if (!waiting && gameTrStillCurrent(ticket, pkg, version)) {
-                    String cached = forced ? null : session.cached(english);
-                    if (!forced && session.unchanged(english)) {
+                    part = smart && !vision && !forced ? session.delta(english) : english;
+                    String cached = forced ? null : session.cached(part);
+                    if (!forced && (session.unchanged(english) || !english.isEmpty() && part.isEmpty())) {
+                        session.duplicates++;
                         translated = "";
                     } else if (cached != null) {
+                        session.hits++;
                         translated = cached;
-                    } else if (vision || !english.isEmpty()) {
+                    } else if(smart && !forced && (vision || !part.isEmpty()) && now<session.nextModel) {
+                        waiting=true;
+                        retryAt=session.nextModel;
+                        session.regions.reset();
+                    } else if (vision || !part.isEmpty()) {
                         AiSettings selected = vision ? gameTrApi(true) : api;
                         if (selected == null) throw new IllegalStateException("请配置支持图片的接口");
                         String endpoint = selected.endpoint(), model = selected.model();
                         JSONObject req = vision
                             ? GameTrPolicy.visionRequest(model, image, forced ? "" : prevTr)
-                            : GameTrPolicy.ocrTextRequest(model, english, forced ? "" : prevTr);
+                            : GameTrPolicy.ocrTextRequest(model, part, forced ? "" : prevTr);
                         if ("doubao".equals(AiProvider.identify(endpoint))) AiThinking.apply(req, endpoint, "disabled");
-                        translated = GameTrPolicy.cleanTranslation(gameTrClient.send(endpoint, selected.key(), req));
+                        long start=SystemClock.uptimeMillis();
+                        session.nextModel=start+1000L*Math.max(1,interval);
+                        if(vision) session.visionCalls++; else session.textCalls++;
+                        try {
+                            translated = GameTrPolicy.cleanTranslation(gameTrClient.send(endpoint, selected.key(), req));
+                        } finally {
+                            session.responses++;
+                            session.latency+=SystemClock.uptimeMillis()-start;
+                            JSONObject usage=gameTrClient.usage();
+                            session.tokens+=usage.optLong("total_tokens",usage.optLong("prompt_tokens")+usage.optLong("completion_tokens"));
+                        }
                         if (smart && vision) session.probed(now);
                     }
-                    accepted = true;
+                    accepted = !waiting && (vision || !english.isEmpty());
                 }
             } catch (Exception ex) {
+                session.regions.reset();
                 error = ex.getMessage() == null ? "翻译请求失败" : ex.getMessage();
             }
             boolean checked;
@@ -663,7 +701,8 @@ public final class AiController {
                 checked = false;
             }
             final boolean currentGame = checked;
-            if (accepted && currentGame) session.remember(english, translated);
+            if (accepted && currentGame) session.remember(english, part, translated);
+            final long resume=retryAt;
             final String finalTranslated = translated;
             final boolean defer = waiting;
             final String finalErr = error;
@@ -673,7 +712,7 @@ public final class AiController {
                 gameTrBusy = false;
                 if (!currentGame || version != PhoneControlService.foregroundIdentityVersion() || defer) {
                     if (defer && currentGame) {
-                        gameTrPolicy.deferUntil(SystemClock.uptimeMillis() + 420L);
+                        gameTrPolicy.deferUntil(Math.max(resume,SystemClock.uptimeMillis() + (smart?200L:420L)));
                         gameTrStatus = "GAME TR：等待字幕显示完整";
                     } else {
                         gameTrPolicy.reset();
@@ -683,11 +722,19 @@ public final class AiController {
                     gameTrScreenshotPolicy.reschedule();
                     if (ScreenService.active) ScreenService.flushGameTrFrame();
                     main.removeCallbacks(gameTrWake);
-                    main.postDelayed(gameTrWake, defer ? 450L : 250L);
+                    main.postDelayed(gameTrWake, defer ? Math.max(resume-SystemClock.uptimeMillis()+30,smart?230L:450L) : 250L);
                     return;
                 }
                 gameTrPolicy.completed(SystemClock.uptimeMillis(), sig, frameImageKey, interval, finalOk);
-                if (ScreenService.active) ScreenService.flushGameTrFrame();
+                if (ScreenService.active && !smart) ScreenService.flushGameTrFrame();
+                if (!finalOk && smart) {
+                    main.removeCallbacks(gameTrWake);
+                    main.postDelayed(gameTrWake,gameTrPolicy.waitMs(SystemClock.uptimeMillis())+30);
+                }
+                if(smart && finalOk && session.regions.refreshAt()>0) {
+                    main.removeCallbacks(gameTrRefresh);
+                    main.postDelayed(gameTrRefresh,Math.max(100,session.regions.refreshAt()-SystemClock.uptimeMillis()));
+                }
                 if (!finalOk) {
                     gameTrStatus = "GAME TR 请求失败：" + finalErr;
                     return;
@@ -769,6 +816,7 @@ public final class AiController {
                 gameTrGeneration++;
                 gameTrBusy = false;
                 gameTrForcePending = false;
+                main.removeCallbacks(gameTrRefresh);
                 gameTrClient.cancel();
                 gameTrPolicy.reset();
                 gameTrScreenshotPolicy.reset();

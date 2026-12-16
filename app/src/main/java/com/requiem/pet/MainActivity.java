@@ -469,7 +469,7 @@ public final class MainActivity extends Activity {
         if (request == 40) {
             if (result == RESULT_OK && data != null && data.getData() != null) {
                 try {
-                    JSONObject diagnostic = new JSONObject().put("appVersion", WidgetSupport.version(this)).put("widgetSupport",WidgetSupport.snapshot(this)).put("processExit",ProcessDiagnostics.snapshot(this))
+                    JSONObject diagnostic = new JSONObject().put("gameTrStats",ai.gameTrStats()).put("appVersion", WidgetSupport.version(this)).put("widgetSupport",WidgetSupport.snapshot(this)).put("processExit",ProcessDiagnostics.snapshot(this))
                         .put("androidSdk", Build.VERSION.SDK_INT).put("androidVersion", Build.VERSION.RELEASE)
                         .put("manufacturer", Build.MANUFACTURER).put("deviceModel", Build.MODEL)
                         .put("overlayPermission", Settings.canDrawOverlays(this)).put("overlayActive", repository.overlayActive).put("appearance", repository.appearance()).put("edgeMode", repository.edgeMode()).put("dockSide", repository.dockSide())

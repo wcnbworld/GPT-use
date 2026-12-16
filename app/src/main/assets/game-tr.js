@@ -20,6 +20,7 @@ function renderGameTrApps(){
 }
 function updateGameTrCount(shown){$('game-tr-count').textContent='已选 '+gameTrSelected.size+' / 50 · 当前显示 '+shown+' 个';}
 window.renderGameTr=(value,apps)=>{
+ if($("game-tr-stats")) $("game-tr-stats").textContent="GAME TR · 本次运行\n"+(value?.stats||"尚未启动");
  const v=value||{enabled:false,active:false,engine:'smart',intervalSeconds:2,leaveSeconds:15,packages:[],endSharingOnExit:false};
  $('game-tr-status').textContent=nativeMode?(v.status||'GAME TR 未开启'):'GAME TR 需要安卓安装版';
  $('game-tr-toggle').textContent=v.active?'停止 GAME TR':'开启 GAME TR';

@@ -86,6 +86,7 @@ final class GameTrPolicy {
         }
     }
 
+    void recheck() { lastAnalysedSig=null; }
     void reset() {
         candidateSig = null;
         lastAnalysedSig = null;

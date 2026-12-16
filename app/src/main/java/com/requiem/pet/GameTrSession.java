@@ -3,7 +3,7 @@ package com.requiem.pet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Worker-owned, bounded and memory-only. Never reuse a result across games. */
+/** Worker-owned, bounded. Never reuse a result across games. */
 final class GameTrSession {
     private final Map<String, String> translations = new LinkedHashMap<String, String>(64, .75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, String> entry) {
@@ -13,10 +13,43 @@ final class GameTrSession {
     private String game = "", candidate = "", lastText = "";
     private long firstSeen, nextProbe;
     private boolean pending;
+    GameTrStore store;
+    final GameTrRegions regions = new GameTrRegions();
+    volatile long delay = 400;
+    volatile int checks, reads, hits, duplicates, visionCalls, textCalls, responses;
+    volatile long tokens, latency;
+    long nextModel;
+    private int stable;
+    String stats() {
+        return "本地检查 "+checks+" · OCR "+reads+" · 视觉 "+visionCalls+" · 文本 "+textCalls+
+            "\n缓存命中 "+hits+" · 去重 "+duplicates+" · 平均请求 "+(responses==0?"—":latency/responses+" ms")+
+            " · Token "+(tokens==0?"未报告":tokens)+"\n"+regions.description;
+    }
+    void pace(boolean writing, boolean same, boolean empty) {
+        stable = same || empty ? stable+1 : 0;
+        delay = writing ? 200 : empty && stable>=3 ? 3500 : stable>=3 ? 2000 : 400;
+    }
+    // Remove complete repeated rows only. Never cache a partial answer as a whole screen.
+    String delta(String text) {
+        if(game.isEmpty() || lastText.isEmpty() || text.equals(lastText)) return text;
+        java.util.List<String> old = new java.util.ArrayList<>(java.util.Arrays.asList(lastText.split("\n")));
+        StringBuilder fresh = new StringBuilder();
+        for(String row:text.split("\n")) {
+            if(old.remove(row)) continue;
+            if(fresh.length()>0) fresh.append('\n');
+            fresh.append(row);
+        }
+        return fresh.toString();
+    }
+    String regionKey(int w,int h) { return game.isEmpty() ? "" : "area:"+game+":"+Math.round(100f*w/h); }
+    boolean pending() { return pending; }
+
 
     void select(String pkg) {
         if (game.equals(pkg)) return;
         game = pkg;
+        regions.reset();
+        stable=0;
         lastText = "";
         pending = false;
         nextProbe = 0;
@@ -41,11 +74,21 @@ final class GameTrSession {
     boolean canProbe(long now) { return now >= nextProbe; }
     void probed(long now) { nextProbe = now + 15000; }
     boolean unchanged(String text) { return !text.isEmpty() && text.equals(lastText); }
-    String cached(String text) { return game.isEmpty() ? null : translations.get(game + "\n" + text); }
+    String cached(String text) {
+        if(game.isEmpty() || text.isEmpty()) return null;
+        String key=game+"\n"+text;
+        String found=translations.get(key);
+        return found!=null || store==null ? found : store.get(key);
+    }
     void remember(String text, String translation) {
+        remember(text,text,translation);
+    }
+    void remember(String text,String part,String translation) {
         lastText = text;
         if (!game.isEmpty() && !text.isEmpty() && !translation.isEmpty()) {
-            translations.put(game + "\n" + text, translation);
+            String key=game+"\n"+part;
+            translations.put(key, translation);
+            if(store!=null && !part.isEmpty()) store.put(key,translation);
         }
     }
 
