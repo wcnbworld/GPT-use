@@ -344,10 +344,18 @@ public final class AiController {
     }
 
     static synchronized boolean translatingGame() { return instance != null && instance.gameTrActive; }
-    private volatile long gameTrReplyVersion;
+    private volatile String gameTrReplyPackage = "";
     private volatile String gameTrRequestPackage = "";
     public boolean currentGameTrReply(long stamp) {
-        return gameTrActive && stamp == latestGameTrAt && gameTrReplyVersion == PhoneControlService.foregroundIdentityVersion();
+        return stamp > 0 && stamp == latestGameTrAt && gameTrBubbleAllowed(gameTrReplyPackage, gameTrGeneration);
+    }
+    int gameTrSessionId() { return gameTrGeneration; }
+    String gameTrReplyPackage() { return gameTrReplyPackage; }
+    boolean gameTrBubbleAllowed(String owner, int session) {
+        if (!gameTrActive || session != gameTrGeneration) return false;
+        ForegroundContext.Info app = PhoneControlService.peekForeground(context);
+        // Adding an overlay invalidates accessibility observations, even in the same game.
+        return !app.verified() || owner.equals(app.packageName);
     }
     public boolean gameTrActive() { return gameTrActive; }
     public boolean gameTrBusy() { return gameTrBusy; }
@@ -689,11 +697,11 @@ public final class AiController {
                     return;
                 }
                 gameTrPolicy.rememberTranslation(finalTranslated);
-                gameTrReplyVersion = version;
+                gameTrReplyPackage = pkg;
                 latestGameTrReply = finalTranslated;
                 latestGameTrAt = System.currentTimeMillis();
                 gameTrStatus = "GAME TR 已翻译，等待下一句英文";
-                PetService.showGameTrBubble(finalTranslated);
+                PetService.showGameTrBubble();
             });
         });
     }
@@ -755,6 +763,8 @@ public final class AiController {
         if (gameTrActive) {
             ForegroundContext.Info app = PhoneControlService.peekForeground(context);
             if (app.verified() && !app.packageName.equals(gameTrRequestPackage)) {
+                latestGameTrAt = 0;
+                latestGameTrReply = "";
                 gameTrRequestPackage = app.packageName;
                 gameTrGeneration++;
                 gameTrBusy = false;

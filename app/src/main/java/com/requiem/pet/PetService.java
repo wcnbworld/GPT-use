@@ -47,7 +47,7 @@ public final class PetService extends Service {
         boolean active=ai.gameQuietActive();
         if(active!=lastGameQuiet){
             lastGameQuiet=active;
-            if(active){stopWander();if(bubbleAutomatic)removeBubble();
+            if(active){stopWander();if(bubbleAutomatic && translationBubbleAt == 0)removeBubble();
                 if(ai.gameQuietDock()&&!docked&&!moving&&!gestures.active()&&!chatWindow.isShowing()&&repository.snap()&&!"full".equals(repository.edgeMode())){
                     gameOriginalX=params.x;gameOriginalY=params.y;gameDockRestore=true;docked=true;dockStage="head";dockSide=EdgeDock.side(params.x,params.width,screenSize().x);dockGeometry();params.x=EdgeDock.x(dockSide,params.width,screenSize().x);constrain();update();repository.dockSide(dockSide);repository.dockStage(dockStage);repository.position(params.x,params.y);
                 }
@@ -264,7 +264,10 @@ public final class PetService extends Service {
         showAutomaticBubble(text, news, speak, gameAllowed, waitForIdle, 0L, finished);
     }
 
+    private static final long TRANSLATION_MS = 4000L;
     private long translationBubbleAt;
+    private String translationOwner = "";
+    private int translationSession;
     private void showAutomaticBubble(String text, boolean news, boolean speak, boolean gameAllowed,
                                      boolean waitForIdle, long translationAt, java.util.function.Consumer<Boolean> finished) {
         if (translationAt == 0 && ai.gameTrActive()) { finished.accept(false); return; }
@@ -282,6 +285,22 @@ public final class PetService extends Service {
                 if(desktop.isEmpty())PetRepository.replyPresence(this,bubbleWindow,true);
                 else PetWallpaperService.desktopReplying(true);
                 translationBubbleAt = translationAt;
+                if (translationAt != 0) {
+                    translationOwner = ai.gameTrReplyPackage();
+                    translationSession = ai.gameTrSessionId();
+                    handler.removeCallbacks(advanceBubble);
+                    View displayed = bubble;
+                    displayed.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                        @Override public boolean onPreDraw() {
+                            displayed.getViewTreeObserver().removeOnPreDrawListener(this);
+                            if (bubble == displayed && translationBubbleAt == translationAt) {
+                                handler.removeCallbacks(advanceBubble);
+                                handler.postDelayed(advanceBubble, TRANSLATION_MS);
+                            }
+                            return true;
+                        }
+                    });
+                }
                 bubbleAutomatic=true;bubbleIsAutomaticNews=news;bubbleGameWatch=gameAllowed;
                 if(speak)stopBubbleAnnouncement=announcements.offer(text);
             }
@@ -664,18 +683,7 @@ public final class PetService extends Service {
             if(!ai.gameQuietActive()&&unlocked && !docked && !moving && !gestures.active() && !chatWindow.isShowing() && !repository.focusRunning() && "idle".equals(repository.action()) && idleNow>=nextIdleAction) {
                 nextIdleAction=idleNow+15000;repository.trigger("idle",0);
             }
-            if (!togetherMenu && ai.latestGameTrAt() > seenGameTr) {
-                seenGameTr = ai.latestGameTrAt();
-                final String trText = ai.latestGameTrReply();
-                if (unlocked && !repository.quiet() && !chatWindow.isShowing() && trText != null && !trText.trim().isEmpty()) {
-                    showAutomaticBubble(trText, false, false, true, false, seenGameTr, shown -> {
-                        if (shown && current == PetService.this) {
-                            handler.removeCallbacks(advanceBubble);
-                            handler.postDelayed(advanceBubble, 4000L);
-                        }
-                    });
-                }
-            }
+            if (unlocked) presentGameTrReply();
             if (!togetherMenu && ai.latestAt() > seenReply) {
                 seenReply = ai.latestAt();
                 final long replyStamp = seenReply;
@@ -701,7 +709,7 @@ public final class PetService extends Service {
                 }
             }
             if (bubbleAutomatic && (translationBubbleAt == 0 ? ai.gameTrActive()
-                    : !ai.currentGameTrReply(translationBubbleAt))) removeBubble();
+                    : !ai.gameTrBubbleAllowed(translationOwner, translationSession))) removeBubble();
             if(!desktopBubbleHome.isEmpty())checkDesktopBubble();
             if (repository.quiet() || !unlocked || bubbleIsAutomaticNews&&ai.newsPausedForGame()||ai.gameQuietActive()&&bubbleAutomatic&&!bubbleGameWatch) removeBubble();
             if (!unlocked) { PhotoResultsWindow.closeAll(); chatWindow.close(); gestures.cancel(); }
@@ -927,7 +935,11 @@ public final class PetService extends Service {
     private final Runnable advanceBubble = new Runnable() {
         @Override public void run(){
             if(bubbleVoice!=null&&bubbleVoice.isSpeaking())handler.postDelayed(this,1000);
-            else removeBubble();
+            else {
+                boolean translation = translationBubbleAt != 0;
+                removeBubble();
+                if (translation) presentGameTrReply();
+            }
         }
     };
     private void layoutBubbleText(String text) {
@@ -1044,23 +1056,22 @@ public final class PetService extends Service {
         PetService service=current;
         if(service!=null && service.screenOn)service.handler.post(()->{if(current==service)service.showBubble(text);});
     }
-    static void showGameTrBubble(String text) {
+    static void showGameTrBubble() {
         PetService service = current;
-        if (service == null || text == null || text.trim().isEmpty()) return;
-        long stamp = service.ai.latestGameTrAt();
-        service.handler.post(() -> {
-            if (!service.ai.currentGameTrReply(stamp) || current != service || !service.screenOn || service.repository.quiet() || service.chatWindow.isShowing()) return;
-            KeyguardManager km = service.getSystemService(KeyguardManager.class);
-            if (km != null && km.isKeyguardLocked()) return;
-            service.seenGameTr = service.ai.latestGameTrAt();
-            service.showAutomaticBubble(text, false, false, true, false, stamp, shown -> {
-                if (shown && current == service) {
-                    service.handler.removeCallbacks(service.advanceBubble);
-                    service.handler.postDelayed(service.advanceBubble, 4000L);
-                }
-            });
-        });
+        if (service != null) service.handler.post(service::presentGameTrReply);
     }
+
+    // Both the immediate callback and periodic refresh consume the same latest-only slot.
+    private void presentGameTrReply() {
+        long stamp = ai.latestGameTrAt();
+        if (current != this || stamp <= seenGameTr || !ai.currentGameTrReply(stamp)
+                || translationBubbleAt != 0 || !automaticBubbleAllowed()) return;
+        String text = ai.latestGameTrReply();
+        if (text == null || text.trim().isEmpty()) return;
+        seenGameTr = stamp;
+        showAutomaticBubble(text, false, false, true, false, stamp, shown -> {});
+    }
+
     static void alarmNotice(String text,String soundOwner) {
         PetService service=current;
         if(service!=null&&service.screenOn)service.handler.post(()->{if(current==service)service.showSpeechBubble(text,soundOwner);});
@@ -1122,7 +1133,7 @@ public final class PetService extends Service {
         bubbleWindow=new android.widget.FrameLayout(this);
         bubbleWindow.addView(bubble,new android.widget.FrameLayout.LayoutParams(dp(250),android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
         bubbleMeasuredAngle=-1;
-        bubble.interaction = touching -> {handler.removeCallbacks(advanceBubble);if(!touching)handler.postDelayed(advanceBubble,ai.settings.bubbleSeconds()*1000L);};
+        bubble.interaction = touching -> {handler.removeCallbacks(advanceBubble);if(!touching)handler.postDelayed(advanceBubble,translationBubbleAt != 0 ? TRANSLATION_MS : ai.settings.bubbleSeconds()*1000L);};
         layoutBubbleText(text);
         if(desktopHome.isEmpty()){
             bubbleBackground = new SpeechBubbleDrawable(getResources().getDisplayMetrics().density);
@@ -1250,6 +1261,7 @@ public final class PetService extends Service {
         continuedBubbleSpeech=null;
         stopBubbleAnnouncement=null;
         translationBubbleAt=0;
+        translationOwner="";
         bubbleAutomatic=false;bubbleGameWatch=false;
         bubbleIsAutomaticNews=false;
         togetherMenu=false;
@@ -1288,8 +1300,10 @@ public final class PetService extends Service {
         stopWander();
         if (bubble != null) {
             bubble.limitHeight(Math.min(screenSize().y-dp(40),dp(155)));
-            handler.removeCallbacks(advanceBubble);
-            handler.postDelayed(advanceBubble, ai.settings.bubbleSeconds() * 1000L);
+            if (translationBubbleAt == 0) {
+                handler.removeCallbacks(advanceBubble);
+                handler.postDelayed(advanceBubble, ai.settings.bubbleSeconds() * 1000L);
+            }
         }
         if (pet != null) {
             if (gestures != null) gestures.cancel();
