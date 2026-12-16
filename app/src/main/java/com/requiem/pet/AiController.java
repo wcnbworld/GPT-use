@@ -406,9 +406,9 @@ public final class AiController {
         main.removeCallbacks(gameTrWake);
         main.post(gameTrWake);
     }
-    public void onGameTrScreenReady() {
+    public void onGameTrScreenReady(boolean automatic) {
         main.postDelayed(() -> {
-            if (!gameTrActive && ScreenService.active) startGameTr(false);
+            if (!gameTrActive && ScreenService.active) startGameTr(automatic);
         }, 450L);
     }
     public void stopGameTr() {
@@ -502,17 +502,30 @@ public final class AiController {
             }
         });
     }
+    private boolean gameTrEnforceWhitelist() {
+        return gameTr.enabled() && !gameTr.packages().isEmpty();
+    }
     private void gameTrPulse(boolean screenOn) {
         if (!gameTrActive || !screenOn || cloudAuthUi || OutsideCameraActivity.isActive() || chatOpen || pet.quiet()) return;
         boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
         AiSettings api = gameTrApi(needVision);
         if (api == null) { gameTrStatus = "GAME TR 暂停：接口未配置"; return; }
         if (!gameTrCaptureReady()) { gameTrStatus = "GAME TR 暂停：等待屏幕读取权限"; return; }
-        if (!ScreenService.active) sampleGameTr(true);
+        boolean forced = gameTrForcePending;
+        boolean enforceWhitelist = gameTrEnforceWhitelist();
+        ForegroundContext.Info fg = enforceWhitelist ? PhoneControlService.foreground(context) : null;
+        if (enforceWhitelist && !forced && !AutoWatchPolicy.target(fg, gameTr.packages())) {
+            gameTrStatus = "GAME TR 待机：当前不在选定应用内";
+            return;
+        }
+        if (!ScreenService.active) sampleGameTr(!enforceWhitelist || forced || AutoWatchPolicy.target(fg, gameTr.packages()));
         ScreenService.Frame frame = ScreenService.active
             ? ScreenService.sharedFrame(false)
             : (gameTrScreenshotPolicy.fresh(SystemClock.uptimeMillis(), Math.max(2, gameTr.intervalSeconds() + 2)) ? gameTrScreenshotFrame : null);
-        boolean forced = gameTrForcePending;
+        if (enforceWhitelist && !forced && frame != null && !AutoWatchPolicy.frameAllowed(frame.app, fg, gameTr.packages())) {
+            gameTrStatus = "GAME TR 待机：当前画面不属于选定应用";
+            return;
+        }
         long now = SystemClock.uptimeMillis();
         String frameImageKey = (frame == null || frame.image == null) ? "" : (frame.image.length() + ":" + frame.image.hashCode());
         if (!gameTrPolicy.eligible(now, frame == null ? null : frame.signature, frameImageKey, true, gameTrBusy, frame == null ? "" : frame.app.key(), forced)) {
@@ -577,6 +590,10 @@ public final class AiController {
                 }
                 if (finalTranslated.isEmpty() || (!forced && GameTrPolicy.isDuplicateText(finalTranslated, gameTrPolicy.lastTranslation()))) {
                     gameTrStatus = "GAME TR：未检测到新英文，保持静默";
+                    return;
+                }
+                if (gameTrEnforceWhitelist() && !forced && !AutoWatchPolicy.target(PhoneControlService.foreground(context), gameTr.packages())) {
+                    gameTrStatus = "GAME TR 待机：已切出选定应用，取消本次弹窗";
                     return;
                 }
                 gameTrPolicy.rememberTranslation(finalTranslated);

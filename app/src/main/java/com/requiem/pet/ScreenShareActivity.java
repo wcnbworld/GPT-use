@@ -28,7 +28,7 @@ public final class ScreenShareActivity extends Activity {
         if(result!=RESULT_OK||data==null){notice(getIntent().hasExtra("autoWatchPackage")?"未授权屏幕读取，本次不自动开启一起看":"未授权读取；输入已保留，没有发送截图");return;}
         if(getIntent().hasExtra("autoWatchPackage")&&!AiController.get(this).autoWatchPermissionAllowed(getIntent().getStringExtra("autoWatchPackage"))){finish();return;}
         if(ScreenService.active){quickAllowed=true;finish();return;}
-        try{startForegroundService(new Intent(this,ScreenService.class).putExtra("permission",data));quickAllowed=true;if(getIntent().hasExtra("gameTrPackage"))AiController.get(this).onGameTrScreenReady();finish();}
+        try{startForegroundService(new Intent(this,ScreenService.class).putExtra("permission",data));quickAllowed=true;if(getIntent().hasExtra("gameTrPackage")){String gtPkg=getIntent().getStringExtra("gameTrPackage");AiController.get(this).onGameTrScreenReady(gtPkg!=null&&!gtPkg.isEmpty());}finish();}
         catch(RuntimeException unavailable){notice("屏幕读取启动失败，请重新授权；没有发送截图");}
     }
     @Override protected void onDestroy(){if(isFinishing()&&getIntent()!=null&&getIntent().hasExtra("quickAskToken"))PetService.screenAskPermissionResult(getIntent().getStringExtra("quickAskToken"),quickAllowed);super.onDestroy();}
