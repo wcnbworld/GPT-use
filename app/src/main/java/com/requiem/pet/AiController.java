@@ -69,6 +69,7 @@ public final class AiController {
     private final AutoWatchSettings autoWatch;
     private final AutoWatchPolicy autoWatchPolicy=new AutoWatchPolicy();
     private final GameTrSettings gameTr;
+    private final GameTrOpusNmt gameTrOpus;
     private volatile GameTrSession gameTrSession = new GameTrSession();
     private final GameTrPolicy gameTrPolicy = new GameTrPolicy();
     private final AutoWatchPolicy gameTrAutoPolicy = new AutoWatchPolicy();
@@ -368,10 +369,22 @@ public final class AiController {
         return null;
     }
     String gameTrStats() { return gameTrSession.stats(); }
-    long gameTrDelay() { return GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) ? gameTrSession.delay : 500L; }
+    long gameTrDelay() { return (GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) || GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine())) ? gameTrSession.delay : 500L; }
+    String downloadGameTrOpus(Runnable onUpdate) {
+        return gameTrOpus.startDownload(onUpdate);
+    }
+    String removeGameTrOpus() {
+        if (gameTrActive && GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine())) stopGameTrInternal();
+        return gameTrOpus.remove();
+    }
     private JSONObject gameTrSnapshot() {
         JSONObject result=gameTr.snapshot(gameTrStatus, gameTrActive, automaticGameTr, gameTrCaptureReady(), ScreenService.active, OneShotScreenCapture.available());
-        try { result.put("stats",gameTrStats()); } catch(Exception ignored) {}
+        try {
+            result.put("stats",gameTrStats());
+            result.put("opusReady",gameTrOpus.ready());
+            result.put("opusDownloading",gameTrOpus.downloading());
+            result.put("opusStatus",gameTrOpus.status());
+        } catch(Exception ignored) {}
         return result;
     }
     public void configureGameTr(JSONObject value) throws Exception {
@@ -396,8 +409,11 @@ public final class AiController {
     }
     private String startGameTr(boolean automatic) {
         if (gameTrActive) { if (!automatic) automaticGameTr = false; return ""; }
+        boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
         boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
-        if (gameTrApi(needVision) == null) {
+        if (localOpus) {
+            if (!gameTrOpus.ready()) return "请先在 GAME TR 设置中下载 OPUS-MT INT8 离线模型（约 113 MB）";
+        } else if (gameTrApi(needVision) == null) {
             return needVision ? "请先配置支持图片输入的 AI 接口（一起看接口或日常接口）" : "请先配置 AI 接口并保存 API Key";
         }
         if (!gameTrCaptureReady()) {
@@ -415,7 +431,7 @@ public final class AiController {
         gameTrPolicy.reset();
         gameTrScreenshotPolicy.reset();
         gameTrScreenshotFrame = null;
-        gameTrStatus = "GAME TR 已开启（" + (needVision ? "视觉增强" : GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) ? "智能识别" : "标准OCR") + "），等待英文画面";
+        gameTrStatus = "GAME TR 已开启（" + (localOpus ? "本地OPUS-MT" : needVision ? "视觉增强" : GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) ? "智能识别" : "标准OCR") + "），等待英文画面";
         ScreenService.modeChanged();
         if (ScreenService.active) ScreenService.flushGameTrFrame();
         main.removeCallbacks(gameTrWake);
@@ -425,6 +441,7 @@ public final class AiController {
     private final Runnable gameTrRefresh = () -> {
         if(gameTrActive && !gameTrBusy) {
             gameTrPolicy.recheck();
+            if (ScreenService.active) ScreenService.flushGameTrFrame();
             onGameTrFrameReady();
         }
     };
@@ -466,6 +483,7 @@ public final class AiController {
         main.removeCallbacks(gameTrWake);
         main.removeCallbacks(gameTrRefresh);
         gameTrClient.cancel();
+        gameTrOpus.closeSessions();
         gameTrStatus = "GAME TR 已停止";
         if (wasActive) ScreenService.modeChanged();
     }
@@ -489,8 +507,9 @@ public final class AiController {
             main.postDelayed(this, delay);
             if (pm == null || !pm.isInteractive()) return;
             ForegroundContext.Info app = PhoneControlService.foreground(context);
+            boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
             boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
-            boolean ready = gameTrApi(needVision) != null;
+            boolean ready = localOpus ? gameTrOpus.ready() : (gameTrApi(needVision) != null);
             AutoWatchPolicy.Action action = gameTrAutoPolicy.step(
                 gameTr.enabled(), gameTr.packages(), app, gameTrActive, automaticGameTr, ready, chatOpen,
                 SystemClock.elapsedRealtime(), gameTr.leaveSeconds());
@@ -507,7 +526,7 @@ public final class AiController {
             if (!AutoWatchPolicy.target(app, gameTr.packages())) return;
             if (gameTrAutoPolicy.suppressed(app)) return;
             if (gameTrActive) return;
-            if (!ready) { gameTrStatus = "请先配置支持图片的 AI 接口以自动开启 GAME TR"; return; }
+            if (!ready) { gameTrStatus = localOpus ? "请先下载 OPUS-MT INT8 离线模型以自动开启 GAME TR" : "请先配置 AI 接口以自动开启 GAME TR"; return; }
             if (!gameTrCaptureReady()) {
                 if (gameTrAutoPolicy.mayRequestPermission(app)) {
                     gameTrAutoPolicy.permissionRequested(app);
@@ -572,9 +591,12 @@ public final class AiController {
 
     private void gameTrPulse(boolean screenOn) {
         if (!gameTrActive || !screenOn || cloudAuthUi || OutsideCameraActivity.isActive() || chatOpen || pet.quiet()) return;
+        boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
         boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
-        AiSettings api = gameTrApi(needVision);
-        if (api == null) { gameTrStatus = "GAME TR 暂停：接口未配置"; return; }
+        AiSettings api = localOpus ? null : gameTrApi(needVision);
+        if (localOpus) {
+            if (!gameTrOpus.ready()) { gameTrStatus = "GAME TR 暂停：未下载 OPUS-MT INT8 离线模型"; return; }
+        } else if (api == null) { gameTrStatus = "GAME TR 暂停：接口未配置"; return; }
         if (!gameTrCaptureReady()) { gameTrStatus = "GAME TR 暂停：等待屏幕读取权限"; return; }
         if (gameTrBusy) return;
         boolean forced = gameTrForcePending;
@@ -622,7 +644,7 @@ public final class AiController {
         gameTrRequestPackage = pkg;
         final long version = PhoneControlService.foregroundIdentityVersion();
         final GameTrSession session = gameTrSession;
-        final boolean smart = GameTrSettings.ENGINE_SMART.equals(engine);
+        final boolean smart = GameTrSettings.ENGINE_SMART.equals(engine) || localOpus;
         if(!smart) gameTrPolicy.attempted(now, interval);
         gameTrStatus = "GAME TR 正在识别英文…";
         gameTrExecutor.execute(() -> {
@@ -646,7 +668,7 @@ public final class AiController {
                         session.pace(false,true,false);
                     } else {
                         english = scan.text;
-                        if (smart && (english.isEmpty() || scan.uncertain) && gameTrApi(true) != null) {
+                        if (!localOpus && smart && (english.isEmpty() || scan.uncertain) && gameTrApi(true) != null) {
                             vision = forced || (english.isEmpty() ? probe : !session.unchanged(english));
                             if (scan.crop != null && !forced) image = scan.crop;
                         }
@@ -663,10 +685,19 @@ public final class AiController {
                     } else if (cached != null) {
                         session.hits++;
                         translated = cached;
-                    } else if(smart && !forced && (vision || !part.isEmpty()) && now<session.nextModel) {
+                    } else if(!localOpus && smart && !forced && (vision || !part.isEmpty()) && now<session.nextModel) {
                         waiting=true;
                         retryAt=session.nextModel;
                         session.regions.reset();
+                    } else if (localOpus && !part.isEmpty()) {
+                        long start = SystemClock.uptimeMillis();
+                        session.localCalls++;
+                        try {
+                            translated = GameTrPolicy.cleanTranslation(gameTrOpus.translate(part));
+                        } finally {
+                            session.responses++;
+                            session.latency += SystemClock.uptimeMillis() - start;
+                        }
                     } else if (vision || !part.isEmpty()) {
                         AiSettings selected = vision ? gameTrApi(true) : api;
                         if (selected == null) throw new IllegalStateException("请配置支持图片的接口");
@@ -726,7 +757,7 @@ public final class AiController {
                     return;
                 }
                 gameTrPolicy.completed(SystemClock.uptimeMillis(), sig, frameImageKey, interval, finalOk);
-                if (ScreenService.active && !smart) ScreenService.flushGameTrFrame();
+                if (ScreenService.active) ScreenService.flushGameTrFrame();
                 if (!finalOk && smart) {
                     main.removeCallbacks(gameTrWake);
                     main.postDelayed(gameTrWake,gameTrPolicy.waitMs(SystemClock.uptimeMillis())+30);
@@ -757,7 +788,7 @@ public final class AiController {
         this.context = context;
         apiSchemes=new ApiSchemeStore(context);
         try{apiSchemes.recover();}catch(Exception failure){apiSchemeRecovery=true;apiSchemeStatus="正在恢复上次未完成的接口切换";}
-        searchSettings=new WebSearchSettings(context);searchStatus=searchSettings.enabled()?"联网搜索已开启；输入“搜索＋问题”可按需检索":"联网搜索已关闭";news=new NewsReader(context);gameNews=new GameNewsGuard(context);autoWatch=new AutoWatchSettings(context);gameTr=new GameTrSettings(context);settings = new AiSettings(context);watchSettings=new AiSettings(context,true); prefs = context.getSharedPreferences("ai-history", Context.MODE_PRIVATE);
+        searchSettings=new WebSearchSettings(context);searchStatus=searchSettings.enabled()?"联网搜索已开启；输入“搜索＋问题”可按需检索":"联网搜索已关闭";news=new NewsReader(context);gameNews=new GameNewsGuard(context);autoWatch=new AutoWatchSettings(context);gameTr=new GameTrSettings(context);gameTrOpus=new GameTrOpusNmt(context);settings = new AiSettings(context);watchSettings=new AiSettings(context,true); prefs = context.getSharedPreferences("ai-history", Context.MODE_PRIVATE);
         pet = PetRepository.get(context);pet.aiFlavorEnabled(prefs.getBoolean("aiFlavor",true));
         gameQuiet=new GameQuietGuard(context,gameNews);
         requestLog=new AiRequestLog(prefs.getString("requestLog","[]"));

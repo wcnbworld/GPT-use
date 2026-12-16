@@ -16,12 +16,12 @@ final class GameTrSession {
     GameTrStore store;
     final GameTrRegions regions = new GameTrRegions();
     volatile long delay = 400;
-    volatile int checks, reads, hits, duplicates, visionCalls, textCalls, responses;
+    volatile int checks, reads, hits, duplicates, visionCalls, textCalls, localCalls, responses;
     volatile long tokens, latency;
     long nextModel;
     private int stable;
     String stats() {
-        return "本地检查 "+checks+" · OCR "+reads+" · 视觉 "+visionCalls+" · 文本 "+textCalls+
+        return "本地检查 "+checks+" · OCR "+reads+" · 本地NMT "+localCalls+" · 视觉 "+visionCalls+" · 文本 "+textCalls+
             "\n缓存命中 "+hits+" · 去重 "+duplicates+" · 平均请求 "+(responses==0?"—":latency/responses+" ms")+
             " · Token "+(tokens==0?"未报告":tokens)+"\n"+regions.description;
     }

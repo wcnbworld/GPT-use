@@ -975,6 +975,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String gameTrToggle(boolean enabled){if(!enabled){ai.stopGameTr();runOnUiThread(MainActivity.this::push);return "";}String err=ai.startGameTr();runOnUiThread(MainActivity.this::push);return err;}
         @JavascriptInterface public String gameTrConfigure(String payload){try{ai.configureGameTr(new JSONObject(payload));runOnUiThread(MainActivity.this::push);return "";}catch(Exception invalid){return invalid.getMessage()==null?"GAME TR 设置保存失败":invalid.getMessage();}}
         @JavascriptInterface public String gameTrNow(){String err=ai.gameTrForceNow();runOnUiThread(MainActivity.this::push);return err;}
+        @JavascriptInterface public String gameTrOpusDownload(){String err=ai.downloadGameTrOpus(()->runOnUiThread(MainActivity.this::push));runOnUiThread(MainActivity.this::push);return err;}
+        @JavascriptInterface public String gameTrOpusRemove(){String err=ai.removeGameTrOpus();runOnUiThread(MainActivity.this::push);return err;}
         @JavascriptInterface public String watchCaptureSave(String mode,int seconds){try{ai.configureWatchCapture(mode,seconds);runOnUiThread(MainActivity.this::push);return "";}catch(IllegalArgumentException failure){return failure.getMessage();}}
         @JavascriptInterface public String watchCaptureConfigure(String mode){try{ai.configureWatchCapture(mode);runOnUiThread(MainActivity.this::push);return "";}catch(IllegalArgumentException failure){return failure.getMessage();}}
         @JavascriptInterface public String watchConfigure(int seconds){try{ai.configureWatch(seconds);runOnUiThread(MainActivity.this::push);return "";}catch(IllegalArgumentException failure){return failure.getMessage();}}

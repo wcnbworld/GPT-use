@@ -27,11 +27,14 @@ window.renderGameTr=(value,apps)=>{
  $('game-tr-now').disabled=!nativeMode||!v.active;
  $('game-tr-authorize').disabled=v.captureReady===true;
  $('game-tr-authorize').textContent=v.screenShared?'屏幕共享已开启':v.screenshotReady?'无障碍截屏已就绪':'开启屏幕读取授权';
+ if($('game-tr-opus-status'))$('game-tr-opus-status').textContent=nativeMode?(v.opusStatus||'未下载 OPUS-MT INT8 离线模型（约 113 MB）'):'离线模型仅支持安卓安装版';
+ if($('game-tr-opus-download')){$('game-tr-opus-download').hidden=v.opusReady===true;$('game-tr-opus-download').disabled=!nativeMode||v.opusDownloading===true;$('game-tr-opus-download').textContent=v.opusDownloading?'正在下载 OPUS-MT INT8…':'下载 OPUS-MT INT8（约 113 MB）';}
+ if($('game-tr-opus-remove')){$('game-tr-opus-remove').hidden=v.opusReady!==true;$('game-tr-opus-remove').disabled=!nativeMode||v.opusDownloading===true;}
  const options=JSON.stringify(apps||[]),signature=JSON.stringify([v.enabled,v.engine,v.intervalSeconds,v.leaveSeconds,v.endSharingOnExit===true,[...(v.packages||[])].sort()]);
  let changed=false;
  if(signature!==gameTrSignature){
   $('game-tr-enabled').checked=v.enabled===true;
-  $('game-tr-engine').value=['ocr','vision'].includes(v.engine)?v.engine:'smart';
+  $('game-tr-engine').value=['ocr','vision','opus'].includes(v.engine)?v.engine:'smart';
   $('game-tr-interval').value=String(v.intervalSeconds||2);
   $('game-tr-leave').value=String(v.leaveSeconds||15);
   $('game-tr-end-sharing').checked=v.endSharingOnExit===true;
@@ -77,5 +80,17 @@ $('game-tr-form').addEventListener('submit',event=>{
 $('game-tr-authorize').addEventListener('click',()=>{
  if(nativeMode&&typeof Native.screenShare==='function')Native.screenShare(true);
  else showToast('请在安卓安装版授权屏幕读取');
+});
+if($('game-tr-opus-download'))$('game-tr-opus-download').addEventListener('click',()=>{
+ if(!nativeMode||typeof Native.gameTrOpusDownload!=='function'){showToast('请在安卓安装版下载离线模型');return;}
+ const err=Native.gameTrOpusDownload();
+ if(err)showToast(err);else showToast('已开始后台下载 OPUS-MT INT8 离线模型…');
+ refresh();
+});
+if($('game-tr-opus-remove'))$('game-tr-opus-remove').addEventListener('click',()=>{
+ if(!nativeMode||typeof Native.gameTrOpusRemove!=='function')return;
+ const err=Native.gameTrOpusRemove();
+ showToast(err||'已卸载 OPUS-MT INT8 离线模型');
+ refresh();
 });
 renderGameTr(aiState.gameTr,state?.phoneControl?.apps);

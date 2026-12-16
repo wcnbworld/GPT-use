@@ -41,10 +41,13 @@ final class GameTrRegions {
         return area;
     }
     boolean missing(List<Rect> lines,Rect crop) {
-        for(Rect r:boxes) {
-            boolean found=false;
-            for(Rect line:lines) if(Rect.intersects(line,r)) found=true;
-            if(!found) return true;
+        if(!boxes.isEmpty()) {
+            boolean anyFound=false;
+            for(Rect r:boxes) {
+                for(Rect line:lines) if(Rect.intersects(line,r)) { anyFound=true; break; }
+                if(anyFound) break;
+            }
+            if(!anyFound) return true;
         }
         for(Rect line:lines) if(line.bottom>=crop.bottom-5 || line.left<=crop.left+4 ||
             line.right>=crop.right-4 || line.top<=crop.top+4) return true;
@@ -53,16 +56,18 @@ final class GameTrRegions {
     // Compare local gradients instead of RGB to tolerate changing illumination.
     boolean stable(Bitmap b,Rect area) {
         byte[] grid=new byte[96*48];
-        int n=0,diff=0;
+        int n=0,diff=0,edges=0;
         for(int y=0;y<48;y++) for(int x=0;x<96;x++) {
             int px=area.left+x*area.width()/96, py=area.top+y*area.height()/48;
             int a=Color.green(b.getPixel(px,py));
             int d=Math.abs(a-Color.green(b.getPixel(Math.min(width-1,px+2),py)));
-            grid[n]=(byte)(d>42?1:0);
+            byte bit=(byte)(d>24?1:0);
+            grid[n]=bit;
+            if(bit!=0) edges++;
             if(strokes!=null && grid[n]!=strokes[n]) diff++;
             n++;
         }
-        boolean same=strokes!=null && diff<=2;
+        boolean same=strokes!=null && edges>=8 && diff<=2;
         if(!same) strokes=grid;
         return same;
     }
