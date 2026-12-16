@@ -261,7 +261,7 @@ public final class ScreenService extends Service {
                 capture.removeCallbacks(processPending); processingScheduled = false; processRaw(false);
             } else if (!processingScheduled) {
                 processingScheduled = true;
-                capture.postDelayed(processPending, ai.gameTrActive() ? Math.min(250L, cadence.delayMs(SystemClock.uptimeMillis())) : cadence.delayMs(SystemClock.uptimeMillis()));
+                capture.postDelayed(processPending, ai.gameTrActive() ? Math.min(500L, cadence.delayMs(SystemClock.uptimeMillis())) : cadence.delayMs(SystemClock.uptimeMillis()));
             }
         } catch (RuntimeException ignored) {
             if (running && active && unlocked) status = "画面读取暂不可用";
@@ -302,6 +302,7 @@ public final class ScreenService extends Service {
     }
     private Frame processRaw(boolean forced) {
         if(!forced&&ai.gameQuietActive()&&ai.gameQuietBlocksWatch()&&!ai.gameTrActive())return null;
+        if(!forced&&ai.gameTrActive()&&ai.gameTrBusy())return latestFrame;
         if (latestRaw == null || !running || !active || !unlocked || rawSession != currentSession() || ai.cloudAuthUi() || OutsideCameraActivity.isActive()) return null;
         long captureSession = rawSession;
         Bitmap padded = null, frame = null;

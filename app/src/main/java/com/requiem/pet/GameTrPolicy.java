@@ -8,6 +8,7 @@ import java.util.regex.*;
 /** Pure-Java policy for GAME TR mode: fine text-change detection, English extraction, dedup, and lean prompts. */
 final class GameTrPolicy {
     static final long SETTLE_MS = 180L;
+    static final long MAX_SETTLE_WAIT_MS = 650L;
     static final int FINE_COLS = 96, FINE_ROWS = 144;
     private static final Pattern WORD_PATTERN = Pattern.compile("[A-Za-z]{2,}");
     private static final Pattern HUD_NOISE = Pattern.compile("^(?:HP|MP|SP|AP|XP|EXP|LV|LVL|FPS|MS|PING|OK|GO|VS|UI|HUD|ATK|DEF|STR|INT|AGI|DEX|VIT|LUK|MAX|MIN|AM|PM|K|M|B|[\\d.,:/%+-]+)+$", Pattern.CASE_INSENSITIVE);
@@ -15,7 +16,7 @@ final class GameTrPolicy {
     private ScreenChangePolicy.Signature candidateSig, lastAnalysedSig;
     private String candidateKey = "", lastAnalysedKey = "";
     private String appKey = "";
-    private long settledAt, nextAt;
+    private long settledAt, firstChangedAt, nextAt;
     private boolean failed;
     private String waiting = "等待游戏画面";
     private String lastOcrText = "";
@@ -34,22 +35,34 @@ final class GameTrPolicy {
         if (frame == null || ScreenChangePolicy.blank(frame)) { waiting = "等待可读取的画面"; return false; }
         if (busy) { waiting = "正在翻译当前画面"; return false; }
         if (forced) { waiting = "立即翻译"; return true; }
+        boolean changedFromAnalysed = lastAnalysedSig == null
+            || (!key.isEmpty() && !key.equals(lastAnalysedKey))
+            || fineDifferent(lastAnalysedSig, frame);
+        if (!changedFromAnalysed) {
+            candidateSig = frame;
+            candidateKey = key;
+            firstChangedAt = 0L;
+            waiting = "画面未变化，保持静默";
+            return false;
+        }
         boolean changedFromCandidate = candidateSig == null
             || (!key.isEmpty() && !key.equals(candidateKey))
             || fineDifferent(candidateSig, frame);
         if (changedFromCandidate) {
+            if (firstChangedAt == 0L) firstChangedAt = now;
             candidateSig = frame;
             candidateKey = key;
             settledAt = now;
+            if (now - firstChangedAt < MAX_SETTLE_WAIT_MS) {
+                waiting = "等待画面停稳";
+                return false;
+            }
+        }
+        if (now < nextAt) { waiting = failed ? "翻译失败，冷却后重试" : "等待检测间隔"; return false; }
+        if (now - settledAt < SETTLE_MS && (firstChangedAt == 0L || now - firstChangedAt < MAX_SETTLE_WAIT_MS)) {
             waiting = "等待画面停稳";
             return false;
         }
-        if (now < nextAt) { waiting = failed ? "翻译失败，冷却后重试" : "等待检测间隔"; return false; }
-        if (now - settledAt < SETTLE_MS) { waiting = "等待画面停稳"; return false; }
-        boolean changedFromAnalysed = lastAnalysedSig == null
-            || (!key.isEmpty() && !key.equals(lastAnalysedKey))
-            || fineDifferent(lastAnalysedSig, frame);
-        if (!changedFromAnalysed) { waiting = "画面未变化，保持静默"; return false; }
         waiting = "检测到新画面";
         return true;
     }
@@ -66,6 +79,7 @@ final class GameTrPolicy {
 
     void completed(long now, ScreenChangePolicy.Signature frame, String imageKey, int intervalSeconds, boolean success) {
         failed = !success;
+        firstChangedAt = 0L;
         if (success) {
             if (frame != null) lastAnalysedSig = frame;
             if (imageKey != null) lastAnalysedKey = imageKey;
@@ -82,6 +96,7 @@ final class GameTrPolicy {
         lastAnalysedKey = "";
         appKey = "";
         settledAt = 0;
+        firstChangedAt = 0;
         nextAt = 0;
         failed = false;
         waiting = "等待游戏画面";

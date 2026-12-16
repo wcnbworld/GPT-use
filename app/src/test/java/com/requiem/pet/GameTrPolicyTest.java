@@ -58,4 +58,17 @@ public class GameTrPolicyTest {
         assertFalse(policy.eligible(2600L, sig, "img:2", true, false, "game", false));
         assertTrue(policy.eligible(2850L, sig, "img:2", true, false, "game", false));
     }
+
+    @Test public void eligibleTriggersDespiteContinuousBackgroundAnimation() {
+        int[] colors = new int[ScreenChangePolicy.COLUMNS * ScreenChangePolicy.ROWS];
+        java.util.Arrays.fill(colors, 0x00808080);
+        ScreenChangePolicy.Signature sig = new ScreenChangePolicy.Signature(1080, 2400, colors);
+        GameTrPolicy policy = new GameTrPolicy();
+        // Blinking cursor / animated background changes imageKey every 200ms:
+        assertFalse(policy.eligible(1000L, sig, "anim:1", true, false, "game", false));
+        assertFalse(policy.eligible(1200L, sig, "anim:2", true, false, "game", false));
+        assertFalse(policy.eligible(1400L, sig, "anim:3", true, false, "game", false));
+        // Once MAX_SETTLE_WAIT_MS (650ms) elapses, MUST trigger instead of starving forever!
+        assertTrue(policy.eligible(1700L, sig, "anim:4", true, false, "game", false));
+    }
 }
