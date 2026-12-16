@@ -71,6 +71,9 @@ public final class ConversationTopics {
         if (spoke) unanswered = Math.min(2, unanswered + 1);
     }
     public Topic choose(JSONArray history, JSONArray memories, long now) {
+        return choose(history, memories, null, now);
+    }
+    public Topic choose(JSONArray history, JSONArray memories, JSONObject storySnippet, long now) {
         // At most one continuation for a given manual message, and only while it is recent.
         for (int i = history.length() - 1; i >= 0; i--) {
             JSONObject message = history.optJSONObject(i);
@@ -81,21 +84,39 @@ public final class ConversationTopics {
                 return topic(key, "接着用户最近明确提到的话题，补充还没说过的细节或观点。用户当时的话是：" + JSONObject.quote(text.substring(0, Math.min(400, text.length()))));
             break;
         }
-        if (cursor % 2 == 0) {
+        int slot = cursor % 3;
+        if (slot == 0) {
+            Topic memory = memory(memories, now); if (memory != null) return memory;
+            Topic story = story(storySnippet, now); if (story != null) return story;
+        } else if (slot == 1) {
+            Topic story = story(storySnippet, now); if (story != null) return story;
             Topic memory = memory(memories, now); if (memory != null) return memory;
         }
         for (int offset = 0; offset < TOPICS.length; offset++) {
             int index = (cursor + offset) % TOPICS.length;
             if (!used("new:" + index, now)) return topic("new:" + index, TOPICS[index]);
         }
+        Topic story = story(storySnippet, now); if (story != null) return story;
         return memory(memories, now);
     }
+    private Topic story(JSONObject storySnippet, long now) {
+        if (storySnippet == null) return null;
+        String key = storySnippet.optString("key", "").trim();
+        String excerpt = storySnippet.optString("excerpt", "").trim();
+        if (key.isEmpty() || excerpt.isEmpty() || used(key, now)) return null;
+        String title = storySnippet.optString("title", "").trim();
+        String label = title.isEmpty() ? "" : ("《" + title + "》");
+        return topic(key, "用你自己的口吻，自然地把你最近自己撰写的故事" + label + "里的一小段进展、细节或有趣悬念讲给用户听，像朋友随口分享近况一样，不要像念剧情大纲，也不要把故事当成用户的现实经历。故事参考：" + JSONObject.quote(excerpt));
+    }
     private Topic memory(JSONArray memories, long now) {
+        long cutoff = now - MemoryBook.RECENT_PROACTIVE_WINDOW_MS;
         for (int offset = 0; offset < memories.length(); offset++) {
             JSONObject fact = memories.optJSONObject((cursor + offset) % memories.length());
             if (fact == null || fact.optString("id").isEmpty() || fact.optBoolean("completed")) continue;
+            long ts = Math.max(fact.optLong("updatedAt"), Math.max(fact.optLong("createdAt"), fact.optLong("eventAt")));
+            if (ts > 0 && ts < cutoff) continue;
             String key = "memory:" + fact.optString("id");
-            if (!used(key, now)) return topic(key, "围绕这条用户明确告诉你的记忆，分享一个有关的小观点或具体建议；不复述整条记忆，不反复问偏好，也不假定计划已经完成或仍在进行。记忆数据：" + JSONObject.quote(fact.optString("text")));
+            if (!used(key, now)) return topic(key, "围绕这条用户近两周整理的新记忆，分享一个有关的小观点或具体建议；不要翻出更早的旧话题，不复述整条记忆，不反复问偏好，也不假定计划已经完成或仍在进行。记忆数据：" + JSONObject.quote(fact.optString("text")));
         }
         return null;
     }

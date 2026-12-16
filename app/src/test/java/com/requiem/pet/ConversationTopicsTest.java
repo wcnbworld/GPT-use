@@ -65,4 +65,13 @@ public class ConversationTopicsTest {
         assertNull(topics.choose(new JSONArray(), new JSONArray(), now + 60 * 60000L));
         assertNotNull(topics.choose(new JSONArray(), new JSONArray(), now + 25 * 60 * 60000L));
     }
+    @Test public void proactiveTopicsFilterOldMemoriesAndCanShareStoryChapters() {
+        ConversationTopics topics = new ConversationTopics("{}", now);
+        JSONArray oldMem = new JSONArray().put(JsonData.object("id", "old1", "text", "三个月前的旧记忆", "updatedAt", now - 30L * 24 * 3600_000L));
+        JSONObject story = JsonData.object("key", "story:ch-3", "title", "海港夜雨", "excerpt", "小雅在灯塔下捡到了那枚旧铜钥匙。");
+        ConversationTopics.Topic picked = topics.choose(new JSONArray(), oldMem, story, now);
+        assertEquals("story:ch-3", picked.key);
+        assertTrue(picked.prompt.contains("海港夜雨"));
+        assertFalse(picked.prompt.contains("三个月前的旧记忆"));
+    }
 }

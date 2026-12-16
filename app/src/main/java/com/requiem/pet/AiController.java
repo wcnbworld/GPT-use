@@ -608,7 +608,7 @@ public final class AiController {
         in.watching = ScreenService.active && settings.vision(); in.frameReady = ScreenService.frameReady();
         in.changed = in.watching && ScreenService.sharedFrame(true) != null;
         in.casual = settings.casual(); in.waitingReply = topics.waitingForReply();in.news=news.enabled()&&!gameNews.cachedBlocked();in.newsAt=news.snapshot().optLong("nextAt");
-        in.hasTopic = topics.choose(history, memories.available(), now) != null;
+        JSONObject statusStory = null; if (story != null) try { statusStory = story.read().proactiveSnippet(); } catch (RuntimeException ignored) {} in.hasTopic = topics.choose(history, memories.recentAvailable(now, MemoryBook.RECENT_PROACTIVE_WINDOW_MS), statusStory, now) != null;
         synchronized (policy) { in.screenAt = policy.nextAt(now, settings.intervalSeconds()); }
         in.casualAt = topics.nextAt(now, settings.casualIntervalSeconds());
         ProactiveStatus status = ProactiveStatus.evaluate(in);
@@ -980,8 +980,10 @@ public final class AiController {
         synchronized (this) {
             if (shared == null) {
                 if (!settings.timedGreeting()&&(!settings.casual() || !topics.eligible(now, settings.casualIntervalSeconds()))) return;
-                ConversationTopics.Topic chosen=topics.choose(history,memories.available(),now);
-                topic=chosen==null&&settings.timedGreeting()?new ConversationTopics.Topic("timed:"+now,"这是一次按固定间隔触发的简短问候，不要求用户闲置。像熟悉伙伴自然接话，结合确实知道的话题给一点具体、俏皮的陪伴，最多两三句；不要催促用户回复，不猜工作状态，重复或没有新内容时用[SILENT]。"):chosen;
+                JSONObject storySnippet=null;
+                if(story!=null)try{storySnippet=story.read().proactiveSnippet();}catch(RuntimeException ignored){}
+                ConversationTopics.Topic chosen=topics.choose(history,memories.recentAvailable(now,MemoryBook.RECENT_PROACTIVE_WINDOW_MS),storySnippet,now);
+                topic=chosen==null&&settings.timedGreeting()?new ConversationTopics.Topic("timed:"+now,"这是一次按固定间隔触发的简短问候，不要求用户闲置。像熟悉伙伴自然接话，只围绕近两周内整理的新记忆或你自己撰写的角色故事片段聊一两句具体、俏皮的内容，不要翻出两周以前的旧话题；不要催促用户回复，不猜工作状态，重复或没有新内容时用[SILENT]。"):chosen;
                 if (topic == null&&!settings.timedGreeting()) return;
                 topics.attempted(now); saveTopics();
             } else topic = null;
@@ -1461,9 +1463,21 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
         final String searchBackend=searchSettings.backend();
         if(searchWanted)searchState("准备联网搜索…",new JSONArray());
         else if(!proactive&&!outside)searchState(searchSettings.enabled()?(searchSettings.mode().equals("explicit")?"本轮未联网：当前为仅明确搜索模式，可在设置改为自动判断":"本轮按本机信息、私人话题或普通闲聊处理，未发起搜索"):"联网搜索已关闭",new JSONArray());
+        final boolean proactiveIdle = proactive && watchFrame == null && !outside && shared == null && image == null;
         synchronized (this) {
-            prior = new JSONArray(); for (int i = watchFrame==null&&!outside?0:Math.max(0,history.length()-6); i < history.length(); i++) prior.put(history.opt(i)); lastError = ""; lastNotice = "";
-            memoryContext = (automation==null?MemoryTime.context(prompt,System.currentTimeMillis(),""):automation.read().context(prompt,System.currentTimeMillis()))+memories.context(prompt)+memories.documentContext(prompt)+(memories.enabled()?memoryReview.context():""); remember = !memo&&quickProfile==null&&shared==null&&!outside&&!manualPurchase&&!proactive && !StoryBook.storyPrompt(prompt)&&memories.enabled()&&(MemoryCorrectionPolicy.requested(prompt)||memories.automatic()&&MemoryReview.immediate(prompt));observePurchases=shared==null&&!outside&&together&&proactive&&image!=null&&memories.automatic()&&prefs.getBoolean("purchaseLearning",true); memoryRevision = memories.revision();
+            long nowMs = System.currentTimeMillis();
+            prior = new JSONArray();
+            int priorStart = (watchFrame != null || outside) ? Math.max(0, history.length() - 6) : proactiveIdle ? Math.max(0, history.length() - 8) : 0;
+            for (int i = priorStart; i < history.length(); i++) prior.put(history.opt(i));
+            lastError = ""; lastNotice = "";
+            if (proactiveIdle) {
+                memoryContext = MemoryTime.context(prompt, nowMs, "")
+                    + memories.recentContext(nowMs, MemoryBook.RECENT_PROACTIVE_WINDOW_MS)
+                    + "\n【主动闲聊范围】只允许围绕近14天内整理的新记忆、最近一天的聊天，或你自己撰写的角色故事片段自然开聊；不要翻出两周以前的旧记忆或旧话题。";
+            } else {
+                memoryContext = (automation==null?MemoryTime.context(prompt,nowMs,""):automation.read().context(prompt,nowMs))+memories.context(prompt)+memories.documentContext(prompt)+(memories.enabled()?memoryReview.context():"");
+            }
+            remember = !memo&&quickProfile==null&&shared==null&&!outside&&!manualPurchase&&!proactive && !StoryBook.storyPrompt(prompt)&&memories.enabled()&&(MemoryCorrectionPolicy.requested(prompt)||memories.automatic()&&MemoryReview.immediate(prompt));observePurchases=shared==null&&!outside&&together&&proactive&&image!=null&&memories.automatic()&&prefs.getBoolean("purchaseLearning",true); memoryRevision = memories.revision();
             checkoutContext=observePurchases&&app.verified()?purchaseTrail.context(app.packageName,memoryRevision,SystemClock.elapsedRealtime()):"";
         }
         final Listener speechListener=!proactive&&!outside&&shared==null&&quickProfile==null&&image==null
@@ -1532,7 +1546,7 @@ prefs.edit().putString("memoryReview",memoryReview.serialize()).apply();
                     if (AiRoutePolicy.requiresProjection(image!=null,outside,shared!=null,capturedOnce||quickProfile!=null) && (!ScreenService.active || !ScreenService.frameReady() || imageSession != ScreenService.currentSession()))
                         throw new java.io.IOException("画面共享已结束或重新授权，请重新附图提问");
                     JSONObject request = AiProtocol.request(model, persona, prior, prompt, image, proactive, memoryContext, structured&&remember,selected.vision());
-                    if(story!=null&&shared==null&&!outside&&!together){JSONObject system=request.getJSONArray("messages").getJSONObject(0);system.put("content",system.getString("content")+story.read().context(prompt));}
+                    if(story!=null&&shared==null&&!outside&&!together){JSONObject system=request.getJSONArray("messages").getJSONObject(0);StoryBook sb=story.read();system.put("content",system.getString("content")+(proactiveIdle?sb.proactiveContext():sb.context(prompt)));}
                     if(following)LifeMemory.enrich(request,topicContext,oldScene,selected.vision());
                     if(!remember&&memories.automatic()){JSONObject system=request.getJSONArray("messages").getJSONObject(0);system.put("content",system.getString("content")+"\n普通聊天记录会稍后在后台归纳，本轮不直接写长期记忆；不要声称已保存或已记住某条新事实。");}
                     if(memo){JSONObject system=request.getJSONArray("messages").getJSONObject(0);system.put("content",system.getString("content")+LifeMemory.instructions());}

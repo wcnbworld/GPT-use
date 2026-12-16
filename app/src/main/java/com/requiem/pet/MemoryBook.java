@@ -12,6 +12,7 @@ import java.util.UUID;
 /** Bounded, editable long-term facts. Storage is provided by the controller. */
 public final class MemoryBook {
     public static final int LIMIT = 300, TEXT_LIMIT = 160, DOCUMENT_LIMIT = 20000;
+    public static final long RECENT_PROACTIVE_WINDOW_MS = 14L * 24 * 60 * 60 * 1000L;
     private static final int FACT_CONTEXT_LIMIT=6500, DOCUMENT_CONTEXT_LIMIT=2400;
     private JSONArray items = new JSONArray();
     private boolean enabled = true, automatic = true;
@@ -164,6 +165,40 @@ public final class MemoryBook {
         if (enabled) for (int i = 0; i < items.length(); i++) if (!items.optJSONObject(i).optBoolean("completed")&&!items.optJSONObject(i).optString("validity").matches("expired|pending|archived")
             &&items.optJSONObject(i).optLong("expiresAt",Long.MAX_VALUE)>=System.currentTimeMillis()) active.put(items.optJSONObject(i));
         return JsonData.copy(active);
+    }
+    public JSONArray recentAvailable(long now, long windowMs) {
+        JSONArray active = new JSONArray();
+        if (!enabled || items.length() == 0) return active;
+        long cutoff = now - Math.max(0L, windowMs);
+        ArrayList<JSONObject> rows = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null || item.optBoolean("completed") || item.optString("validity").matches("expired|pending|archived")
+                || item.optLong("expiresAt", Long.MAX_VALUE) < now) continue;
+            long ts = Math.max(item.optLong("updatedAt"), Math.max(item.optLong("createdAt"), item.optLong("eventAt")));
+            if (ts >= cutoff && ts <= now + 86_400_000L) rows.add(item);
+        }
+        rows.sort(Comparator.comparingLong((JSONObject row) -> row.optLong("updatedAt")).reversed());
+        for (JSONObject row : rows) active.put(row);
+        return JsonData.copy(active);
+    }
+    String recentContext(long now, long windowMs) {
+        if (!enabled || items.length() == 0) return "";
+        JSONArray recentItems = recentAvailable(now, windowMs);
+        if (recentItems.length() == 0) return "";
+        JSONArray facts = new JSONArray();
+        int used = 2;
+        for (int i = 0; i < recentItems.length(); i++) {
+            JSONObject item = recentItems.optJSONObject(i);
+            if (item == null) continue;
+            JSONObject fact = JsonData.object("id", item.optString("id"), "text", item.optString("text"),
+                "category", item.optString("category"), "source", item.optString("source"),
+                "updatedAt", item.optLong("updatedAt"));
+            int length = fact.toString().length() + 1;
+            if (used + length > 2600) break;
+            facts.put(fact); used += length;
+        }
+        return facts.length() == 0 ? "" : "\n【近两周整理的新记忆】" + facts;
     }
     public String context() {return context("");}
     String context(String prompt) {
