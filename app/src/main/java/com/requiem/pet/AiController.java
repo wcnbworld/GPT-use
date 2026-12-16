@@ -73,7 +73,7 @@ public final class AiController {
     private final AutoWatchPolicy gameTrAutoPolicy = new AutoWatchPolicy();
     private final AiHttpClient gameTrClient = new AiHttpClient();
     private final java.util.concurrent.ExecutorService gameTrExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
-    private final WatchScreenshotPolicy gameTrScreenshotPolicy = new WatchScreenshotPolicy();
+    private final WatchCapturePolicy gameTrScreenshotPolicy = new WatchCapturePolicy();
     private volatile boolean gameTrActive, automaticGameTr, gameTrBusy, gameTrForcePending;
     private volatile int gameTrGeneration;
     private volatile ScreenService.Frame gameTrScreenshotFrame;
@@ -467,7 +467,7 @@ public final class AiController {
     };
     private void sampleGameTr(boolean allowed) {
         if (ScreenService.active) return;
-        int interval = Math.max(1, gameTr.intervalSeconds());
+        int interval = Math.max(2, gameTr.intervalSeconds());
         int token = gameTrScreenshotPolicy.begin(SystemClock.uptimeMillis(), interval, allowed && !gameTrBusy);
         if (token < 0) return;
         final int session = gameTrGeneration;

@@ -8,7 +8,7 @@ import java.util.regex.*;
 final class GameTrPolicy {
     static final long SETTLE_MS = 400L;
     private static final Pattern WORD_PATTERN = Pattern.compile("[A-Za-z]{2,}");
-    private static final Pattern HUD_NOISE = Pattern.compile("^(?:HP|MP|SP|AP|XP|EXP|LV|LVL|FPS|MS|PING|OK|GO|VS|UI|HUD|ATK|DEF|STR|INT|AGI|DEX|VIT|LUK|MAX|MIN|AM|PM|K|M|B|\\d+[\\d.,:/%+-]*)+$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HUD_NOISE = Pattern.compile("^(?:HP|MP|SP|AP|XP|EXP|LV|LVL|FPS|MS|PING|OK|GO|VS|UI|HUD|ATK|DEF|STR|INT|AGI|DEX|VIT|LUK|MAX|MIN|AM|PM|K|M|B|[\\d.,:/%+-]+)+$", Pattern.CASE_INSENSITIVE);
 
     private ScreenChangePolicy.Signature candidate;
     private ScreenChangePolicy analysed = new ScreenChangePolicy();
