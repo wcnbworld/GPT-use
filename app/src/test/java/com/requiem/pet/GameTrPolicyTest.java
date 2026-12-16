@@ -26,4 +26,35 @@ public class GameTrPolicyTest {
         assertTrue(GameTrPolicy.isDuplicateText("Press A to open!", "press a to open"));
         assertFalse(GameTrPolicy.isDuplicateText("Press A to open", "Press B to cancel"));
     }
+
+    @Test public void fineGridDetectsTinyDialogueTextChangesAndIgnoresMaskedPetBubble() {
+        byte[] base = new byte[GameTrPolicy.FINE_COLS * GameTrPolicy.FINE_ROWS];
+        byte[] same = base.clone();
+        assertFalse(GameTrPolicy.fineGridChanged(base, same));
+
+        // Masking a region (e.g. pet bubble appearing) must NOT trigger a change.
+        byte[] maskedBubble = base.clone();
+        for (int i = 100; i < 400; i++) maskedBubble[i] = -1;
+        assertFalse(GameTrPolicy.fineGridChanged(base, maskedBubble));
+
+        // Changing just 8 cells (tiny new English dialogue in same box) MUST trigger.
+        byte[] newText = base.clone();
+        for (int i = 5000; i < 5008; i++) newText[i] = 15;
+        assertTrue(GameTrPolicy.fineGridChanged(base, newText));
+    }
+
+    @Test public void eligibleRetriggersWhenSameBoxTextChangesOrShrinks() {
+        int[] colors = new int[ScreenChangePolicy.COLUMNS * ScreenChangePolicy.ROWS];
+        ScreenChangePolicy.Signature sig = new ScreenChangePolicy.Signature(1080, 2400, colors);
+        GameTrPolicy policy = new GameTrPolicy();
+        assertFalse(policy.eligible(1000L, sig, "img:1", true, false, "game", false));
+        assertTrue(policy.eligible(1250L, sig, "img:1", true, false, "game", false));
+        policy.attempted(1250L, 1);
+        policy.completed(1300L, sig, "img:1", 1, true);
+        // Same frame stays silent.
+        assertFalse(policy.eligible(2500L, sig, "img:1", true, false, "game", false));
+        // Same dialogue box position, only text changed (different imageKey) MUST trigger.
+        assertFalse(policy.eligible(2600L, sig, "img:2", true, false, "game", false));
+        assertTrue(policy.eligible(2850L, sig, "img:2", true, false, "game", false));
+    }
 }

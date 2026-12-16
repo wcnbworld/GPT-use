@@ -514,7 +514,8 @@ public final class AiController {
             : (gameTrScreenshotPolicy.fresh(SystemClock.uptimeMillis(), Math.max(2, gameTr.intervalSeconds() + 2)) ? gameTrScreenshotFrame : null);
         boolean forced = gameTrForcePending;
         long now = SystemClock.uptimeMillis();
-        if (!gameTrPolicy.eligible(now, frame == null ? null : frame.signature, true, gameTrBusy, frame == null ? "" : frame.app.key(), forced)) {
+        String frameImageKey = (frame == null || frame.image == null) ? "" : (frame.image.length() + ":" + frame.image.hashCode());
+        if (!gameTrPolicy.eligible(now, frame == null ? null : frame.signature, frameImageKey, true, gameTrBusy, frame == null ? "" : frame.app.key(), forced)) {
             String reason = gameTrPolicy.waitReason();
             gameTrStatus = "GAME TR：" + reason;
             if ("等待画面停稳".equals(reason)) {
@@ -569,7 +570,7 @@ public final class AiController {
             main.post(() -> {
                 if (!gameTrActive || ticket != gameTrGeneration) return;
                 gameTrBusy = false;
-                gameTrPolicy.completed(SystemClock.uptimeMillis(), sig, interval, finalOk);
+                gameTrPolicy.completed(SystemClock.uptimeMillis(), sig, frameImageKey, interval, finalOk);
                 if (!finalOk) {
                     gameTrStatus = "GAME TR 请求失败：" + finalErr;
                     return;

@@ -83,6 +83,7 @@ public final class ScreenService extends Service {
     private Image latestRaw;
     private long rawSession;
     private ScreenChangePolicy.Signature lastSignature;
+    private byte[] lastGameTrGrid;
     private long lastForegroundIdentity=-1;
     private volatile long sampledFrames,stableFrameSkips,encodedFrames;
     private final CaptureCadence cadence = new CaptureCadence();
@@ -220,7 +221,8 @@ public final class ScreenService extends Service {
         int oldWidth = captureWidth, oldHeight = captureHeight;
         try {
             replacement = ImageReader.newInstance(size.width, size.height, PixelFormat.RGBA_8888, 3);
-            releaseRaw(); clearFrames();
+            lastGameTrGrid = null;
+        releaseRaw(); clearFrames();
             // Resize the existing display only once per actual size change; never restart projection or toggle its surface on a timer.
             display.resize(size.width, size.height, captureDensity);
             display.setSurface(replacement.getSurface());
@@ -299,7 +301,7 @@ public final class ScreenService extends Service {
         if(capture==null||!capture.post(read)){main.removeCallbacks(timeout);timeout.run();}
     }
     private Frame processRaw(boolean forced) {
-        if(!forced&&ai.gameQuietActive()&&ai.gameQuietBlocksWatch())return null;
+        if(!forced&&ai.gameQuietActive()&&ai.gameQuietBlocksWatch()&&!ai.gameTrActive())return null;
         if (latestRaw == null || !running || !active || !unlocked || rawSession != currentSession() || ai.cloudAuthUi() || OutsideCameraActivity.isActive()) return null;
         long captureSession = rawSession;
         Bitmap padded = null, frame = null;
@@ -309,7 +311,10 @@ public final class ScreenService extends Service {
             DisplayMetrics metrics=displayMetrics();
             ScreenChangePolicy.Signature signature=FrameSignature.read(buffer,latestRaw.getWidth(),latestRaw.getHeight(),plane.getRowStride(),plane.getPixelStride(),metrics.widthPixels,metrics.heightPixels,PetService.captureMasks());
             sampledFrames++;long identityVersion=PhoneControlService.foregroundIdentityVersion();
-            if(!forced&&!ScreenChangePolicy.different(lastSignature,signature)&&identityVersion==lastForegroundIdentity){
+            boolean trMode = ai.gameTrActive();
+            byte[] fineGrid = trMode ? GameTrPolicy.readFineGrid(buffer, latestRaw.getWidth(), latestRaw.getHeight(), plane.getRowStride(), plane.getPixelStride(), metrics.widthPixels, metrics.heightPixels, PetService.captureMasks()) : null;
+            boolean fineChanged = trMode && GameTrPolicy.fineGridChanged(lastGameTrGrid, fineGrid);
+            if(!forced&&!fineChanged&&!ScreenChangePolicy.different(lastSignature,signature)&&identityVersion==lastForegroundIdentity){
                 synchronized(ScreenService.class){if(latestFrame!=null&&latestFrame.session==captureSession&&running&&active&&unlocked){stableFrameSkips++;if(!latestFrame.blank)status="画面已就绪 · 稳定画面轻量检测";cadence.processed(SystemClock.uptimeMillis(),false);return latestFrame;}}
             }
             // Only changed/explicitly requested frames allocate bitmaps and verify application identity.
@@ -325,7 +330,7 @@ public final class ScreenService extends Service {
             identityVersion=PhoneControlService.confirmedForegroundVersion(app);
             boolean appChanged;
             synchronized(ScreenService.class){appChanged=latestFrame!=null&&!latestFrame.app.key().equals(app.key());if(appChanged)changes.reset();}
-            boolean changed = appChanged||ScreenChangePolicy.different(lastSignature, signature);
+            boolean changed = appChanged||fineChanged||ScreenChangePolicy.different(lastSignature, signature);
             if(!forced&&!changed){
                 synchronized(ScreenService.class){if(latestFrame!=null&&latestFrame.session==captureSession){lastForegroundIdentity=identityVersion;cadence.processed(SystemClock.uptimeMillis(),false);return latestFrame;}}
             }
@@ -333,7 +338,7 @@ public final class ScreenService extends Service {
             synchronized (ScreenService.class) {
                 if (!running || !active || !unlocked || captureSession != session) return null;
                 latestFrame = new Frame(Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP), signature, captureSession,app);
-                lastSignature = signature;lastForegroundIdentity=identityVersion;encodedFrames++;cadence.processed(SystemClock.uptimeMillis(), forced || changed);
+                lastSignature = signature;lastGameTrGrid = fineGrid;lastForegroundIdentity=identityVersion;encodedFrames++;cadence.processed(SystemClock.uptimeMillis(), forced || changed);
                 status = latestFrame.blank ? "共享画面近乎黑屏 · 可用文字闲聊，游戏画面可能不可录制" : cadence.intervalMs() > 2000 ? "画面已就绪 · 空闲低频读取 · 提问即时取图" : "画面已就绪 · 画面变化后才主动点评";
                 if (ai.gameTrActive()) ai.onGameTrFrameReady();
                 return latestFrame;

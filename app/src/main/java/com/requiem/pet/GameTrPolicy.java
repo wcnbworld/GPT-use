@@ -1,18 +1,19 @@
 package com.requiem.pet;
 
 import org.json.*;
+import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.regex.*;
 
-/** Pure-Java policy for GAME TR mode: fast settled-frame gate, English extraction, dedup, and lean prompts. */
+/** Pure-Java policy for GAME TR mode: fine text-change detection, English extraction, dedup, and lean prompts. */
 final class GameTrPolicy {
     static final long SETTLE_MS = 180L;
+    static final int FINE_COLS = 96, FINE_ROWS = 144;
     private static final Pattern WORD_PATTERN = Pattern.compile("[A-Za-z]{2,}");
     private static final Pattern HUD_NOISE = Pattern.compile("^(?:HP|MP|SP|AP|XP|EXP|LV|LVL|FPS|MS|PING|OK|GO|VS|UI|HUD|ATK|DEF|STR|INT|AGI|DEX|VIT|LUK|MAX|MIN|AM|PM|K|M|B|[\\d.,:/%+-]+)+$", Pattern.CASE_INSENSITIVE);
 
-    private ScreenChangePolicy.Signature candidate;
-    private ScreenChangePolicy analysed = new ScreenChangePolicy();
-    private final LinkedHashMap<String, ScreenChangePolicy> perApp = new LinkedHashMap<>(4, 0.75f, true);
+    private ScreenChangePolicy.Signature candidateSig, lastAnalysedSig;
+    private String candidateKey = "", lastAnalysedKey = "";
     private String appKey = "";
     private long settledAt, nextAt;
     private boolean failed;
@@ -20,30 +21,35 @@ final class GameTrPolicy {
     private String lastOcrText = "";
     private String lastTranslation = "";
 
-    boolean eligible(long now, ScreenChangePolicy.Signature frame, boolean allowed, boolean busy, String app, boolean forced) {
+    boolean eligible(long now, ScreenChangePolicy.Signature frame, String imageKey, boolean allowed, boolean busy, String app, boolean forced) {
+        String key = imageKey == null ? "" : imageKey;
         if (!appKey.equals(app)) {
-            candidate = null;
+            candidateSig = null;
+            candidateKey = "";
+            lastAnalysedSig = null;
+            lastAnalysedKey = "";
             appKey = app;
-            analysed = perApp.get(app);
-            if (analysed == null) {
-                analysed = new ScreenChangePolicy();
-                perApp.put(app, analysed);
-                if (perApp.size() > 4) perApp.remove(perApp.keySet().iterator().next());
-            }
         }
-        if (!allowed) { candidate = null; waiting = "GAME TR 暂停中"; return false; }
+        if (!allowed) { candidateSig = null; candidateKey = ""; waiting = "GAME TR 暂停中"; return false; }
         if (frame == null || ScreenChangePolicy.blank(frame)) { waiting = "等待可读取的画面"; return false; }
         if (busy) { waiting = "正在翻译当前画面"; return false; }
         if (forced) { waiting = "立即翻译"; return true; }
-        if (candidate == null || ScreenChangePolicy.different(candidate, frame)) {
-            candidate = frame;
+        boolean changedFromCandidate = candidateSig == null
+            || (!key.isEmpty() && !key.equals(candidateKey))
+            || fineDifferent(candidateSig, frame);
+        if (changedFromCandidate) {
+            candidateSig = frame;
+            candidateKey = key;
             settledAt = now;
             waiting = "等待画面停稳";
             return false;
         }
         if (now < nextAt) { waiting = failed ? "翻译失败，冷却后重试" : "等待检测间隔"; return false; }
         if (now - settledAt < SETTLE_MS) { waiting = "等待画面停稳"; return false; }
-        if (!analysed.needsAnalysis(frame)) { waiting = "画面未变化，保持静默"; return false; }
+        boolean changedFromAnalysed = lastAnalysedSig == null
+            || (!key.isEmpty() && !key.equals(lastAnalysedKey))
+            || fineDifferent(lastAnalysedSig, frame);
+        if (!changedFromAnalysed) { waiting = "画面未变化，保持静默"; return false; }
         waiting = "检测到新画面";
         return true;
     }
@@ -58,10 +64,11 @@ final class GameTrPolicy {
         nextAt = now + Math.max(1, intervalSeconds) * 1000L;
     }
 
-    void completed(long now, ScreenChangePolicy.Signature frame, int intervalSeconds, boolean success) {
+    void completed(long now, ScreenChangePolicy.Signature frame, String imageKey, int intervalSeconds, boolean success) {
         failed = !success;
         if (success) {
-            if (frame != null) analysed.observed(frame);
+            if (frame != null) lastAnalysedSig = frame;
+            if (imageKey != null) lastAnalysedKey = imageKey;
             nextAt = Math.max(nextAt, now + Math.max(1, intervalSeconds) * 1000L);
         } else {
             nextAt = Math.max(nextAt, now + 6000L);
@@ -69,9 +76,10 @@ final class GameTrPolicy {
     }
 
     void reset() {
-        candidate = null;
-        perApp.clear();
-        analysed = new ScreenChangePolicy();
+        candidateSig = null;
+        lastAnalysedSig = null;
+        candidateKey = "";
+        lastAnalysedKey = "";
         appKey = "";
         settledAt = 0;
         nextAt = 0;
@@ -79,6 +87,88 @@ final class GameTrPolicy {
         waiting = "等待游戏画面";
         lastOcrText = "";
         lastTranslation = "";
+    }
+
+    /** High-sensitivity comparison on 32x48 signatures so dialogue text changes inside a fixed box still trigger. */
+    static boolean fineDifferent(ScreenChangePolicy.Signature a, ScreenChangePolicy.Signature b) {
+        if (a == null || b == null) return true;
+        if (a.width != b.width || a.height != b.height) return true;
+        int cols = ScreenChangePolicy.COLUMNS, rows = ScreenChangePolicy.ROWS;
+        int totalChanged = 0;
+        for (int row = 2; row < rows - 2; row++) {
+            int rowChanged = 0;
+            for (int col = 0; col < cols; col++) {
+                int idx = row * cols + col;
+                int before = a.colors[idx], after = b.colors[idx];
+                if (before == ScreenChangePolicy.MASKED || after == ScreenChangePolicy.MASKED) continue;
+                int diff = (Math.abs(((before >> 16) & 255) - ((after >> 16) & 255))
+                    + Math.abs(((before >> 8) & 255) - ((after >> 8) & 255))
+                    + Math.abs((before & 255) - (after & 255))) / 3;
+                if (diff >= 8) {
+                    totalChanged++;
+                    rowChanged++;
+                }
+            }
+            if (rowChanged >= 2) return true;
+        }
+        return totalChanged >= 4;
+    }
+
+    /** Fast 96x144 masked luminance grid directly from ImageReader RGBA buffer (~0.3ms) to detect 1-line text changes. */
+    static byte[] readFineGrid(ByteBuffer bytes, int width, int height, int rowStride, int pixelStride, int screenWidth, int screenHeight, int[] masks) {
+        long required = (long) (height - 1) * rowStride + (long) (width - 1) * pixelStride + (pixelStride >= 4 ? 4 : 3);
+        if (bytes == null || width < 1 || height < 1 || screenWidth < 1 || screenHeight < 1 || pixelStride < 3 || rowStride < (long) width * pixelStride || required > bytes.remaining() || required < 0) {
+            return null;
+        }
+        int base = bytes.position();
+        byte[] grid = new byte[FINE_COLS * FINE_ROWS];
+        int[] safeMasks = masks == null ? new int[0] : masks;
+        for (int row = 0; row < FINE_ROWS; row++) {
+            if (row < 4 || row >= FINE_ROWS - 3) {
+                for (int col = 0; col < FINE_COLS; col++) grid[row * FINE_COLS + col] = -1;
+                continue;
+            }
+            int py = Math.min(height - 1, (row * height) / FINE_ROWS);
+            int rowBase = base + py * rowStride;
+            long sy0 = (long) row * screenHeight / FINE_ROWS;
+            long sy1 = (long) (row + 1) * screenHeight / FINE_ROWS;
+            for (int col = 0; col < FINE_COLS; col++) {
+                long sx0 = (long) col * screenWidth / FINE_COLS;
+                long sx1 = (long) (col + 1) * screenWidth / FINE_COLS;
+                boolean masked = false;
+                for (int i = 0; i + 3 < safeMasks.length; i += 4) {
+                    if (sx1 >= safeMasks[i] && sx0 <= safeMasks[i + 2] && sy1 >= safeMasks[i + 1] && sy0 <= safeMasks[i + 3]) {
+                        masked = true;
+                        break;
+                    }
+                }
+                int idx = row * FINE_COLS + col;
+                if (masked) { grid[idx] = -1; continue; }
+                int px = Math.min(width - 1, (col * width) / FINE_COLS);
+                int off = rowBase + px * pixelStride;
+                int r = bytes.get(off) & 255;
+                int g = bytes.get(off + 1) & 255;
+                int b = bytes.get(off + 2) & 255;
+                int luma = (r * 3 + g * 6 + b) / 10;
+                grid[idx] = (byte) (luma >> 3);
+            }
+        }
+        return grid;
+    }
+
+    /** Detects even tiny text-only changes in a static dialogue box while ignoring masked pet/bubble regions. */
+    static boolean fineGridChanged(byte[] prev, byte[] curr) {
+        if (prev == null || curr == null || prev.length != curr.length) return true;
+        int changed = 0;
+        for (int i = 0; i < curr.length; i++) {
+            byte a = prev[i], b = curr[i];
+            if (a < 0 || b < 0) continue;
+            if (Math.abs(a - b) >= 2) {
+                changed++;
+                if (changed >= 6) return true;
+            }
+        }
+        return false;
     }
 
     /** Extracts meaningful English lines from raw OCR output, filtering pure HUD counters and noise. */

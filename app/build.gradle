@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 300
-        versionName '0.2.298-game-tr-fast-4s'
+        versionCode 301
+        versionName '0.2.299-game-tr-fine-diff'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
