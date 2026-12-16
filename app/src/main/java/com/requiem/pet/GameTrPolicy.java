@@ -6,7 +6,7 @@ import java.util.regex.*;
 
 /** Pure-Java policy for GAME TR mode: fast settled-frame gate, English extraction, dedup, and lean prompts. */
 final class GameTrPolicy {
-    static final long SETTLE_MS = 400L;
+    static final long SETTLE_MS = 180L;
     private static final Pattern WORD_PATTERN = Pattern.compile("[A-Za-z]{2,}");
     private static final Pattern HUD_NOISE = Pattern.compile("^(?:HP|MP|SP|AP|XP|EXP|LV|LVL|FPS|MS|PING|OK|GO|VS|UI|HUD|ATK|DEF|STR|INT|AGI|DEX|VIT|LUK|MAX|MIN|AM|PM|K|M|B|[\\d.,:/%+-]+)+$", Pattern.CASE_INSENSITIVE);
 
@@ -158,7 +158,7 @@ final class GameTrPolicy {
             .put("messages", messages)
             .put("stream", false)
             .put("temperature", 0.1)
-            .put(model.startsWith("gpt-5") || model.matches("o[134].*") ? "max_completion_tokens" : "max_tokens", 320);
+            .put(model.startsWith("gpt-5") || model.matches("o[134].*") ? "max_completion_tokens" : "max_tokens", 200);
         if (model.startsWith("doubao-seed-") || model.startsWith("deepseek-") && (AiProtocol.vision(model) || "deepseek-v4-pro".equals(model))) {
             body.put("thinking", new JSONObject().put("type", "disabled"));
         }
@@ -180,7 +180,7 @@ final class GameTrPolicy {
             .put("messages", messages)
             .put("stream", false)
             .put("temperature", 0.1)
-            .put(model.startsWith("gpt-5") || model.matches("o[134].*") ? "max_completion_tokens" : "max_tokens", 320);
+            .put(model.startsWith("gpt-5") || model.matches("o[134].*") ? "max_completion_tokens" : "max_tokens", 200);
         if (model.startsWith("doubao-seed-") || model.startsWith("deepseek-") && (AiProtocol.vision(model) || "deepseek-v4-pro".equals(model))) {
             body.put("thinking", new JSONObject().put("type", "disabled"));
         }

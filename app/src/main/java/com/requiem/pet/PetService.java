@@ -656,7 +656,12 @@ public final class PetService extends Service {
                 seenGameTr = ai.latestGameTrAt();
                 final String trText = ai.latestGameTrReply();
                 if (unlocked && !repository.quiet() && !chatWindow.isShowing() && trText != null && !trText.trim().isEmpty()) {
-                    showAutomaticBubble(trText, false, false, true, false, shown -> {});
+                    showAutomaticBubble(trText, false, false, true, false, shown -> {
+                        if (shown && current == PetService.this) {
+                            handler.removeCallbacks(advanceBubble);
+                            handler.postDelayed(advanceBubble, 4000L);
+                        }
+                    });
                 }
             }
             if (!togetherMenu && ai.latestAt() > seenReply) {
@@ -1024,6 +1029,22 @@ public final class PetService extends Service {
     static void timerNotice(String text) {
         PetService service=current;
         if(service!=null && service.screenOn)service.handler.post(()->{if(current==service)service.showBubble(text);});
+    }
+    static void showGameTrBubble(String text) {
+        PetService service = current;
+        if (service == null || text == null || text.trim().isEmpty()) return;
+        service.handler.post(() -> {
+            if (current != service || !service.screenOn || service.repository.quiet() || service.chatWindow.isShowing()) return;
+            KeyguardManager km = service.getSystemService(KeyguardManager.class);
+            if (km != null && km.isKeyguardLocked()) return;
+            service.seenGameTr = service.ai.latestGameTrAt();
+            service.showAutomaticBubble(text, false, false, true, false, shown -> {
+                if (shown && current == service) {
+                    service.handler.removeCallbacks(service.advanceBubble);
+                    service.handler.postDelayed(service.advanceBubble, 4000L);
+                }
+            });
+        });
     }
     static void alarmNotice(String text,String soundOwner) {
         PetService service=current;

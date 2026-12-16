@@ -392,6 +392,18 @@ public final class AiController {
         ScreenService.modeChanged();
         return "";
     }
+    private final Runnable gameTrWake = () -> {
+        if (!gameTrActive) return;
+        PowerManager pm = context.getSystemService(PowerManager.class);
+        android.app.KeyguardManager km = context.getSystemService(android.app.KeyguardManager.class);
+        boolean unlocked = pm != null && pm.isInteractive() && (km == null || !km.isKeyguardLocked());
+        gameTrPulse(unlocked);
+    };
+    public void onGameTrFrameReady() {
+        if (!gameTrActive || gameTrBusy) return;
+        main.removeCallbacks(gameTrWake);
+        main.post(gameTrWake);
+    }
     public void onGameTrScreenReady() {
         main.postDelayed(() -> {
             if (!gameTrActive && ScreenService.active) startGameTr(false);
@@ -411,6 +423,7 @@ public final class AiController {
         gameTrScreenshotPolicy.reset();
         gameTrScreenshotFrame = null;
         gameTrPolicy.reset();
+        main.removeCallbacks(gameTrWake);
         gameTrClient.cancel();
         gameTrStatus = "GAME TR 已停止";
         if (wasActive) ScreenService.modeChanged();
@@ -500,7 +513,12 @@ public final class AiController {
         boolean forced = gameTrForcePending;
         long now = SystemClock.uptimeMillis();
         if (!gameTrPolicy.eligible(now, frame == null ? null : frame.signature, true, gameTrBusy, frame == null ? "" : frame.app.key(), forced)) {
-            gameTrStatus = "GAME TR：" + gameTrPolicy.waitReason();
+            String reason = gameTrPolicy.waitReason();
+            gameTrStatus = "GAME TR：" + reason;
+            if ("等待画面停稳".equals(reason)) {
+                main.removeCallbacks(gameTrWake);
+                main.postDelayed(gameTrWake, GameTrPolicy.SETTLE_MS + 30L);
+            }
             return;
         }
         gameTrForcePending = false;
@@ -562,6 +580,7 @@ public final class AiController {
                 latestGameTrReply = finalTranslated;
                 latestGameTrAt = System.currentTimeMillis();
                 gameTrStatus = "GAME TR 已翻译，等待下一句英文";
+                PetService.showGameTrBubble(finalTranslated);
             });
         });
     }

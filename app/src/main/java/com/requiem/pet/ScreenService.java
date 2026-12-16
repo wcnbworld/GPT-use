@@ -249,17 +249,17 @@ public final class ScreenService extends Service {
             if (!running || !active || !unlocked || OutsideCameraActivity.isActive()) { image.close(); releaseRaw(); return; }
             if (latestRaw != null) latestRaw.close();
             latestRaw = image; rawSession = currentSession();
-            if(ai.gameQuietActive()&&ai.gameQuietBlocksWatch()){
+            if(ai.gameQuietActive()&&ai.gameQuietBlocksWatch()&&!ai.gameTrActive()){
                 if(processingScheduled){capture.removeCallbacks(processPending);processingScheduled=false;}
                 cadence.reset();status="游戏免打扰 · 暂停自动画面处理 · 手动提问即时取图";return;
             }
-            cadence.together(ai.togetherActive());
+            cadence.together(ai.togetherActive()||ai.gameTrActive());
             cadence.purchase(ai.purchaseCapturePriority());
             if (cadence.due(SystemClock.uptimeMillis())) {
                 capture.removeCallbacks(processPending); processingScheduled = false; processRaw(false);
             } else if (!processingScheduled) {
                 processingScheduled = true;
-                capture.postDelayed(processPending, cadence.delayMs(SystemClock.uptimeMillis()));
+                capture.postDelayed(processPending, ai.gameTrActive() ? Math.min(250L, cadence.delayMs(SystemClock.uptimeMillis())) : cadence.delayMs(SystemClock.uptimeMillis()));
             }
         } catch (RuntimeException ignored) {
             if (running && active && unlocked) status = "画面读取暂不可用";
@@ -335,6 +335,7 @@ public final class ScreenService extends Service {
                 latestFrame = new Frame(Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP), signature, captureSession,app);
                 lastSignature = signature;lastForegroundIdentity=identityVersion;encodedFrames++;cadence.processed(SystemClock.uptimeMillis(), forced || changed);
                 status = latestFrame.blank ? "共享画面近乎黑屏 · 可用文字闲聊，游戏画面可能不可录制" : cadence.intervalMs() > 2000 ? "画面已就绪 · 空闲低频读取 · 提问即时取图" : "画面已就绪 · 画面变化后才主动点评";
+                if (ai.gameTrActive()) ai.onGameTrFrameReady();
                 return latestFrame;
             }
         } finally {
@@ -346,7 +347,7 @@ public final class ScreenService extends Service {
         @Override public void run() {
             if (!active) return;
             if (!PetRepository.get(ScreenService.this).overlayActive) ai.proactive(unlocked);
-            main.postDelayed(this, ai.togetherActive()?1000:5000);
+            main.postDelayed(this, (ai.togetherActive()||ai.gameTrActive())?600:5000);
         }
     };
     private void releaseCaptureResources(){
