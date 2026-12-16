@@ -125,6 +125,18 @@ public final class ScreenService extends Service {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         manager.createNotificationChannel(new NotificationChannel("screen", "画面共享状态", NotificationManager.IMPORTANCE_LOW));
     }
+    static void flushGameTrFrame() {
+        ScreenService service = current;
+        if (service == null || !active || !unlocked) return;
+        Handler cap = service.capture;
+        if (cap == null) return;
+        cap.removeCallbacks(service.processPending);
+        service.processingScheduled = false;
+        cap.post(() -> {
+            service.lastGameTrGrid = null;
+            service.processPending.run();
+        });
+    }
     static void modeChanged(){ScreenService service=current;if(service!=null)service.main.post(()->{if(current==service&&service.running&&active)try{if(service.ai.togetherActive()){service.quickExpiry.cancel();service.main.removeCallbacks(service.closeQuickCapture);}service.getSystemService(NotificationManager.class).notify(9,service.captureNotification());}catch(RuntimeException ignored){}});}
     static void endAfterAutomaticWatch(Context context){active=false;clearFrames();status="自动一起看已结束，屏幕共享已停止";ScreenService service=current;if(service!=null)service.stopSelf();else context.stopService(new Intent(context,ScreenService.class));}
     private Notification captureNotification(){

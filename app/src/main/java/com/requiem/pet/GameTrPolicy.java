@@ -68,6 +68,7 @@ final class GameTrPolicy {
     }
 
     String waitReason() { return waiting; }
+    long waitMs(long now) { return Math.max(50L, nextAt - now); }
     String lastOcrText() { return lastOcrText; }
     String lastTranslation() { return lastTranslation; }
     void rememberOcr(String english) { lastOcrText = english == null ? "" : english; }
@@ -83,7 +84,7 @@ final class GameTrPolicy {
         if (success) {
             if (frame != null) lastAnalysedSig = frame;
             if (imageKey != null) lastAnalysedKey = imageKey;
-            nextAt = Math.max(nextAt, now + Math.max(1, intervalSeconds) * 1000L);
+            nextAt = Math.max(nextAt, now + 350L);
         } else {
             nextAt = Math.max(nextAt, now + 6000L);
         }

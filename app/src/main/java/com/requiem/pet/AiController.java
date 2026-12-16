@@ -391,6 +391,9 @@ public final class AiController {
         gameTrScreenshotFrame = null;
         gameTrStatus = "GAME TR 已开启（" + (needVision ? "视觉增强" : "标准OCR") + "），等待英文画面";
         ScreenService.modeChanged();
+        if (ScreenService.active) ScreenService.flushGameTrFrame();
+        main.removeCallbacks(gameTrWake);
+        main.postDelayed(gameTrWake, 250L);
         return "";
     }
     private final Runnable gameTrWake = new Runnable() {
@@ -517,8 +520,12 @@ public final class AiController {
         return info;
     }
     private boolean gameTrPackageAllowed(ForegroundContext.Info info) {
-        if (info == null || !"ready".equals(info.status)) return false;
-        return gameTr.packages().contains(info.packageName);
+        if (info == null) return !automaticGameTr;
+        if ("ready".equals(info.status)) {
+            if (context.getPackageName().equals(info.packageName)) return false;
+            return gameTr.packages().contains(info.packageName);
+        }
+        return !automaticGameTr || (lastGameTrFg != null && "ready".equals(lastGameTrFg.status) && gameTr.packages().contains(lastGameTrFg.packageName));
     }
     private void gameTrPulse(boolean screenOn) {
         if (!gameTrActive || !screenOn || cloudAuthUi || OutsideCameraActivity.isActive() || chatOpen || pet.quiet()) return;
@@ -538,7 +545,8 @@ public final class AiController {
             ? ScreenService.sharedFrame(false)
             : (gameTrScreenshotPolicy.fresh(SystemClock.uptimeMillis(), Math.max(2, gameTr.intervalSeconds() + 2)) ? gameTrScreenshotFrame : null);
         if (enforceWhitelist && !forced && frame != null && frame.app != null && "ready".equals(frame.app.status) && !gameTr.packages().contains(frame.app.packageName)) {
-            gameTrStatus = "GAME TR 待机：当前画面不属于选定应用";
+            gameTrStatus = "GAME TR 待机：正在刷新目标应用画面";
+            if (ScreenService.active) ScreenService.flushGameTrFrame();
             return;
         }
         long now = SystemClock.uptimeMillis();
@@ -549,6 +557,9 @@ public final class AiController {
             if ("等待画面停稳".equals(reason)) {
                 main.removeCallbacks(gameTrWake);
                 main.postDelayed(gameTrWake, GameTrPolicy.SETTLE_MS + 30L);
+            } else if ("等待检测间隔".equals(reason) || "翻译失败，冷却后重试".equals(reason)) {
+                main.removeCallbacks(gameTrWake);
+                main.postDelayed(gameTrWake, gameTrPolicy.waitMs(now) + 30L);
             }
             return;
         }
@@ -599,6 +610,7 @@ public final class AiController {
                 if (!gameTrActive || ticket != gameTrGeneration) return;
                 gameTrBusy = false;
                 gameTrPolicy.completed(SystemClock.uptimeMillis(), sig, frameImageKey, interval, finalOk);
+                if (ScreenService.active) ScreenService.flushGameTrFrame();
                 if (!finalOk) {
                     gameTrStatus = "GAME TR 请求失败：" + finalErr;
                     return;
@@ -680,7 +692,7 @@ public final class AiController {
     private final Runnable togetherForegroundWake=new Runnable(){@Override public void run(){
         if(together)proactive(((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()&&!((android.app.KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked());
     }};
-    public void foregroundChanged(){main.post(()->{long now=SystemClock.elapsedRealtime();if(autoWatch.enabled()&&now>=nextAutoWake){nextAutoWake=now+500;main.removeCallbacks(autoWatchTick);main.postDelayed(autoWatchTick,200);}if(gameTr.enabled()&&now>=nextGameTrAutoWake){nextGameTrAutoWake=now+500;main.removeCallbacks(gameTrAutoTick);main.postDelayed(gameTrAutoTick,200);}});}
+    public void foregroundChanged(){main.post(()->{long now=SystemClock.elapsedRealtime();if(autoWatch.enabled()&&now>=nextAutoWake){nextAutoWake=now+500;main.removeCallbacks(autoWatchTick);main.postDelayed(autoWatchTick,200);}lastGameTrFg=null;lastGameTrFgAt=0L;if(gameTrActive){if(ScreenService.active)ScreenService.flushGameTrFrame();main.removeCallbacks(gameTrWake);main.postDelayed(gameTrWake,250L);}if(gameTr.enabled()&&now>=nextGameTrAutoWake){nextGameTrAutoWake=now+500;main.removeCallbacks(gameTrAutoTick);main.postDelayed(gameTrAutoTick,200);}});}
     public String autoWatchDiagnosticText(){JSONObject s=autoWatchSnapshot();String reason=s.optString("status");return "桌宠版本："+s.optString("version","未知")+"\n自动规则："+(s.optBoolean("enabled")?"已开启":"已关闭")+"；已选应用："+s.optJSONArray("packages")+"\n无障碍："+(s.optBoolean("accessibilityConnected")?"服务已连接":s.optBoolean("accessibilityAuthorized")?"已授权但未连接":"未授权")+"\n一起看接口："+(s.optBoolean("modelReady")?"已配置":"未配置")+"；图片支持："+s.optBoolean("imageSupport")+"；取图方式："+s.optString("captureMode")+"；无障碍截屏可用："+s.optBoolean("screenshotReady")+"；屏幕共享："+s.optBoolean("screenShared")+"\n无障碍查询统计："+s.optJSONObject("accessibilityPerformance")+"\n截图采样统计："+s.optJSONObject("capturePerformance")+"\n兜底检查间隔："+s.optLong("fallbackMs")+"毫秒\n自动检查："+s.optLong("checks")+"次；最近检查："+s.optLong("lastCheckAt")+"\n当前状态："+reason+"\n当前前台："+s.optJSONObject("current")+"\n最近识别："+s.optJSONObject("lastObserved")+"\n上次匹配："+s.optJSONObject("lastDetection");}
     public void autoWatchPermissionOpened(int attempt){autoPermissionOpened=attempt;AutoWatchPermissionNotice.cancel(context);}
     private long autoCheckInterval(){return AutoCheckCadence.interval(((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive(),automaticTogether,autoWatch.seconds());}
