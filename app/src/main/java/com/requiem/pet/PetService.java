@@ -42,7 +42,7 @@ public final class PetService extends Service {
     private int gameOriginalX,gameOriginalY;
     static void batterySettingsChanged(){PetService service=current;if(service!=null)service.handler.post(()->{if(service.battery!=null)service.battery.settingsChanged();});}
     static boolean batteryNotice(String text){return quietBubbleNotice(text);}
-    private static boolean quietBubbleNotice(String text){PetService service=current;if(service==null||Looper.myLooper()!=Looper.getMainLooper()||service.pet==null||!service.pet.isAttachedToWindow()||service.pet.getVisibility()!=View.VISIBLE||service.captureHidden||service.overlayWaiting||service.ai.gameQuietActive()||!service.screenOn||service.repository.quiet()||service.ai.busy()||service.chatWindow.isShowing()||service.bubble!=null||service.getSystemService(KeyguardManager.class).isKeyguardLocked())return false;service.showSpeechBubble(text,"");service.bubbleAutomatic=true;return service.bubbleAdded;}
+    private static boolean quietBubbleNotice(String text){PetService service=current;if(service==null||service.ai.gameTrActive()||Looper.myLooper()!=Looper.getMainLooper()||service.pet==null||!service.pet.isAttachedToWindow()||service.pet.getVisibility()!=View.VISIBLE||service.captureHidden||service.overlayWaiting||service.ai.gameQuietActive()||!service.screenOn||service.repository.quiet()||service.ai.busy()||service.chatWindow.isShowing()||service.bubble!=null||service.getSystemService(KeyguardManager.class).isKeyguardLocked())return false;service.showSpeechBubble(text,"");service.bubbleAutomatic=true;return service.bubbleAdded;}
     private void gameQuietPresentation(){
         boolean active=ai.gameQuietActive();
         if(active!=lastGameQuiet){
@@ -261,8 +261,19 @@ public final class PetService extends Service {
 
     private void showAutomaticBubble(String text,boolean news,boolean speak,boolean gameAllowed,boolean waitForIdle,
                                      java.util.function.Consumer<Boolean> finished){
+        showAutomaticBubble(text, news, speak, gameAllowed, waitForIdle, 0L, finished);
+    }
+
+    private long translationBubbleAt;
+    private void showAutomaticBubble(String text, boolean news, boolean speak, boolean gameAllowed,
+                                     boolean waitForIdle, long translationAt, java.util.function.Consumer<Boolean> finished) {
+        if (translationAt == 0 && ai.gameTrActive()) { finished.accept(false); return; }
         long ticket=++bubbleRevision;
         java.util.function.Consumer<String> present=home->{
+            if (translationAt == 0 ? ai.gameTrActive() : !ai.currentGameTrReply(translationAt)) {
+                finished.accept(false);
+                return;
+            }
             if(ticket!=bubbleRevision||!automaticBubbleAllowed()||ai.gameQuietActive()&&!gameAllowed
                 ||news&&ai.newsPausedForGame()||waitForIdle&&(bubble!=null||ai.busy())){finished.accept(false);return;}
             String desktop=desktopCandidate()?home:"";
@@ -270,6 +281,7 @@ public final class PetService extends Service {
             if(bubbleAdded){
                 if(desktop.isEmpty())PetRepository.replyPresence(this,bubbleWindow,true);
                 else PetWallpaperService.desktopReplying(true);
+                translationBubbleAt = translationAt;
                 bubbleAutomatic=true;bubbleIsAutomaticNews=news;bubbleGameWatch=gameAllowed;
                 if(speak)stopBubbleAnnouncement=announcements.offer(text);
             }
@@ -335,7 +347,7 @@ public final class PetService extends Service {
         for (MailReminders.Provider provider : MailReminders.Provider.values()) {
             MailReminders.Account account = mailReminders.account(provider);
             if (!account.enabled()) continue;
-            if (account.pending() > 0 && !mailBubblePending && !ai.gameQuietActive()) {
+            if (account.pending() > 0 && !mailBubblePending && !ai.gameTrActive() && !ai.gameQuietActive()) {
                 final String mailText = mailReminders.formatNotice(provider, account);
                 final String mailTitle = provider.label + "新邮件";
                 if (bubble == null && automaticBubbleAllowed() && !ai.busy()) {
@@ -656,7 +668,7 @@ public final class PetService extends Service {
                 seenGameTr = ai.latestGameTrAt();
                 final String trText = ai.latestGameTrReply();
                 if (unlocked && !repository.quiet() && !chatWindow.isShowing() && trText != null && !trText.trim().isEmpty()) {
-                    showAutomaticBubble(trText, false, false, true, false, shown -> {
+                    showAutomaticBubble(trText, false, false, true, false, seenGameTr, shown -> {
                         if (shown && current == PetService.this) {
                             handler.removeCallbacks(advanceBubble);
                             handler.postDelayed(advanceBubble, 4000L);
@@ -688,6 +700,8 @@ public final class PetService extends Service {
                     }
                 }
             }
+            if (bubbleAutomatic && (translationBubbleAt == 0 ? ai.gameTrActive()
+                    : !ai.currentGameTrReply(translationBubbleAt))) removeBubble();
             if(!desktopBubbleHome.isEmpty())checkDesktopBubble();
             if (repository.quiet() || !unlocked || bubbleIsAutomaticNews&&ai.newsPausedForGame()||ai.gameQuietActive()&&bubbleAutomatic&&!bubbleGameWatch) removeBubble();
             if (!unlocked) { PhotoResultsWindow.closeAll(); chatWindow.close(); gestures.cancel(); }
@@ -709,7 +723,7 @@ public final class PetService extends Service {
                     }
                 }
             }
-            if(battery!=null)battery.pulse(unlocked&&!ai.gameQuietActive()&&!repository.quiet()&&(ai.settings.proactiveNotifyAllowed("battery")||(!ai.busy()&&!chatWindow.isShowing()&&bubble==null&&!VoiceCaptureActivity.isActive())));
+            if(battery!=null)battery.pulse(unlocked&&!ai.gameTrActive()&&!ai.gameQuietActive()&&!repository.quiet()&&(ai.settings.proactiveNotifyAllowed("battery")||(!ai.busy()&&!chatWindow.isShowing()&&bubble==null&&!VoiceCaptureActivity.isActive())));
             handler.postDelayed(this, screenOn ? 1000 : 15_000);
         }
     };
@@ -1033,12 +1047,13 @@ public final class PetService extends Service {
     static void showGameTrBubble(String text) {
         PetService service = current;
         if (service == null || text == null || text.trim().isEmpty()) return;
+        long stamp = service.ai.latestGameTrAt();
         service.handler.post(() -> {
-            if (current != service || !service.screenOn || service.repository.quiet() || service.chatWindow.isShowing()) return;
+            if (!service.ai.currentGameTrReply(stamp) || current != service || !service.screenOn || service.repository.quiet() || service.chatWindow.isShowing()) return;
             KeyguardManager km = service.getSystemService(KeyguardManager.class);
             if (km != null && km.isKeyguardLocked()) return;
             service.seenGameTr = service.ai.latestGameTrAt();
-            service.showAutomaticBubble(text, false, false, true, false, shown -> {
+            service.showAutomaticBubble(text, false, false, true, false, stamp, shown -> {
                 if (shown && current == service) {
                     service.handler.removeCallbacks(service.advanceBubble);
                     service.handler.postDelayed(service.advanceBubble, 4000L);
@@ -1234,6 +1249,7 @@ public final class PetService extends Service {
         stopBubbleSpeech();
         continuedBubbleSpeech=null;
         stopBubbleAnnouncement=null;
+        translationBubbleAt=0;
         bubbleAutomatic=false;bubbleGameWatch=false;
         bubbleIsAutomaticNews=false;
         togetherMenu=false;

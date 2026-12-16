@@ -20,7 +20,7 @@ function renderGameTrApps(){
 }
 function updateGameTrCount(shown){$('game-tr-count').textContent='已选 '+gameTrSelected.size+' / 50 · 当前显示 '+shown+' 个';}
 window.renderGameTr=(value,apps)=>{
- const v=value||{enabled:false,active:false,engine:'vision',intervalSeconds:2,leaveSeconds:15,packages:[],endSharingOnExit:false};
+ const v=value||{enabled:false,active:false,engine:'smart',intervalSeconds:2,leaveSeconds:15,packages:[],endSharingOnExit:false};
  $('game-tr-status').textContent=nativeMode?(v.status||'GAME TR 未开启'):'GAME TR 需要安卓安装版';
  $('game-tr-toggle').textContent=v.active?'停止 GAME TR':'开启 GAME TR';
  $('game-tr-now').disabled=!nativeMode||!v.active;
@@ -30,7 +30,7 @@ window.renderGameTr=(value,apps)=>{
  let changed=false;
  if(signature!==gameTrSignature){
   $('game-tr-enabled').checked=v.enabled===true;
-  $('game-tr-engine').value=v.engine==='ocr'?'ocr':'vision';
+  $('game-tr-engine').value=['ocr','vision'].includes(v.engine)?v.engine:'smart';
   $('game-tr-interval').value=String(v.intervalSeconds||2);
   $('game-tr-leave').value=String(v.leaveSeconds||15);
   $('game-tr-end-sharing').checked=v.endSharingOnExit===true;

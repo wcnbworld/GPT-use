@@ -19,16 +19,12 @@ final class GameTrPolicy {
     private long settledAt, firstChangedAt, nextAt;
     private boolean failed;
     private String waiting = "等待游戏画面";
-    private String lastOcrText = "";
     private String lastTranslation = "";
 
     boolean eligible(long now, ScreenChangePolicy.Signature frame, String imageKey, boolean allowed, boolean busy, String app, boolean forced) {
         String key = imageKey == null ? "" : imageKey;
         if (!appKey.equals(app)) {
-            candidateSig = null;
-            candidateKey = "";
-            lastAnalysedSig = null;
-            lastAnalysedKey = "";
+            reset();
             appKey = app;
         }
         if (!allowed) { candidateSig = null; candidateKey = ""; waiting = "GAME TR 暂停中"; return false; }
@@ -69,10 +65,10 @@ final class GameTrPolicy {
 
     String waitReason() { return waiting; }
     long waitMs(long now) { return Math.max(50L, nextAt - now); }
-    String lastOcrText() { return lastOcrText; }
     String lastTranslation() { return lastTranslation; }
-    void rememberOcr(String english) { lastOcrText = english == null ? "" : english; }
     void rememberTranslation(String translated) { if (translated != null && !translated.isEmpty()) lastTranslation = translated; }
+
+    void deferUntil(long time) { nextAt = time; }
 
     void attempted(long now, int intervalSeconds) {
         nextAt = now + Math.max(1, intervalSeconds) * 1000L;
@@ -101,7 +97,6 @@ final class GameTrPolicy {
         nextAt = 0;
         failed = false;
         waiting = "等待游戏画面";
-        lastOcrText = "";
         lastTranslation = "";
     }
 
@@ -212,7 +207,7 @@ final class GameTrPolicy {
             totalLetters += letters;
             if (out.length() > 1400) break;
         }
-        if (totalWords >= 2 || totalLetters >= 6) return out.toString();
+        if (totalWords >= 2 || totalLetters >= 6 || out.toString().matches("(?i)(save|load|exit|shop|back|quit|play|skip|next|help|equip|start|retry|yes|pause|item|items|menu|fight|run|use|talk|open|close|buy|sell|new|map|hint|take|pick|undo)[.!?]?")) return out.toString();
         return "";
     }
 

@@ -69,6 +69,7 @@ public final class AiController {
     private final AutoWatchSettings autoWatch;
     private final AutoWatchPolicy autoWatchPolicy=new AutoWatchPolicy();
     private final GameTrSettings gameTr;
+    private GameTrSession gameTrSession = new GameTrSession();
     private final GameTrPolicy gameTrPolicy = new GameTrPolicy();
     private final AutoWatchPolicy gameTrAutoPolicy = new AutoWatchPolicy();
     private final AiHttpClient gameTrClient = new AiHttpClient();
@@ -342,6 +343,12 @@ public final class AiController {
         });
     }
 
+    static synchronized boolean translatingGame() { return instance != null && instance.gameTrActive; }
+    private volatile long gameTrReplyVersion;
+    private volatile String gameTrRequestPackage = "";
+    public boolean currentGameTrReply(long stamp) {
+        return gameTrActive && stamp == latestGameTrAt && gameTrReplyVersion == PhoneControlService.foregroundIdentityVersion();
+    }
     public boolean gameTrActive() { return gameTrActive; }
     public boolean gameTrBusy() { return gameTrBusy; }
     public String latestGameTrReply() { return latestGameTrReply; }
@@ -356,10 +363,16 @@ public final class AiController {
         return gameTr.snapshot(gameTrStatus, gameTrActive, automaticGameTr, gameTrCaptureReady(), ScreenService.active, OneShotScreenCapture.available());
     }
     public void configureGameTr(JSONObject value) throws Exception {
+        String oldEngine = gameTr.engine();
         gameTr.configure(value);
         main.post(() -> {
             gameTrAutoPolicy.reset();
             if (!gameTr.enabled() && automaticGameTr) stopGameTrInternal();
+            else if (gameTrActive && !oldEngine.equals(gameTr.engine())) {
+                boolean auto = automaticGameTr;
+                stopGameTrInternal();
+                startGameTr(auto);
+            }
             main.removeCallbacks(gameTrAutoTick);
             if (gameTr.enabled()) main.post(gameTrAutoTick);
             else if (!gameTrActive) gameTrStatus = "GAME TR 未开启";
@@ -382,6 +395,7 @@ public final class AiController {
         }
         if (together) stopTogetherInternal();
         automaticGameTr = automatic;
+        gameTrSession = new GameTrSession();
         gameTrActive = true;
         gameTrBusy = false;
         gameTrForcePending = false;
@@ -389,7 +403,7 @@ public final class AiController {
         gameTrPolicy.reset();
         gameTrScreenshotPolicy.reset();
         gameTrScreenshotFrame = null;
-        gameTrStatus = "GAME TR 已开启（" + (needVision ? "视觉增强" : "标准OCR") + "），等待英文画面";
+        gameTrStatus = "GAME TR 已开启（" + (needVision ? "视觉增强" : GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) ? "智能识别" : "标准OCR") + "），等待英文画面";
         ScreenService.modeChanged();
         if (ScreenService.active) ScreenService.flushGameTrFrame();
         main.removeCallbacks(gameTrWake);
@@ -422,6 +436,8 @@ public final class AiController {
     private void stopGameTrInternal() {
         boolean wasActive = gameTrActive;
         gameTrActive = false;
+        latestGameTrReply = "";
+        latestGameTrAt = 0;
         automaticGameTr = false;
         gameTrBusy = false;
         gameTrForcePending = false;
@@ -520,38 +536,50 @@ public final class AiController {
         return info;
     }
     private boolean gameTrPackageAllowed(ForegroundContext.Info info) {
-        if (info == null) return !automaticGameTr;
-        if ("ready".equals(info.status)) {
-            if (context.getPackageName().equals(info.packageName)) return false;
-            return gameTr.packages().contains(info.packageName);
-        }
-        return !automaticGameTr || (lastGameTrFg != null && "ready".equals(lastGameTrFg.status) && gameTr.packages().contains(lastGameTrFg.packageName));
+        return info != null && "ready".equals(info.status) && gameTr.packages().contains(info.packageName);
     }
+
+    private boolean gameTrStillCurrent(int ticket, String pkg, long version) {
+        if (!gameTrActive || ticket != gameTrGeneration || version != PhoneControlService.foregroundIdentityVersion()) return false;
+        if (context.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                || !context.getSystemService(PowerManager.class).isInteractive()) return false;
+        ForegroundContext.Info current = PhoneControlService.foreground(context);
+        boolean restricted = gameTrEnforceWhitelist();
+        return (current.verified() || !restricted && "permission".equals(current.status))
+            && GameTrSession.matches(pkg, current.packageName, restricted)
+            && (!restricted || gameTrPackageAllowed(current))
+            && version == PhoneControlService.foregroundIdentityVersion();
+    }
+
     private void gameTrPulse(boolean screenOn) {
         if (!gameTrActive || !screenOn || cloudAuthUi || OutsideCameraActivity.isActive() || chatOpen || pet.quiet()) return;
         boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
         AiSettings api = gameTrApi(needVision);
         if (api == null) { gameTrStatus = "GAME TR 暂停：接口未配置"; return; }
         if (!gameTrCaptureReady()) { gameTrStatus = "GAME TR 暂停：等待屏幕读取权限"; return; }
+        if (gameTrBusy) return;
         boolean forced = gameTrForcePending;
         boolean enforceWhitelist = gameTrEnforceWhitelist();
         ForegroundContext.Info fg = enforceWhitelist ? gameTrForeground(false) : null;
-        if (enforceWhitelist && !forced && !gameTrPackageAllowed(fg)) {
+        if (enforceWhitelist && !gameTrPackageAllowed(fg)) {
+            gameTrForcePending = false;
             gameTrStatus = "GAME TR 待机：当前不在选定应用内";
             return;
         }
-        if (!ScreenService.active) sampleGameTr(!enforceWhitelist || forced || gameTrPackageAllowed(fg));
+        if (!ScreenService.active) sampleGameTr(true);
         ScreenService.Frame frame = ScreenService.active
             ? ScreenService.sharedFrame(false)
             : (gameTrScreenshotPolicy.fresh(SystemClock.uptimeMillis(), Math.max(2, gameTr.intervalSeconds() + 2)) ? gameTrScreenshotFrame : null);
-        if (enforceWhitelist && !forced && frame != null && frame.app != null && "ready".equals(frame.app.status) && !gameTr.packages().contains(frame.app.packageName)) {
+        if (frame == null) { gameTrStatus = "GAME TR：等待读取画面"; return; }
+        if (enforceWhitelist && (!gameTrPackageAllowed(frame.app)
+                || !fg.packageName.equals(frame.app.packageName))) {
             gameTrStatus = "GAME TR 待机：正在刷新目标应用画面";
             if (ScreenService.active) ScreenService.flushGameTrFrame();
             return;
         }
         long now = SystemClock.uptimeMillis();
-        String frameImageKey = (frame == null || frame.image == null) ? "" : (frame.image.length() + ":" + frame.image.hashCode());
-        if (!gameTrPolicy.eligible(now, frame == null ? null : frame.signature, frameImageKey, true, gameTrBusy, frame == null ? "" : frame.app.key(), forced)) {
+        String frameImageKey = (frame.image == null) ? "" : (frame.image.length() + ":" + frame.image.hashCode());
+        if (!gameTrPolicy.eligible(now, frame.signature, frameImageKey, true, gameTrBusy, frame.app.key(), forced)) {
             String reason = gameTrPolicy.waitReason();
             gameTrStatus = "GAME TR：" + reason;
             if ("等待画面停稳".equals(reason)) {
@@ -571,44 +599,85 @@ public final class AiController {
         final ScreenChangePolicy.Signature sig = frame.signature;
         final String engine = gameTr.engine();
         final String prevTr = gameTrPolicy.lastTranslation();
-        final String prevOcr = gameTrPolicy.lastOcrText();
+        final String pkg = frame.app.packageName;
+        gameTrRequestPackage = pkg;
+        final long version = PhoneControlService.foregroundIdentityVersion();
+        final GameTrSession session = gameTrSession;
         gameTrPolicy.attempted(now, interval);
         gameTrStatus = "GAME TR 正在识别英文…";
         gameTrExecutor.execute(() -> {
             String translated = "";
-            boolean ok = false;
-            String errMsg = "";
+            String error = "";
+            boolean waiting = false;
+            boolean accepted = false;
+            String english = "";
             try {
-                if (GameTrSettings.ENGINE_OCR.equals(engine)) {
-                    String english = GameTrOcr.extractEnglish(imageBase64);
-                    if (english.isEmpty() || (!forced && GameTrPolicy.isDuplicateText(english, prevOcr))) {
-                        ok = true;
-                    } else {
-                        String endpoint = api.endpoint(), model = api.model(), key = api.key();
-                        JSONObject req = GameTrPolicy.ocrTextRequest(model, english, forced ? "" : prevTr);
-                        if ("doubao".equals(AiProvider.identify(endpoint))) AiThinking.apply(req, endpoint, "disabled");
-                        String raw = gameTrClient.send(endpoint, key, req);
-                        translated = GameTrPolicy.cleanTranslation(raw);
-                        gameTrPolicy.rememberOcr(english);
-                        ok = true;
+                session.select(pkg);
+                boolean smart = GameTrSettings.ENGINE_SMART.equals(engine);
+                boolean vision = GameTrSettings.ENGINE_VISION.equals(engine);
+                boolean probe = forced || session.canProbe(now);
+                String image = imageBase64;
+                if (!vision) {
+                    GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, probe);
+                    english = scan.text;
+                    if (smart && (english.isEmpty() || scan.uncertain) && gameTrApi(true) != null) {
+                        vision = forced || (english.isEmpty() ? probe : !session.unchanged(english));
+                        if (scan.crop != null && !forced) image = scan.crop;
                     }
-                } else {
-                    String endpoint = api.endpoint(), model = api.model(), key = api.key();
-                    JSONObject req = GameTrPolicy.visionRequest(model, imageBase64, forced ? "" : prevTr);
-                    if ("doubao".equals(AiProvider.identify(endpoint))) AiThinking.apply(req, endpoint, "disabled");
-                    String raw = gameTrClient.send(endpoint, key, req);
-                    translated = GameTrPolicy.cleanTranslation(raw);
-                    ok = true;
+                    waiting = session.waitForText(english, now, forced);
+                }
+                if (!waiting && gameTrStillCurrent(ticket, pkg, version)) {
+                    String cached = forced ? null : session.cached(english);
+                    if (!forced && session.unchanged(english)) {
+                        translated = "";
+                    } else if (cached != null) {
+                        translated = cached;
+                    } else if (vision || !english.isEmpty()) {
+                        AiSettings selected = vision ? gameTrApi(true) : api;
+                        if (selected == null) throw new IllegalStateException("请配置支持图片的接口");
+                        String endpoint = selected.endpoint(), model = selected.model();
+                        JSONObject req = vision
+                            ? GameTrPolicy.visionRequest(model, image, forced ? "" : prevTr)
+                            : GameTrPolicy.ocrTextRequest(model, english, forced ? "" : prevTr);
+                        if ("doubao".equals(AiProvider.identify(endpoint))) AiThinking.apply(req, endpoint, "disabled");
+                        translated = GameTrPolicy.cleanTranslation(gameTrClient.send(endpoint, selected.key(), req));
+                        if (smart && vision) session.probed(now);
+                    }
+                    accepted = true;
                 }
             } catch (Exception ex) {
-                errMsg = ex.getMessage() == null ? "翻译请求失败" : ex.getMessage();
+                error = ex.getMessage() == null ? "翻译请求失败" : ex.getMessage();
             }
+            boolean checked;
+            try {
+                checked = gameTrStillCurrent(ticket, pkg, version);
+            } catch (RuntimeException unavailable) {
+                checked = false;
+            }
+            final boolean currentGame = checked;
+            if (accepted && currentGame) session.remember(english, translated);
             final String finalTranslated = translated;
-            final boolean finalOk = ok;
-            final String finalErr = errMsg;
+            final boolean defer = waiting;
+            final String finalErr = error;
+            final boolean finalOk = error.isEmpty();
             main.post(() -> {
                 if (!gameTrActive || ticket != gameTrGeneration) return;
                 gameTrBusy = false;
+                if (!currentGame || version != PhoneControlService.foregroundIdentityVersion() || defer) {
+                    if (defer && currentGame) {
+                        gameTrPolicy.deferUntil(SystemClock.uptimeMillis() + 420L);
+                        gameTrStatus = "GAME TR：等待字幕显示完整";
+                    } else {
+                        gameTrPolicy.reset();
+                        gameTrStatus = "GAME TR：应用切换，等待新画面";
+                    }
+                    gameTrScreenshotFrame = null;
+                    gameTrScreenshotPolicy.reschedule();
+                    if (ScreenService.active) ScreenService.flushGameTrFrame();
+                    main.removeCallbacks(gameTrWake);
+                    main.postDelayed(gameTrWake, defer ? 450L : 250L);
+                    return;
+                }
                 gameTrPolicy.completed(SystemClock.uptimeMillis(), sig, frameImageKey, interval, finalOk);
                 if (ScreenService.active) ScreenService.flushGameTrFrame();
                 if (!finalOk) {
@@ -619,11 +688,8 @@ public final class AiController {
                     gameTrStatus = "GAME TR：未检测到新英文，保持静默";
                     return;
                 }
-                if (gameTrEnforceWhitelist() && !forced && !gameTrPackageAllowed(gameTrForeground(true))) {
-                    gameTrStatus = "GAME TR 待机：已切出选定应用，取消本次弹窗";
-                    return;
-                }
                 gameTrPolicy.rememberTranslation(finalTranslated);
+                gameTrReplyVersion = version;
                 latestGameTrReply = finalTranslated;
                 latestGameTrAt = System.currentTimeMillis();
                 gameTrStatus = "GAME TR 已翻译，等待下一句英文";
@@ -686,6 +752,24 @@ public final class AiController {
     }
     public void foregroundReadCompleted(){main.post(()->{
         gameQuiet.wake();
+        if (gameTrActive) {
+            ForegroundContext.Info app = PhoneControlService.peekForeground(context);
+            if (app.verified() && !app.packageName.equals(gameTrRequestPackage)) {
+                gameTrRequestPackage = app.packageName;
+                gameTrGeneration++;
+                gameTrBusy = false;
+                gameTrForcePending = false;
+                gameTrClient.cancel();
+                gameTrPolicy.reset();
+                gameTrScreenshotPolicy.reset();
+                gameTrScreenshotFrame = null;
+                lastGameTrFg = app;
+                lastGameTrFgAt = SystemClock.uptimeMillis();
+                if (ScreenService.active) ScreenService.flushGameTrFrame();
+                main.removeCallbacks(gameTrWake);
+                main.postDelayed(gameTrWake, 250L);
+            }
+        }
         if(autoWatch.enabled()){main.removeCallbacks(autoWatchTick);main.postDelayed(autoWatchTick,50);}
         if(together){main.removeCallbacks(togetherForegroundWake);main.postDelayed(togetherForegroundWake,50);}
     });}
@@ -767,6 +851,7 @@ public final class AiController {
     }
     @SuppressWarnings("deprecation")
     boolean postProactiveNotification(String categoryKey, String categoryOrTitle, String body, boolean ignoreSwitch) {
+        if (gameTrActive) return false;
         if ((!ignoreSwitch && !settings.proactiveNotifyAllowed(categoryKey)) || body == null || body.trim().isEmpty()) return false;
         try {
             android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);

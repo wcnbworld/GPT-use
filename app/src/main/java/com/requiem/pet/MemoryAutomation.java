@@ -190,6 +190,7 @@ final class MemoryAutomation {
         return false;
     }
     private void deliver(){
+        if (AiController.translatingGame()) return;
         AutomationState state=read();long now=System.currentTimeMillis();
         JSONArray notices=state.notices(now,PetRepository.get(context).quiet());
         if(notices.length()==0)return;

@@ -136,7 +136,7 @@ public final class DepartureService extends Service implements LocationListener 
         if(!pending.isEmpty()){
             AiController ai=AiController.get(DepartureService.this);PetRepository pet=PetRepository.get(DepartureService.this);
             boolean unlocked=getSystemService(PowerManager.class).isInteractive()&&!getSystemService(KeyguardManager.class).isKeyguardLocked();
-            DepartureDeliveryPolicy.State state=DepartureDeliveryPolicy.evaluate(true,pendingAt,lastGood,elapsed,lastDistance,lastAccuracy,radius,unlocked,pet.overlayActive,pet.quiet(),ai.gameQuietActive(),ai.busy(),VoiceCaptureActivity.isActive());
+            DepartureDeliveryPolicy.State state=DepartureDeliveryPolicy.evaluate(true,pendingAt,lastGood,elapsed,lastDistance,lastAccuracy,radius,unlocked,pet.overlayActive,pet.quiet(),ai.gameQuietActive()||ai.gameTrActive(),ai.busy(),VoiceCaptureActivity.isActive());
             deliveryStatus=DepartureDeliveryPolicy.text(state);
             if(state==DepartureDeliveryPolicy.State.EXPIRED)pending="";
             else if(state==DepartureDeliveryPolicy.State.READY){

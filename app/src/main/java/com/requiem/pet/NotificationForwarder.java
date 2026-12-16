@@ -54,7 +54,7 @@ final class NotificationForwarder {
         if(config.getBoolean("enabled")&&authorized(c))try{NotificationListenerService.requestRebind(new ComponentName(c,PetNotificationService.class));}catch(RuntimeException ignored){}
     }
     static void receive(Context c,String key,String pkg,String title,String body){
-        if(AiController.get(c).gameQuietActive()){status="游戏免打扰中，跳过普通通知转告";return;}
+        if((AiController.translatingGame() || AiController.get(c).gameQuietActive())){status="游戏免打扰中，跳过普通通知转告";return;}
         Context appContext=c.getApplicationContext();
         String rawTitle=NotificationPolicy.cap(title,120),rawBody=NotificationPolicy.cap(body,2000);
         boolean sensitive=NotificationPolicy.sensitive(rawTitle,rawBody);
@@ -72,7 +72,7 @@ final class NotificationForwarder {
         while(!pending.isEmpty()&&SystemClock.elapsedRealtime()-pending.peekFirst().at>120000){pending.removeFirst();status="已跳过较早的通知";}
         if(pending.isEmpty())return;
         PetRepository pet=PetRepository.get(c);AiController ai=AiController.get(c);
-        if(ai.gameQuietActive()){pending.clear();status="游戏免打扰中，跳过普通通知转告";return;}
+        if(ai.gameTrActive() || ai.gameQuietActive()){pending.clear();status="游戏免打扰中，跳过普通通知转告";return;}
         if(!pet.overlayActive||pet.quiet()||ai.busy()||VoiceCaptureActivity.isActive()){status=!pet.overlayActive?"请开启悬浮桌宠，通知暂候转告":pet.quiet()?"安静模式，通知暂候转告":"等待当前对话结束后转告通知";schedule(c,1000);return;}
         Notice n=pending.removeFirst();if(!accepts(c,n.pkg,0,Notification.VISIBILITY_PUBLIC)){schedule(c,0);return;}
         if(n.direct||!prefs(c).getBoolean("model",true)||!ai.settings.ready()){deliver(c,n.original(),revision);schedule(c,5000);return;}
@@ -88,7 +88,7 @@ final class NotificationForwarder {
         if(!started){processing=false;pending.addFirst(n);schedule(c,1000);}
     }
     private static void deliver(Context c,String text,int ticket){
-        if(ticket!=revision||!prefs(c).getBoolean("enabled",false)||!authorized(c)||!unlocked(c)||AiController.get(c).gameQuietActive())return;
+        if(ticket!=revision||!prefs(c).getBoolean("enabled",false)||!authorized(c)||!unlocked(c)||(AiController.translatingGame() || AiController.get(c).gameQuietActive()))return;
         synchronized(latest){latest.addLast(text);while(latest.size()>5)latest.removeFirst();latestAt=SystemClock.elapsedRealtime();}
         status="已通过角色气泡转告通知";PetService.notificationNotice(text);
     }

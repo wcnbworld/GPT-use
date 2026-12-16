@@ -6,6 +6,7 @@ import java.util.*;
 
 /** Persistent settings for GAME TR (full-screen game English auto-translation mode). */
 final class GameTrSettings {
+    static final String ENGINE_SMART = "smart";
     static final String ENGINE_VISION = "vision";
     static final String ENGINE_OCR = "ocr";
     private final SharedPreferences prefs;
@@ -17,10 +18,11 @@ final class GameTrSettings {
     }
 
     boolean enabled() { return prefs.getBoolean("enabled", false); }
-    String engine() {
-        String value = prefs.getString("engine", ENGINE_VISION);
-        return ENGINE_OCR.equals(value) ? ENGINE_OCR : ENGINE_VISION;
+    private static String engineValue(String value) {
+        if (ENGINE_OCR.equals(value) || ENGINE_VISION.equals(value)) return value;
+        return ENGINE_SMART;
     }
+    String engine() { return engineValue(prefs.getString("engine", ENGINE_SMART)); }
     int intervalSeconds() { return Math.max(1, Math.min(30, prefs.getInt("intervalSeconds", 2))); }
     int leaveSeconds() { return Math.max(1, Math.min(600, prefs.getInt("leaveSeconds", 15))); }
     boolean endSharing() { return prefs.getBoolean("endSharingOnExit", false); }
@@ -45,7 +47,7 @@ final class GameTrSettings {
 
     void configure(JSONObject value) throws Exception {
         boolean enabled = value.optBoolean("enabled", false);
-        String engine = ENGINE_OCR.equals(value.optString("engine")) ? ENGINE_OCR : ENGINE_VISION;
+        String engine = engineValue(value.optString("engine", engine()));
         int interval = value.optInt("intervalSeconds", 2);
         if (interval < 1 || interval > 30) throw new IllegalArgumentException("检测间隔需要 1–30 秒");
         int leave = value.optInt("leaveSeconds", 15);
