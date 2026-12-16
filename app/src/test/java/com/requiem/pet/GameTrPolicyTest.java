@@ -45,6 +45,7 @@ public class GameTrPolicyTest {
 
     @Test public void eligibleRetriggersWhenSameBoxTextChangesOrShrinks() {
         int[] colors = new int[ScreenChangePolicy.COLUMNS * ScreenChangePolicy.ROWS];
+        java.util.Arrays.fill(colors, 0x00808080);
         ScreenChangePolicy.Signature sig = new ScreenChangePolicy.Signature(1080, 2400, colors);
         GameTrPolicy policy = new GameTrPolicy();
         assertFalse(policy.eligible(1000L, sig, "img:1", true, false, "game", false));
