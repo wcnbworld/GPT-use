@@ -310,6 +310,7 @@ window.renderAI = function (snapshot) {
   aiState = nativeMode ? snapshot : demoAI;
   if(window.renderNews)window.renderNews(aiState.news);
   if(window.renderAutoWatch)window.renderAutoWatch(aiState.autoWatch,state?.phoneControl?.apps);
+  if(window.renderGameTr)window.renderGameTr(aiState.gameTr,state?.phoneControl?.apps);
   if(window.renderAmbient)window.renderAmbient(state?.gameQuiet||aiState.gameQuiet,state?.batteryReminders,state?.phoneControl);
   const config = aiState.config;
   renderMemories(currentMemory());

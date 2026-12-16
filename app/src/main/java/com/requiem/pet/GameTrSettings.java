@@ -1,0 +1,75 @@
+package com.requiem.pet;
+
+import android.content.*;
+import org.json.*;
+import java.util.*;
+
+/** Persistent settings for GAME TR (full-screen game English auto-translation mode). */
+final class GameTrSettings {
+    static final String ENGINE_VISION = "vision";
+    static final String ENGINE_OCR = "ocr";
+    private final SharedPreferences prefs;
+    private final String own;
+
+    GameTrSettings(Context context) {
+        prefs = context.getSharedPreferences("game-tr-settings", Context.MODE_PRIVATE);
+        own = context.getPackageName();
+    }
+
+    boolean enabled() { return prefs.getBoolean("enabled", false); }
+    String engine() {
+        String value = prefs.getString("engine", ENGINE_VISION);
+        return ENGINE_OCR.equals(value) ? ENGINE_OCR : ENGINE_VISION;
+    }
+    int intervalSeconds() { return Math.max(1, Math.min(30, prefs.getInt("intervalSeconds", 2))); }
+    int leaveSeconds() { return Math.max(1, Math.min(600, prefs.getInt("leaveSeconds", 15))); }
+    boolean endSharing() { return prefs.getBoolean("endSharingOnExit", false); }
+    Set<String> packages() { return new HashSet<>(prefs.getStringSet("packages", Collections.emptySet())); }
+
+    JSONObject snapshot(String status, boolean active, boolean automatic, boolean captureReady, boolean screenShared, boolean screenshotReady) {
+        return JsonData.object(
+            "enabled", enabled(),
+            "active", active,
+            "automaticSession", automatic,
+            "engine", engine(),
+            "intervalSeconds", intervalSeconds(),
+            "leaveSeconds", leaveSeconds(),
+            "endSharingOnExit", endSharing(),
+            "packages", new JSONArray(packages()),
+            "status", status,
+            "captureReady", captureReady,
+            "screenShared", screenShared,
+            "screenshotReady", screenshotReady
+        );
+    }
+
+    void configure(JSONObject value) throws Exception {
+        boolean enabled = value.optBoolean("enabled", false);
+        String engine = ENGINE_OCR.equals(value.optString("engine")) ? ENGINE_OCR : ENGINE_VISION;
+        int interval = value.optInt("intervalSeconds", 2);
+        if (interval < 1 || interval > 30) throw new IllegalArgumentException("检测间隔需要 1–30 秒");
+        int leave = value.optInt("leaveSeconds", 15);
+        if (leave < 1 || leave > 600) throw new IllegalArgumentException("离开后停止时间需要 1–600 秒");
+        JSONArray apps = value.optJSONArray("packages");
+        if (apps == null) apps = new JSONArray();
+        if (apps.length() > 50) throw new IllegalArgumentException("最多选择 50 个应用");
+        Set<String> selected = new HashSet<>();
+        for (int i = 0; i < apps.length(); i++) {
+            String pkg = apps.getString(i);
+            if (!ForegroundContext.valid(pkg) || pkg.equals(own)) throw new IllegalArgumentException("应用选择无效");
+            selected.add(pkg);
+        }
+        if (enabled && selected.isEmpty()) throw new IllegalArgumentException("开启自动触发时请至少选择一个应用");
+        boolean endSharing = value.has("endSharingOnExit") ? value.optBoolean("endSharingOnExit") : endSharing();
+        if (!prefs.edit()
+            .putBoolean("enabled", enabled)
+            .putString("engine", engine)
+            .putInt("intervalSeconds", interval)
+            .putInt("leaveSeconds", leave)
+            .putBoolean("endSharingOnExit", endSharing)
+            .putStringSet("packages", selected)
+            .commit()) {
+            throw new IllegalArgumentException("GAME TR 设置保存失败");
+        }
+    }
+}

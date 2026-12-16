@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 298
-        versionName '0.2.296-recent-memory-story-proactive'
+        versionCode 299
+        versionName '0.2.297-game-tr-mode'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

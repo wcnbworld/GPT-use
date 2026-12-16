@@ -289,7 +289,7 @@ public final class PetService extends Service {
     private boolean bubbleAdded;
     private String bubbleSoundOwner="";
     private long bubbleTapSequence=-1;
-    private long seenReply;
+    private long seenReply, seenGameTr;
     private boolean bubbleIsAutomaticNews;
     private PetGestures gestures;
     private FloatingChatWindow chatWindow;
@@ -652,6 +652,13 @@ public final class PetService extends Service {
             if(!ai.gameQuietActive()&&unlocked && !docked && !moving && !gestures.active() && !chatWindow.isShowing() && !repository.focusRunning() && "idle".equals(repository.action()) && idleNow>=nextIdleAction) {
                 nextIdleAction=idleNow+15000;repository.trigger("idle",0);
             }
+            if (!togetherMenu && ai.latestGameTrAt() > seenGameTr) {
+                seenGameTr = ai.latestGameTrAt();
+                final String trText = ai.latestGameTrReply();
+                if (unlocked && !repository.quiet() && !chatWindow.isShowing() && trText != null && !trText.trim().isEmpty()) {
+                    showAutomaticBubble(trText, false, false, true, false, shown -> {});
+                }
+            }
             if (!togetherMenu && ai.latestAt() > seenReply) {
                 seenReply = ai.latestAt();
                 final long replyStamp = seenReply;
@@ -715,7 +722,7 @@ public final class PetService extends Service {
         org.json.JSONObject status = ai.proactiveStatus();
         String text = overlayWaiting?"悬浮暂不可用，等待系统恢复；可点收起桌宠停止等待":"主动聊天：" + status.optString("message");
         if (!overlayWaiting&&!status.optString("lastResult").isEmpty()) text += "。" + status.optString("lastResult");
-        if(ai.togetherActive())text="一起看（"+(ai.watchScreenshot()?"定时截屏":"屏幕共享")+"）正在运行；三连击角色可停止";
+        if(ai.gameTrActive())text="GAME TR 英文翻译模式运行中；没英文自动静默"; else if(ai.togetherActive())text="一起看（"+(ai.watchScreenshot()?"定时截屏":"屏幕共享")+"）正在运行；三连击角色可停止";
         String fingerprint=repository.petName()+"|"+text;
         if (!fingerprint.equals(notificationText)) { notificationText = fingerprint; notifications.notify(7, companionNotification(text)); }
     }
@@ -1035,6 +1042,20 @@ public final class PetService extends Service {
             try{startActivity(new Intent(this,TogetherWatchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(RuntimeException failure){showBubble("一起看入口未能打开，请在软件内开启","",-1,true);}
         });
+        boolean trActive=ai.gameTrActive();
+        bubble.addAction(trActive?"停止 GAME TR":"开启 GAME TR",()->{
+            removeBubble();
+            if(trActive){ai.stopGameTr();showBubble("GAME TR 已停止","",-1,true);return;}
+            String err=ai.startGameTr();
+            showBubble(err.isEmpty()?"GAME TR 已开启，检测到英文自动翻译":err,"",-1,true);
+        });
+        if(trActive){
+            bubble.addAction("立即翻译当前画面",()->{
+                removeBubble();
+                String err=ai.gameTrForceNow();
+                if(!err.isEmpty())showBubble(err,"",-1,true);
+            });
+        }
         bubble.setContentDescription("一起看菜单，点击按钮"+(active?"停止":"开启")+"；点击说明关闭菜单。");
         positionBubble();
     }
