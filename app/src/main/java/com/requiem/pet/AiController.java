@@ -452,7 +452,7 @@ public final class AiController {
         if (gameTrActive) { if (!automatic) automaticGameTr = false; return ""; }
         boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
         if (localOpus) {
-            if (!gameTrOpus.ready()) return "请先在 GAME TR 设置中下载 OPUS-MT INT8 离线模型（约 113 MB）";
+            if (!gameTrOpus.ready()) return "请先在 GAME TR 设置中下载 ML Kit 离线翻译包（约 30 MB）";
         } else if (gameTrApi(false) == null) {
             return "请先配置 AI 接口并保存 API Key";
         }
@@ -567,7 +567,7 @@ public final class AiController {
             if (!AutoWatchPolicy.target(app, gameTr.packages())) return;
             if (gameTrAutoPolicy.suppressed(app)) return;
             if (gameTrActive) return;
-            if (!ready) { gameTrStatus = localOpus ? "请先下载 OPUS-MT INT8 离线模型以自动开启 GAME TR" : "请先配置 AI 接口以自动开启 GAME TR"; return; }
+            if (!ready) { gameTrStatus = localOpus ? "请先下载 ML Kit 离线翻译包以自动开启 GAME TR" : "请先配置 AI 接口以自动开启 GAME TR"; return; }
             if (!ScreenService.active) {
                 if (gameTrAutoPolicy.mayRequestPermission(app)) {
                     gameTrAutoPolicy.permissionRequested(app);
@@ -635,7 +635,7 @@ public final class AiController {
         boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
         AiSettings api = localOpus ? null : gameTrApi(false);
         if (localOpus) {
-            if (!gameTrOpus.ready()) { gameTrStatus = "GAME TR 暂停：未下载 OPUS-MT INT8 离线模型"; return; }
+            if (!gameTrOpus.ready()) { gameTrStatus = "GAME TR 暂停：未下载 ML Kit 离线翻译包"; return; }
         } else if (api == null) { gameTrStatus = "GAME TR 暂停：接口未配置"; return; }
         if (!ScreenService.active && (!gameTrFallback || !OneShotScreenCapture.available())) { gameTrStatus = "GAME TR 暂停：等待屏幕读取权限"; return; }
         if (gameTrBusy) return;
@@ -699,7 +699,7 @@ public final class AiController {
             long retryAt=0;
             session.checks++;
             try {
-                session.select(pkg.isEmpty() ? "" : engine+"|latin|"+pkg);
+                session.select(pkg.isEmpty() ? "" : engine+(localOpus?"|mlkit|":"|latin|")+pkg);
                 if(smart && session.store==null) session.store=new GameTrStore(context.getNoBackupFilesDir());
                 session.scene.observe(sig);
                 boolean vision = false;

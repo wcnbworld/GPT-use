@@ -16,7 +16,7 @@ final class GameTrSettings {
         own = context.getPackageName();
     }
 
-    String onlineMode() { return GameTrPolicy.onlineMode(prefs.getString("onlineMode","smart")); }
+    String onlineMode() { return GameTrPolicy.onlineMode(prefs.getString("onlineMode","text")); }
     boolean showSource() { return prefs.getBoolean("showSource",false); }
     boolean enabled() { return prefs.getBoolean("enabled", false); }
     private static String engineValue(String value) {

@@ -27,15 +27,15 @@ window.renderGameTr=(value,apps)=>{
  $('game-tr-now').disabled=!nativeMode||!v.active;
  $('game-tr-authorize').disabled=v.active || v.screenShared || !v.screenshotReady;
  $('game-tr-authorize').textContent=v.screenShared?'屏幕共享已开启':'改用无障碍截屏';
- if($('game-tr-opus-status'))$('game-tr-opus-status').textContent=nativeMode?(v.opusStatus||'未下载 OPUS-MT INT8 离线模型（约 113 MB）'):'离线模型仅支持安卓安装版';
- if($('game-tr-opus-download')){$('game-tr-opus-download').hidden=v.opusReady===true;$('game-tr-opus-download').disabled=!nativeMode||v.opusDownloading===true;$('game-tr-opus-download').textContent=v.opusDownloading?'正在下载 OPUS-MT INT8…':'下载 OPUS-MT INT8（约 113 MB）';}
+ if($('game-tr-opus-status'))$('game-tr-opus-status').textContent=nativeMode?(v.opusStatus||'未下载 ML Kit 离线翻译包（约 30 MB）'):'离线翻译包仅支持安卓安装版';
+ if($('game-tr-opus-download')){$('game-tr-opus-download').hidden=v.opusReady===true;$('game-tr-opus-download').disabled=!nativeMode||v.opusDownloading===true;$('game-tr-opus-download').textContent=v.opusDownloading?'正在下载 ML Kit 离线包…':'下载 ML Kit 离线包（约 30 MB）';}
  if($('game-tr-opus-remove')){$('game-tr-opus-remove').hidden=v.opusReady!==true;$('game-tr-opus-remove').disabled=!nativeMode||v.opusDownloading===true;}
  const options=JSON.stringify(apps||[]),signature=JSON.stringify([v.enabled,v.engine,v.onlineMode,v.showSource,v.intervalSeconds,v.leaveSeconds,v.endSharingOnExit===true,[...(v.packages||[])].sort()]);
  let changed=false;
  if(signature!==gameTrSignature){
   $('game-tr-enabled').checked=v.enabled===true;
   $('game-tr-engine').value=v.engine==='opus'?'opus':'smart';
-  $('game-tr-online').value=v.onlineMode||'smart';
+  $('game-tr-online').value=v.onlineMode||'text';
   $('game-tr-online-label').hidden=v.engine==='opus';
   $('game-tr-source').checked=v.showSource===true;
   $('game-tr-interval').value=String(v.intervalSeconds||2);
@@ -96,13 +96,13 @@ $('game-tr-authorize').addEventListener('click',()=>{
 if($('game-tr-opus-download'))$('game-tr-opus-download').addEventListener('click',()=>{
  if(!nativeMode||typeof Native.gameTrOpusDownload!=='function'){showToast('请在安卓安装版下载离线模型');return;}
  const err=Native.gameTrOpusDownload();
- if(err)showToast(err);else showToast('已开始后台下载 OPUS-MT INT8 离线模型…');
+ if(err)showToast(err);else showToast('已开始后台下载 ML Kit 离线翻译包（约 30 MB）…');
  refresh();
 });
 if($('game-tr-opus-remove'))$('game-tr-opus-remove').addEventListener('click',()=>{
  if(!nativeMode||typeof Native.gameTrOpusRemove!=='function')return;
  const err=Native.gameTrOpusRemove();
- showToast(err||'已卸载 OPUS-MT INT8 离线模型');
+ showToast(err||'已卸载 ML Kit 离线翻译包');
  refresh();
 });
 renderGameTr(aiState.gameTr,state?.phoneControl?.apps);
