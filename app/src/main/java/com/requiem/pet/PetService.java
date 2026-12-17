@@ -1094,7 +1094,7 @@ public final class PetService extends Service {
             removeBubble();
             if(trActive){ai.stopGameTr();showBubble("GAME TR 已停止","",-1,true);return;}
             String err=ai.startGameTr();
-            showBubble(err.isEmpty()?"GAME TR 已开启，检测到英文自动翻译":err,"",-1,true);
+            showBubble(err.isEmpty()?(ai.gameTrActive()?"GAME TR 已开启，检测到英文自动翻译":"请在系统窗口选择共享的游戏画面"):err,"",-1,true);
         });
         if(trActive){
             bubble.addAction("立即翻译当前画面",()->{

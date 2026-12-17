@@ -106,7 +106,7 @@ public final class ScreenService extends Service {
     static void endAfterQuickCapture(){ScreenService service=current;if(service==null)return;service.main.post(()->{
         if(current!=service||!service.running||!active)return;
         service.main.removeCallbacks(service.closeQuickCapture);
-        if(service.ai.togetherActive()){service.quickExpiry.cancel();return;}
+        if(service.ai.togetherActive()||service.ai.gameTrActive()){service.quickExpiry.cancel();return;}
         service.quickExpiry.arm(service.quickOwner,SystemClock.uptimeMillis());
         service.main.postDelayed(service.closeQuickCapture,QuickCaptureExpiry.DELAY_MS);modeChanged();
     });}
@@ -125,19 +125,36 @@ public final class ScreenService extends Service {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         manager.createNotificationChannel(new NotificationChannel("screen", "画面共享状态", NotificationManager.IMPORTANCE_LOW));
     }
-    static void flushGameTrFrame() {
+    private volatile boolean gameVisible=true;
+    private volatile boolean gameOwned;
+    static boolean gameContentVisible() {
+        ScreenService service=current;
+        return service==null || !service.gameOwned || service.gameVisible;
+    }
+    private int startingGame;
+    static void endGameShare(Context context) {
+        ScreenService service=current;
+        if(service!=null) service.main.post(()->{
+            if(current==service && service.gameOwned && !service.ai.gameTrActive() && !service.ai.togetherActive())
+                endAfterAutomaticWatch(context);
+        });
+    }
+    static void flushGameTrFrame() { processGameFrame(true); }
+    static void processLatestGameFrame() { processGameFrame(false); }
+    private static void processGameFrame(boolean reset) {
         ScreenService service = current;
         if (service == null || !active || !unlocked) return;
         Handler cap = service.capture;
         if (cap == null) return;
-        cap.removeCallbacks(service.processPending);
-        service.processingScheduled = false;
         cap.post(() -> {
-            service.lastGameTrGrid = null;
+            if(current!=service || !service.ai.gameTrActive()) return;
+            cap.removeCallbacks(service.processPending);
+            service.processingScheduled=false;
+            if(reset) service.lastGameTrGrid = null;
             service.processPending.run();
         });
     }
-    static void modeChanged(){ScreenService service=current;if(service!=null)service.main.post(()->{if(current==service&&service.running&&active)try{if(service.ai.togetherActive()){service.quickExpiry.cancel();service.main.removeCallbacks(service.closeQuickCapture);}service.getSystemService(NotificationManager.class).notify(9,service.captureNotification());}catch(RuntimeException ignored){}});}
+    static void modeChanged(){ScreenService service=current;if(service!=null)service.main.post(()->{if(current==service&&service.running&&active)try{if(service.ai.togetherActive()||service.ai.gameTrActive()){service.quickExpiry.cancel();service.main.removeCallbacks(service.closeQuickCapture);}service.getSystemService(NotificationManager.class).notify(9,service.captureNotification());}catch(RuntimeException ignored){}});}
     static void endAfterAutomaticWatch(Context context){active=false;clearFrames();status="自动一起看已结束，屏幕共享已停止";ScreenService service=current;if(service!=null)service.stopSelf();else context.stopService(new Intent(context,ScreenService.class));}
     private Notification captureNotification(){
         boolean gamePaused=ai.gameQuietActive()&&ai.gameQuietBlocksWatch();
@@ -145,7 +162,7 @@ public final class ScreenService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class).putExtra("openChat", true), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stopTogether=PendingIntent.getService(this,3,new Intent(this,ScreenService.class).setAction(STOP_TOGETHER),PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, "screen").setSmallIcon(R.drawable.ic_pet)
-            .setContentTitle(gamePaused?"桌宠 · 游戏免打扰，共享保留":ai.togetherActive()?"桌宠 · 一起看运行中":quickExpiry.armed()?"桌宠 · 单次取图完成":"桌宠 · 一起看未运行，屏幕共享保留").setContentText(gamePaused?"自动画面处理已暂停，手动附图仍可使用":ai.togetherActive()?"正在按设置评价共享画面，可随时停止":quickExpiry.armed()?"约3秒后结束共享，当前截图继续用于本次点评":"仅保留屏幕共享会话；停止共享后，下次需要重新授权")
+            .setContentTitle(ai.gameTrActive()?"桌宠 · GAME TR 运行中":gamePaused?"桌宠 · 游戏免打扰，共享保留":ai.togetherActive()?"桌宠 · 一起看运行中":quickExpiry.armed()?"桌宠 · 单次取图完成":"桌宠 · 一起看未运行，屏幕共享保留").setContentText(ai.gameTrActive()?"正在识别游戏字幕，停止共享将结束翻译":gamePaused?"自动画面处理已暂停，手动附图仍可使用":ai.togetherActive()?"正在按设置评价共享画面，可随时停止":quickExpiry.armed()?"约3秒后结束共享，当前截图继续用于本次点评":"仅保留屏幕共享会话；停止共享后，下次需要重新授权")
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open);
         if(ai.togetherActive())builder.addAction(new Notification.Action.Builder(null,"停止一起看",stopTogether).build());
         return builder.addAction(new Notification.Action.Builder(null,"停止共享",stop).build()).build();
@@ -162,6 +179,10 @@ public final class ScreenService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if(intent!=null&&STOP_TOGETHER.equals(intent.getAction())){ai.stopTogether();return START_NOT_STICKY;}
         if (intent == null || STOP.equals(intent.getAction())) { ensureForegroundBeforeStop(); stopSelf(); return START_NOT_STICKY; }
+        int token=intent.getIntExtra("gameTrToken",0);
+        if(projection!=null && token!=0){ai.beginSharedGame(token,intent.getStringExtra("gameTrPackage"));return START_NOT_STICKY;}
+        startingGame=token;
+        if(token!=0 && !ai.pendingGameShare(token)){ensureForegroundBeforeStop();stopSelf();return START_NOT_STICKY;}
         if (projection != null) {if(intent.getBooleanExtra("together",false))ai.startTogether();return START_NOT_STICKY;}
         Intent result = Build.VERSION.SDK_INT >= 33 ? intent.getParcelableExtra("permission", Intent.class) : intent.getParcelableExtra("permission");
         if (result == null) { ensureForegroundBeforeStop(); stopSelf(); return START_NOT_STICKY; }
@@ -183,6 +204,14 @@ public final class ScreenService extends Service {
                 @Override public void onStop() {
                     if (!running) return;
                     active = false; clearFrames(); status = "系统已停止共享，请重新授权"; stopSelf();
+                }
+                @Override public void onCapturedContentVisibilityChanged(boolean visible) {
+                    if(!running || !gameOwned) return;
+                    gameVisible=visible;
+                    if(!visible) {
+                        clearFrames();
+                        capture.post(ScreenService.this::releaseRaw);
+                    } else flushGameTrFrame();
                 }
                 @Override public void onCapturedContentResize(int width, int height) { queueResize(width, height); }
             }, main);
@@ -210,6 +239,11 @@ public final class ScreenService extends Service {
             togetherOwned=intent.getBooleanExtra("together",false);
             if(togetherOwned){
                 String error=ai.startTogether();if(!error.isEmpty()){android.widget.Toast.makeText(this,error,android.widget.Toast.LENGTH_LONG).show();stopSelf();}
+            }
+            if(token!=0) {
+                gameOwned=true;
+                startingGame=0;
+                if(!ai.beginSharedGame(token,intent.getStringExtra("gameTrPackage"))){stopSelf();return START_NOT_STICKY;}
             }
             main.post(pulse);
         } catch (RuntimeException failure) { status = "画面共享启动失败，请重新授权"; stopSelf(); }
@@ -261,7 +295,7 @@ public final class ScreenService extends Service {
         try {
             Image image = source.acquireLatestImage();
             if (image == null) return;
-            if (!running || !active || !unlocked || OutsideCameraActivity.isActive()) { image.close(); releaseRaw(); return; }
+            if (!running || !active || !unlocked || !gameVisible || OutsideCameraActivity.isActive()) { image.close(); releaseRaw(); return; }
             if (latestRaw != null) latestRaw.close();
             latestRaw = image; rawSession = currentSession();
             if(ai.gameQuietActive()&&ai.gameQuietBlocksWatch()&&!ai.gameTrActive()){
@@ -382,6 +416,8 @@ public final class ScreenService extends Service {
     }
     @Override public void onDestroy() {
         main.removeCallbacks(closeQuickCapture);quickExpiry.cancel();
+        if(startingGame!=0) ai.cancelGameShare(startingGame);
+        if(running) ai.gameShareEnded();
         running = false; active = false; if(!ai.watchScreenshot())ai.stopTogether();clearFrames();
         if (current == this) current = null;
         if (capture != null) capture.post(this::releaseCaptureResources);

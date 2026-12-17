@@ -23,10 +23,10 @@ window.renderGameTr=(value,apps)=>{
  if($("game-tr-stats")) $("game-tr-stats").textContent="GAME TR · 本次运行\n"+(value?.stats||"尚未启动");
  const v=value||{enabled:false,active:false,engine:'smart',intervalSeconds:2,leaveSeconds:15,packages:[],endSharingOnExit:false};
  $('game-tr-status').textContent=nativeMode?(v.status||'GAME TR 未开启'):'GAME TR 需要安卓安装版';
- $('game-tr-toggle').textContent=v.active?'停止 GAME TR':'开启 GAME TR';
+ $('game-tr-toggle').textContent=v.active?'停止 GAME TR':'共享画面并翻译';
  $('game-tr-now').disabled=!nativeMode||!v.active;
- $('game-tr-authorize').disabled=v.captureReady===true;
- $('game-tr-authorize').textContent=v.screenShared?'屏幕共享已开启':v.screenshotReady?'无障碍截屏已就绪':'开启屏幕读取授权';
+ $('game-tr-authorize').disabled=v.active || v.screenShared || !v.screenshotReady;
+ $('game-tr-authorize').textContent=v.screenShared?'屏幕共享已开启':'改用无障碍截屏';
  if($('game-tr-opus-status'))$('game-tr-opus-status').textContent=nativeMode?(v.opusStatus||'未下载 OPUS-MT INT8 离线模型（约 113 MB）'):'离线模型仅支持安卓安装版';
  if($('game-tr-opus-download')){$('game-tr-opus-download').hidden=v.opusReady===true;$('game-tr-opus-download').disabled=!nativeMode||v.opusDownloading===true;$('game-tr-opus-download').textContent=v.opusDownloading?'正在下载 OPUS-MT INT8…':'下载 OPUS-MT INT8（约 113 MB）';}
  if($('game-tr-opus-remove')){$('game-tr-opus-remove').hidden=v.opusReady!==true;$('game-tr-opus-remove').disabled=!nativeMode||v.opusDownloading===true;}
@@ -78,7 +78,11 @@ $('game-tr-form').addEventListener('submit',event=>{
  $('game-tr-save-status').textContent=receipt;showToast(receipt);
 });
 $('game-tr-authorize').addEventListener('click',()=>{
- if(nativeMode&&typeof Native.screenShare==='function')Native.screenShare(true);
+ if(nativeMode&&typeof Native.gameTrScreenshot==='function'){
+  const error=Native.gameTrScreenshot();
+  if(error)showToast(error);
+  refresh();
+ }
  else showToast('请在安卓安装版授权屏幕读取');
 });
 if($('game-tr-opus-download'))$('game-tr-opus-download').addEventListener('click',()=>{

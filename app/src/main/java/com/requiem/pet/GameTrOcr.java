@@ -196,7 +196,7 @@ final class GameTrOcr {
                 if (!retry.text.isEmpty() && (scan.text.isEmpty() || !retry.uncertain
                         && retry.text.length() >= scan.text.length() * .8)) scan = retry;
             }
-            if (smart && (scan.text.isEmpty() ? allowProbe : scan.uncertain) && !scan.bounds.isEmpty()) {
+            if (!offline && smart && (scan.text.isEmpty() ? allowProbe : scan.uncertain) && !scan.bounds.isEmpty()) {
                 Rect area = new Rect(scan.bounds);
                 area.inset(-32, -24);
                 if (area.intersect(0, 0, target.getWidth(), target.getHeight())
@@ -204,7 +204,13 @@ final class GameTrOcr {
                     Bitmap region = Bitmap.createBitmap(target, area.left, area.top, area.width(), area.height());
                     try {
                         java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-                        if (region.compress(Bitmap.CompressFormat.JPEG, 88, output)) {
+                        int edge=Math.max(region.getWidth(),region.getHeight());
+                        float ratio=Math.min(1f,Math.max(1f/scale,960f/edge));
+                        Bitmap upload=ratio==1f?region:Bitmap.createScaledBitmap(region,Math.max(1,Math.round(region.getWidth()*ratio)),Math.max(1,Math.round(region.getHeight()*ratio)),true);
+                        boolean encoded;
+                        try { encoded=upload.compress(Bitmap.CompressFormat.JPEG,78,output); }
+                        finally { if(upload!=region) upload.recycle(); }
+                        if (encoded) {
                             scan.crop = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
                         }
                     } finally {

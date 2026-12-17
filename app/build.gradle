@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 311
-        versionName '0.2.309-game-tr-opus-opt'
+        versionCode 312
+        versionName '0.2.310-game-tr-share'
     }
     packaging { jniLibs { useLegacyPackaging = true; pickFirsts += ['**/libonnxruntime.so'] } }
     compileOptions {

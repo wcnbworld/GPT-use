@@ -235,6 +235,15 @@ final class GameTrOfflineText {
      * Returns true when two OCR strings differ only by trivial flicker/noise
      * (e.g., 1 character mismatch on a short line, or >=90% similarity on longer sentences).
      */
+    // Only accept known OCR confusions. Preserve quantities, signs and word boundaries.
+    static boolean safeMatch(String a,String b) {
+        if(a.equals(b)) return true;
+        if(a.length()<6 || b.length()<6) return false;
+        String x=fixOcrNoise(a).replaceAll("[.!?]+$","").replace('I','l');
+        String y=fixOcrNoise(b).replaceAll("[.!?]+$","").replace('I','l');
+        return x.equalsIgnoreCase(y);
+    }
+
     static boolean isNearDuplicate(String a, String b) {
         String na = normalize(a), nb = normalize(b);
         if (na.isEmpty() || nb.isEmpty()) return false;

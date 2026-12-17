@@ -375,7 +375,7 @@ public final class AiController {
         if (settings.ready() && (!needVision || settings.vision())) return settings;
         return null;
     }
-    String gameTrStats() { return gameTrSession.stats(); }
+    String gameTrStats() { return (gameTrActive ? (ScreenService.active ? "屏幕共享" : "无障碍截屏")+" · " : "")+gameTrSession.stats(); }
     long gameTrDelay() { return gameTrSession.delay; }
     String downloadGameTrOpus(Runnable onUpdate) {
         return gameTrOpus.startDownload(onUpdate);
@@ -402,8 +402,8 @@ public final class AiController {
             if (!gameTr.enabled() && automaticGameTr) stopGameTrInternal();
             else if (gameTrActive && !oldEngine.equals(gameTr.engine())) {
                 boolean auto = automaticGameTr;
-                stopGameTrInternal();
-                startGameTr(auto);
+                stopGameTrInternal(false);
+                startGameTr(auto,gameTrFallback);
             }
             main.removeCallbacks(gameTrAutoTick);
             if (gameTr.enabled()) main.post(gameTrAutoTick);
@@ -414,7 +414,41 @@ public final class AiController {
         gameTrAutoPolicy.reset();
         return startGameTr(false);
     }
-    private String startGameTr(boolean automatic) {
+    private volatile boolean gameTrFallback;
+    private volatile int pendingShare;
+    private int shareSerial;
+
+    private synchronized void requestGameShare(String pkg) {
+        if(pendingShare!=0) return;
+        int token=++shareSerial;
+        pendingShare=token;
+        gameTrStatus="等待屏幕共享授权";
+        ScreenShareActivity.launchForGameTr(context,pkg,token);
+        main.postDelayed(()->cancelGameShare(token),90000);
+    }
+    synchronized boolean pendingGameShare(int token) { return token!=0 && token==pendingShare; }
+    synchronized void cancelGameShare(int token) {
+        if(!pendingGameShare(token)) return;
+        pendingShare=0;
+        gameTrStatus="共享未开启，可重新授权或选择无障碍截屏";
+    }
+    synchronized boolean beginSharedGame(int token,String pkg) {
+        if(!pendingGameShare(token)) return false;
+        pendingShare=0;
+        boolean auto=pkg!=null && !pkg.isEmpty();
+        if(auto && (!gameTr.enabled() || !gameTr.packages().contains(pkg))) return false;
+        String error=startGameTr(auto,false);
+        if(!error.isEmpty()) gameTrStatus=error;
+        return gameTrActive;
+    }
+    public String startScreenshotGame() {
+        if(!OneShotScreenCapture.available()) return "无障碍截屏不可用";
+        gameTrAutoPolicy.reset();
+        pendingShare=0;
+        return startGameTr(false,true);
+    }
+    private String startGameTr(boolean automatic) { return startGameTr(automatic,false); }
+    private String startGameTr(boolean automatic,boolean fallback) {
         if (gameTrActive) { if (!automatic) automaticGameTr = false; return ""; }
         boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
         if (localOpus) {
@@ -422,12 +456,12 @@ public final class AiController {
         } else if (gameTrApi(false) == null) {
             return "请先配置 AI 接口并保存 API Key";
         }
-        if (!gameTrCaptureReady()) {
-            ScreenShareActivity.launchForGameTr(context, "");
-            gameTrStatus = "等待开启屏幕共享授权…";
+        if (!ScreenService.active && !fallback) {
+            requestGameShare("");
             return "";
         }
         if (together) stopTogetherInternal();
+        gameTrFallback=fallback && !ScreenService.active;
         automaticGameTr = automatic;
         gameTrSession = new GameTrSession();
         gameTrActive = true;
@@ -465,16 +499,17 @@ public final class AiController {
         main.removeCallbacks(gameTrWake);
         main.post(gameTrWake);
     }
-    public void onGameTrScreenReady(boolean automatic) {
-        main.postDelayed(() -> {
-            if (!gameTrActive && ScreenService.active) startGameTr(automatic);
-        }, 450L);
+    void gameShareEnded() {
+        if(gameTrActive && !gameTrFallback) stopGameTr();
     }
     public void stopGameTr() {
         gameTrAutoPolicy.manualStop(PhoneControlService.foreground(context));
         stopGameTrInternal();
     }
-    private void stopGameTrInternal() {
+    private void stopGameTrInternal() { stopGameTrInternal(true); }
+    private void stopGameTrInternal(boolean release) {
+        pendingShare=0;
+        boolean close=release && gameTrActive && !gameTrFallback && (!automaticGameTr || gameTr.endSharing());
         boolean wasActive = gameTrActive;
         gameTrActive = false;
         latestGameTrReply = "";
@@ -493,6 +528,7 @@ public final class AiController {
         gameTrOpus.closeSessions();
         gameTrStatus = "GAME TR 已停止";
         if (wasActive) ScreenService.modeChanged();
+        if(close) ScreenService.endGameShare(context);
     }
     public String gameTrForceNow() {
         if (!gameTrActive) {
@@ -521,7 +557,6 @@ public final class AiController {
                 SystemClock.elapsedRealtime(), gameTr.leaveSeconds());
             if (action == AutoWatchPolicy.Action.STOP) {
                 stopGameTrInternal();
-                if (!OneShotScreenCapture.available() && gameTr.endSharing()) ScreenService.endAfterAutomaticWatch(context);
                 gameTrStatus = "已离开目标应用，GAME TR 已自动停止";
                 return;
             }
@@ -533,10 +568,10 @@ public final class AiController {
             if (gameTrAutoPolicy.suppressed(app)) return;
             if (gameTrActive) return;
             if (!ready) { gameTrStatus = localOpus ? "请先下载 OPUS-MT INT8 离线模型以自动开启 GAME TR" : "请先配置 AI 接口以自动开启 GAME TR"; return; }
-            if (!gameTrCaptureReady()) {
+            if (!ScreenService.active) {
                 if (gameTrAutoPolicy.mayRequestPermission(app)) {
                     gameTrAutoPolicy.permissionRequested(app);
-                    ScreenShareActivity.launchForGameTr(context, app.packageName);
+                    requestGameShare(app.packageName);
                     gameTrStatus = "检测到目标游戏，等待屏幕共享授权";
                 }
                 return;
@@ -545,8 +580,8 @@ public final class AiController {
         }
     };
     private void sampleGameTr(boolean allowed) {
-        if (ScreenService.active) return;
-        int interval = Math.max(2, gameTr.intervalSeconds());
+        if (ScreenService.active || !gameTrFallback) return;
+        int interval = gameTr.intervalSeconds();
         int token = gameTrScreenshotPolicy.begin(SystemClock.uptimeMillis(), interval, allowed && !gameTrBusy);
         if (token < 0) return;
         final int session = gameTrGeneration;
@@ -584,7 +619,7 @@ public final class AiController {
     }
 
     private boolean gameTrStillCurrent(int ticket, String pkg, long version) {
-        if (!gameTrActive || ticket != gameTrGeneration || version != PhoneControlService.foregroundIdentityVersion()) return false;
+        if (!gameTrActive || !ScreenService.gameContentVisible() || ticket != gameTrGeneration || version != PhoneControlService.foregroundIdentityVersion()) return false;
         if (context.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
                 || !context.getSystemService(PowerManager.class).isInteractive()) return false;
         ForegroundContext.Info current = PhoneControlService.foreground(context);
@@ -596,13 +631,13 @@ public final class AiController {
     }
 
     private void gameTrPulse(boolean screenOn) {
-        if (!gameTrActive || !screenOn || cloudAuthUi || OutsideCameraActivity.isActive() || chatOpen || pet.quiet()) return;
+        if (!gameTrActive || !ScreenService.gameContentVisible() || !screenOn || cloudAuthUi || OutsideCameraActivity.isActive() || chatOpen || pet.quiet()) return;
         boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
         AiSettings api = localOpus ? null : gameTrApi(false);
         if (localOpus) {
             if (!gameTrOpus.ready()) { gameTrStatus = "GAME TR 暂停：未下载 OPUS-MT INT8 离线模型"; return; }
         } else if (api == null) { gameTrStatus = "GAME TR 暂停：接口未配置"; return; }
-        if (!gameTrCaptureReady()) { gameTrStatus = "GAME TR 暂停：等待屏幕读取权限"; return; }
+        if (!ScreenService.active && (!gameTrFallback || !OneShotScreenCapture.available())) { gameTrStatus = "GAME TR 暂停：等待屏幕读取权限"; return; }
         if (gameTrBusy) return;
         boolean forced = gameTrForcePending;
         boolean enforceWhitelist = gameTrEnforceWhitelist();
@@ -612,7 +647,7 @@ public final class AiController {
             gameTrStatus = "GAME TR 待机：当前不在选定应用内";
             return;
         }
-        if (!ScreenService.active) sampleGameTr(true);
+        if (!ScreenService.active && gameTrFallback) sampleGameTr(true);
         ScreenService.Frame frame = ScreenService.active
             ? ScreenService.sharedFrame(false)
             : (gameTrScreenshotPolicy.fresh(SystemClock.uptimeMillis(), Math.max(2, gameTr.intervalSeconds() + 2)) ? gameTrScreenshotFrame : null);
@@ -664,18 +699,21 @@ public final class AiController {
             long retryAt=0;
             session.checks++;
             try {
-                session.select(pkg);
+                session.select(pkg.isEmpty() ? "" : engine+"|"+pkg);
                 if(smart && session.store==null) session.store=new GameTrStore(context.getNoBackupFilesDir());
                 boolean vision = false;
                 boolean probe = forced || session.canProbe(now);
                 String image = imageBase64;
                 if (!vision) {
+                    long scanStarted=SystemClock.uptimeMillis();
                     GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, localOpus, probe,session,now,forced,context.getResources().getDisplayMetrics());
+                    session.ocrMs+=SystemClock.uptimeMillis()-scanStarted;
+                    session.samples++;
                     if(scan==null) {
                         session.duplicates++;
                         session.pace(false,true,false);
                     } else {
-                        english = scan.text;
+                        english = GameTrOfflineText.fixOcrNoise(scan.text);
                         if (!localOpus && smart && (english.isEmpty() || scan.uncertain) && gameTrApi(true) != null) {
                             vision = forced || (english.isEmpty() ? probe : !session.unchanged(english));
                             if (scan.crop != null && !forced) image = scan.crop;
@@ -686,10 +724,14 @@ public final class AiController {
                 }
                 if (!waiting && gameTrStillCurrent(ticket, pkg, version)) {
                     part = smart && !vision && !forced ? session.delta(english) : english;
-                    String cached = forced ? null : (localOpus ? session.cachedOrNear(part) : session.cached(part));
-                    if (!forced && ((localOpus ? session.unchangedOrNear(english) : session.unchanged(english)) || !english.isEmpty() && part.isEmpty())) {
+                    String uiHit=GameTrOfflineText.lookupUiTerm(part);
+                    String cached=forced ? null : session.cachedOrNear(part);
+                    if (!forced && (session.unchangedOrNear(english) || !english.isEmpty() && part.isEmpty())) {
                         session.duplicates++;
                         translated = "";
+                    } else if (uiHit!=null && (localOpus || !forced)) {
+                        session.hits++;
+                        translated=uiHit;
                     } else if (cached != null) {
                         session.hits++;
                         translated = cached;
@@ -698,19 +740,13 @@ public final class AiController {
                         retryAt=session.nextModel;
                         session.regions.reset();
                     } else if (localOpus && !part.isEmpty()) {
-                        String uiHit = GameTrOfflineText.lookupUiTerm(GameTrOfflineText.fixOcrNoise(part));
-                        if (uiHit != null) {
-                            session.hits++;
-                            translated = uiHit;
-                        } else {
-                            long start = SystemClock.uptimeMillis();
-                            session.localCalls++;
-                            try {
-                                translated = GameTrPolicy.cleanTranslation(gameTrOpus.translate(part, () -> opusTicket != gameTrOpusTicket.get()));
-                            } finally {
-                                session.responses++;
-                                session.latency += SystemClock.uptimeMillis() - start;
-                            }
+                        long start = SystemClock.uptimeMillis();
+                        session.localCalls++;
+                        try {
+                            translated = GameTrPolicy.cleanTranslation(gameTrOpus.translate(part, () -> opusTicket != gameTrOpusTicket.get()));
+                        } finally {
+                            session.responses++;
+                            session.latency += SystemClock.uptimeMillis() - start;
                         }
                     } else if (vision || !part.isEmpty()) {
                         AiSettings selected = vision ? gameTrApi(true) : api;
@@ -721,7 +757,7 @@ public final class AiController {
                             : GameTrPolicy.ocrTextRequest(model, part, forced ? "" : prevTr);
                         if ("doubao".equals(AiProvider.identify(endpoint))) AiThinking.apply(req, endpoint, "disabled");
                         long start=SystemClock.uptimeMillis();
-                        session.nextModel=start+1000L*Math.max(1,interval);
+                        session.nextModel=start+(!vision && interval==2 && GameTrSession.complete(part) ? 750L : 1000L*Math.max(1,interval));
                         if(vision) session.visionCalls++; else session.textCalls++;
                         try {
                             translated = GameTrPolicy.cleanTranslation(gameTrClient.send(endpoint, selected.key(), req));
@@ -771,7 +807,7 @@ public final class AiController {
                     return;
                 }
                 gameTrPolicy.completed(SystemClock.uptimeMillis(), sig, frameImageKey, interval, finalOk);
-                if (ScreenService.active) ScreenService.flushGameTrFrame();
+                if (ScreenService.active) ScreenService.processLatestGameFrame();
                 if (!finalOk && smart) {
                     main.removeCallbacks(gameTrWake);
                     main.postDelayed(gameTrWake,gameTrPolicy.waitMs(SystemClock.uptimeMillis())+30);

@@ -67,4 +67,22 @@ public class GameTrSessionTest {
         for(int i=0;i<3;i++) s.pace(false,true,false);
         assertEquals(2000,s.delay);
     }
+
+    @Test public void fastPathSkipsSecondReadForCompleteSubtitles() {
+        GameTrSession s=new GameTrSession();
+        assertFalse(s.waitForText("Where are you?",0,false));
+        assertFalse(s.waitForText("Start",1,false));
+        assertFalse(s.waitForText("Time to leave.",2,false));
+        assertTrue(s.waitForText("I want to...",3,false));
+        assertTrue(s.waitForText("I want to meet Dr.",300,false));
+        assertFalse(s.waitForText("I want to meet Dr. Smith",910,false));
+    }
+
+    @Test public void doNotReuseChangedQuantitiesOrInstructions() {
+        assertTrue(GameTrOfflineText.safeMatch("Inventory","lnventory"));
+        assertFalse(GameTrOfflineText.safeMatch("Level 10","Level 11"));
+        assertFalse(GameTrOfflineText.safeMatch("Buy 100","Buy 1000"));
+        assertFalse(GameTrOfflineText.safeMatch("You can go","You can't go"));
+        assertFalse(GameTrOfflineText.safeMatch("Attack +15%","Attack -15%"));
+    }
 }

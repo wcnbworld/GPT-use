@@ -25,7 +25,7 @@ final class GameTrSettings {
     String engine() { return engineValue(prefs.getString("engine", ENGINE_SMART)); }
     int intervalSeconds() { return Math.max(1, Math.min(30, prefs.getInt("intervalSeconds", 2))); }
     int leaveSeconds() { return Math.max(1, Math.min(600, prefs.getInt("leaveSeconds", 15))); }
-    boolean endSharing() { return prefs.getBoolean("endSharingOnExit", false); }
+    boolean endSharing() { return prefs.getBoolean("endSharingOnExit", true); }
     Set<String> packages() { return new HashSet<>(prefs.getStringSet("packages", Collections.emptySet())); }
 
     JSONObject snapshot(String status, boolean active, boolean automatic, boolean captureReady, boolean screenShared, boolean screenshotReady) {
