@@ -732,7 +732,7 @@ public final class AiController {
                     if(!part.equals(english)) vision=false;
                     String uiHit=GameTrOfflineText.lookupUiTerm(part);
                     String cached=forced ? null : session.cachedOrNear(part);
-                    if(!localOpus && !forced && cached==null && uiHit==null) cached=session.knownRows(part);
+                    if(!forced && cached==null && uiHit==null) cached=session.knownRows(part);
                     boolean duplicate=!forced && (session.unchangedOrNear(english) || session.scene.repeated(english)
                         || !english.isEmpty() && (part.isEmpty() || session.scene.repeated(part)));
                     if (duplicate) {

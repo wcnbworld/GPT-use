@@ -146,7 +146,8 @@ final class GameTrOpusNmt {
 
     synchronized String translate(String english, BooleanSupplier cancelled) throws Exception {
         if (english == null || english.trim().isEmpty()) return "";
-        String merged = GameTrOfflineText.fixOcrNoise(GameTrTextLayout.mergePlainText(english));
+        // Preserve bounding-box line breaks from GameTrTextLayout.mergeBlocks instead of re-merging separate menu items.
+        String merged = GameTrOfflineText.fixOcrNoise(english.replace("\r\n", "\n").replace('\r', '\n'));
         String instantAll = GameTrOfflineText.lookupUiTerm(merged);
         if (instantAll != null) return instantAll;
         if (cancelled != null && cancelled.getAsBoolean()) return "";

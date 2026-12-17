@@ -1,22 +1,33 @@
 package com.requiem.pet;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Pure-Java helpers for GAME TR offline mode: UI dictionary, safe OCR error correction, and fuzzy dedup. */
+/** Pure-Java helpers for GAME TR offline mode: UI dictionary, pixel-font OCR repair, and fuzzy dedup. */
 final class GameTrOfflineText {
     private static final Map<String, String> UI_DICT;
     private static final Map<String, String> RN_TO_M_WORDS;
     private static final Pattern WORD_TOKEN = Pattern.compile("[A-Za-z0-9|']+");
+    private static final Pattern ALPHA_RUN = Pattern.compile("[A-Za-z]+");
     private static final Pattern INTERNAL_ZERO = Pattern.compile("(?<=[A-Za-z])0+(?=[A-Za-z])");
     private static final Pattern PIPE_BEFORE_LETTER = Pattern.compile("(?<=\\s|^)\\|(?=[a-z])");
     private static final Pattern PIPE_INTERNAL = Pattern.compile("(?<=[A-Za-z])\\|(?=[A-Za-z])");
     private static final Pattern CONTRACTION_L = Pattern.compile("(?<=\\s|^)l('(m|ll|ve|d))\\b");
     private static final Pattern TRAILING_PUNCT = Pattern.compile("[.:!?]+$");
+    private static volatile Set<String> cachedEnWords;
 
     static {
         Map<String, String> ui = new HashMap<>();
@@ -25,6 +36,9 @@ final class GameTrOfflineText {
         ui.put("new game", "新游戏");
         ui.put("load game", "读取存档");
         ui.put("save game", "保存游戏");
+        ui.put("save & quit", "保存并退出");
+        ui.put("return to title", "返回标题");
+        ui.put("back to game", "返回游戏");
         ui.put("options", "选项");
         ui.put("settings", "设置");
         ui.put("exit", "退出");
@@ -32,6 +46,8 @@ final class GameTrOfflineText {
         ui.put("ok", "确定");
         ui.put("okay", "好的");
         ui.put("cancel", "取消");
+        ui.put("nevermind", "算了");
+        ui.put("never mind", "算了");
         ui.put("back", "返回");
         ui.put("yes", "是");
         ui.put("no", "否");
@@ -57,9 +73,11 @@ final class GameTrOfflineText {
         ui.put("menu", "菜单");
         ui.put("main menu", "主菜单");
         ui.put("inventory", "背包");
+        ui.put("journal", "日志");
         ui.put("items", "道具");
         ui.put("item", "道具");
         ui.put("equip", "装备");
+        ui.put("unequip", "卸下");
         ui.put("equipment", "装备");
         ui.put("skills", "技能");
         ui.put("skill", "技能");
@@ -76,11 +94,17 @@ final class GameTrOfflineText {
         ui.put("upgrade", "升级");
         ui.put("talk", "对话");
         ui.put("use", "使用");
+        ui.put("examine", "检查");
+        ui.put("inspect", "查看");
+        ui.put("interact", "互动");
+        ui.put("discard", "丢弃");
         ui.put("drop", "丢弃");
         ui.put("delete", "删除");
         ui.put("remove", "移除");
         ui.put("take", "拾取");
         ui.put("pick", "拾取");
+        ui.put("rest", "休息");
+        ui.put("sleep", "睡觉");
         ui.put("fight", "战斗");
         ui.put("attack", "攻击");
         ui.put("defend", "防御");
@@ -103,6 +127,11 @@ final class GameTrOfflineText {
         ui.put("defeat", "失败");
         ui.put("press any key", "按任意键");
         ui.put("press start", "按开始键");
+        // Common RPG/mood/dialogue choice labels
+        ui.put("uplifting", "令人振奋");
+        ui.put("encouraging", "鼓舞人心");
+        ui.put("hopeful", "充满希望");
+        ui.put("comforting", "令人安慰");
         // Common RPG/game stats & key labels
         ui.put("hp", "生命值");
         ui.put("mp", "魔法值");
@@ -169,10 +198,149 @@ final class GameTrOfflineText {
         rnm.put("he1p", "help");
         rnm.put("c1ose", "close");
         rnm.put("ex1t", "exit");
+        // Common pixel-font H<->W confusions (also handled generically by dictionary lookup)
+        rnm.put("horries", "worries");
+        rnm.put("hhat", "what");
+        rnm.put("hhere", "where");
+        rnm.put("hhen", "when");
+        rnm.put("horld", "world");
+        rnm.put("hith", "with");
         RN_TO_M_WORDS = Collections.unmodifiableMap(rnm);
     }
 
     private GameTrOfflineText() {}
+
+    /** Lazily loads the bundled ~19.5k common English & RPG word list from classpath resources. */
+    private static Set<String> enWords() {
+        Set<String> existing = cachedEnWords;
+        if (existing != null) return existing;
+        synchronized (GameTrOfflineText.class) {
+            if (cachedEnWords != null) return cachedEnWords;
+            Set<String> loaded = new HashSet<>(24576);
+            try (InputStream in = GameTrOfflineText.class.getResourceAsStream("/gametr_en_words.txt")) {
+                if (in != null) {
+                    try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = br.readLine()) != null) {
+                            String w = line.trim();
+                            if (!w.isEmpty()) loaded.add(w);
+                        }
+                    }
+                }
+            } catch (Exception ignored) { }
+            cachedEnWords = Collections.unmodifiableSet(loaded);
+            return cachedEnWords;
+        }
+    }
+
+    private static boolean isKnownWord(String token, Set<String> words) {
+        if (token == null || token.isEmpty()) return false;
+        String lower = token.toLowerCase(Locale.ROOT);
+        if (lower.equals("a") || lower.equals("i")) return true;
+        return words.contains(lower);
+    }
+
+    private static boolean hasMidWordUpper(String token) {
+        if (token == null || token.length() < 2) return false;
+        boolean hasLower = false;
+        boolean midUpper = false;
+        for (int i = 0; i < token.length(); i++) {
+            char c = token.charAt(i);
+            if (c >= 'a' && c <= 'z') {
+                hasLower = true;
+            } else if (c >= 'A' && c <= 'Z') {
+                if (i > 0 && hasLower) midUpper = true;
+            }
+        }
+        return hasLower && midUpper;
+    }
+
+    private static boolean isAllUpperLetters(String s) {
+        boolean hasLetter = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 'a' && c <= 'z') return false;
+            if (c >= 'A' && c <= 'Z') hasLetter = true;
+        }
+        return hasLetter;
+    }
+
+    private static String applyCasing(String original, String replacementLower) {
+        if (replacementLower == null || replacementLower.isEmpty()) return original;
+        if (isAllUpperLetters(original)) {
+            return replacementLower.toUpperCase(Locale.ROOT);
+        }
+        if (original.length() > 0 && original.charAt(0) >= 'A' && original.charAt(0) <= 'Z') {
+            return Character.toUpperCase(replacementLower.charAt(0)) + replacementLower.substring(1);
+        }
+        return replacementLower;
+    }
+
+    /**
+     * Returns true when OCR output shows typical wide-tracked pixel-font artifacts
+     * (mid-word uppercase glitches, stray 1-2 char fragments, or unknown words like HORRIES),
+     * signaling that a horizontally squeezed nearest-neighbor OCR retry is worthwhile.
+     */
+    static boolean needsPixelRetry(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        Set<String> words = enWords();
+        if (words.isEmpty()) return false;
+        Matcher m = ALPHA_RUN.matcher(text);
+        int totalWords = 0;
+        int unknownWords = 0;
+        int strayShort = 0;
+        int consecutiveShort = 0;
+        while (m.find()) {
+            String tok = m.group();
+            totalWords++;
+            if (hasMidWordUpper(tok)) return true;
+            String lower = tok.toLowerCase(Locale.ROOT);
+            if (tok.length() <= 2) {
+                boolean upperKey = tok.length() == 1 && tok.charAt(0) >= 'A' && tok.charAt(0) <= 'Z';
+                boolean strayLowerSingle = tok.length() == 1 && tok.charAt(0) >= 'a' && tok.charAt(0) <= 'z' && !tok.equals("a");
+                if (strayLowerSingle) return true;
+                if (!upperKey && !lower.equals("a") && !lower.equals("i") && !words.contains(lower)) {
+                    strayShort++;
+                }
+                consecutiveShort++;
+                if (consecutiveShort >= 3) return true;
+            } else {
+                consecutiveShort = 0;
+                if (tok.length() >= 4 && !words.contains(lower)) {
+                    unknownWords++;
+                }
+            }
+        }
+        if (strayShort >= 1) return true;
+        return totalWords > 0 && unknownWords > 0 && (unknownWords * 3 >= totalWords || unknownWords >= 2);
+    }
+
+    /**
+     * Scores OCR text readability using the bundled English dictionary so GameTrOcr can
+     * objectively pick the cleaner pass between normal and horizontally squeezed pixel OCR.
+     */
+    static int readabilityScore(String text) {
+        if (text == null || text.trim().isEmpty()) return -1000;
+        Set<String> words = enWords();
+        Matcher m = ALPHA_RUN.matcher(text);
+        int score = 0;
+        while (m.find()) {
+            String tok = m.group();
+            String lower = tok.toLowerCase(Locale.ROOT);
+            if (hasMidWordUpper(tok)) score -= 4;
+            if (tok.length() == 1) {
+                if (tok.equals("a") || tok.equals("A") || tok.equals("I")) score += 1;
+                else score -= 3;
+            } else if (words.contains(lower)) {
+                score += tok.length() >= 3 ? 4 : 1;
+            } else if (tok.length() >= 4) {
+                score -= 5;
+            } else {
+                score -= 2;
+            }
+        }
+        return score;
+    }
 
     /**
      * Returns an instant Chinese translation if the entire text (single word or every line of a menu)
@@ -199,10 +367,26 @@ final class GameTrOfflineText {
     /** Lightweight, conservative OCR confusion correction that preserves numbers, acronyms, and real words. */
     static String fixOcrNoise(String text) {
         if (text == null || text.isEmpty()) return "";
-        String fixed = CONTRACTION_L.matcher(text).replaceAll("I$1");
+        String[] lines = text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
+        StringBuilder result = new StringBuilder(text.length());
+        Set<String> words = enWords();
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) result.append('\n');
+            result.append(fixOcrLine(lines[i], words));
+        }
+        return result.toString();
+    }
+
+    private static String fixOcrLine(String line, Set<String> words) {
+        if (line == null || line.isEmpty()) return "";
+        String fixed = CONTRACTION_L.matcher(line).replaceAll("I$1");
         fixed = PIPE_BEFORE_LETTER.matcher(fixed).replaceAll("I");
         fixed = PIPE_INTERNAL.matcher(fixed).replaceAll("l");
         fixed = replaceRun(INTERNAL_ZERO, fixed, 'o');
+
+        if (!words.isEmpty()) {
+            fixed = rejoinFragments(fixed, words);
+        }
 
         Matcher m = WORD_TOKEN.matcher(fixed);
         StringBuffer sb = new StringBuffer(fixed.length());
@@ -211,11 +395,11 @@ final class GameTrOfflineText {
             String lower = token.toLowerCase(Locale.ROOT);
             String replacement = RN_TO_M_WORDS.get(lower);
             if (replacement != null) {
-                if (token.equals(token.toUpperCase(Locale.ROOT))) {
-                    replacement = replacement.toUpperCase(Locale.ROOT);
-                } else if (Character.isUpperCase(token.charAt(0))) {
-                    replacement = Character.toUpperCase(replacement.charAt(0)) + replacement.substring(1);
-                }
+                replacement = applyCasing(token, replacement);
+            } else if (!words.isEmpty()) {
+                replacement = repairTokenWithDict(token, lower, words);
+            }
+            if (replacement != null) {
                 m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
             } else {
                 m.appendReplacement(sb, Matcher.quoteReplacement(token));
@@ -225,16 +409,159 @@ final class GameTrOfflineText {
         return sb.toString();
     }
 
+    /** Rejoins wide-tracked pixel-font word fragments (e.g. "upL i fting" -> "uplifting", "EncO ur aging" -> "Encouraging"). */
+    private static String rejoinFragments(String line, Set<String> words) {
+        List<String> parts = new ArrayList<>();
+        List<Boolean> isAlpha = new ArrayList<>();
+        Matcher m = ALPHA_RUN.matcher(line);
+        int last = 0;
+        while (m.find()) {
+            if (m.start() > last) {
+                parts.add(line.substring(last, m.start()));
+                isAlpha.add(Boolean.FALSE);
+            }
+            parts.add(m.group());
+            isAlpha.add(Boolean.TRUE);
+            last = m.end();
+        }
+        if (last < line.length()) {
+            parts.add(line.substring(last));
+            isAlpha.add(Boolean.FALSE);
+        }
+        if (parts.size() < 3) return line;
+
+        StringBuilder out = new StringBuilder(line.length());
+        int n = parts.size();
+        int i = 0;
+        while (i < n) {
+            if (!isAlpha.get(i)) {
+                out.append(parts.get(i++));
+                continue;
+            }
+            boolean merged = false;
+            for (int span = 4; span >= 2; span--) {
+                int endIdx = i + (span - 1) * 2;
+                if (endIdx >= n) continue;
+                boolean contiguous = true;
+                for (int k = 0; k < span; k++) {
+                    if (!isAlpha.get(i + k * 2)) { contiguous = false; break; }
+                    if (k < span - 1 && !parts.get(i + k * 2 + 1).equals(" ")) { contiguous = false; break; }
+                }
+                if (!contiguous) continue;
+
+                StringBuilder joined = new StringBuilder();
+                boolean hasSuspicious = false;
+                boolean allKnownClean = true;
+                boolean allUpper = true;
+                for (int k = 0; k < span; k++) {
+                    String tok = parts.get(i + k * 2);
+                    joined.append(tok.toLowerCase(Locale.ROOT));
+                    boolean midCap = hasMidWordUpper(tok);
+                    boolean known = isKnownWord(tok, words);
+                    boolean straySingle = tok.length() == 1 && !tok.equals("a") && !tok.equals("A") && !tok.equals("I");
+                    if (midCap || !known || straySingle) {
+                        hasSuspicious = true;
+                        allKnownClean = false;
+                    }
+                    if (!isAllUpperLetters(tok)) allUpper = false;
+                }
+                if (!hasSuspicious || allKnownClean) continue;
+                String candidate = joined.toString();
+                if (candidate.length() < 4 || !words.contains(candidate)) continue;
+
+                String firstTok = parts.get(i);
+                String formatted;
+                if (allUpper) {
+                    formatted = candidate.toUpperCase(Locale.ROOT);
+                } else if (firstTok.charAt(0) >= 'A' && firstTok.charAt(0) <= 'Z') {
+                    formatted = Character.toUpperCase(candidate.charAt(0)) + candidate.substring(1);
+                } else {
+                    formatted = candidate;
+                }
+                out.append(formatted);
+                i = endIdx + 1;
+                merged = true;
+                break;
+            }
+            if (!merged) {
+                out.append(parts.get(i++));
+            }
+        }
+        return out.toString();
+    }
+
+    /** Repairs mid-word uppercase glitches or unambiguous visual OCR confusions (H<->W, rn->m, vv->w, cl->d, digits) using EN_WORDS. */
+    private static String repairTokenWithDict(String token, String lower, Set<String> words) {
+        if (token.indexOf('\'') >= 0) return null;
+        if (words.contains(lower)) {
+            return hasMidWordUpper(token) ? applyCasing(token, lower) : null;
+        }
+        if (token.length() < 4) return null;
+        int alphaCount = 0;
+        for (int i = 0; i < token.length(); i++) {
+            char c = token.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) alphaCount++;
+        }
+        if (alphaCount < 3) return null;
+
+        Set<String> primaryHits = new LinkedHashSet<>();
+        // 1. Single-character H<->W swap (high-frequency pixel-font confusion)
+        for (int i = 0; i < lower.length(); i++) {
+            char c = lower.charAt(i);
+            if (c == 'h' || c == 'w') {
+                char alt = c == 'h' ? 'w' : 'h';
+                String cand = lower.substring(0, i) + alt + lower.substring(i + 1);
+                if (words.contains(cand)) primaryHits.add(cand);
+            }
+        }
+        // 2. Digraph pixel-font confusions: rn->m, vv->w, cl->d
+        collectDigraphHits(lower, "rn", "m", words, primaryHits);
+        collectDigraphHits(lower, "vv", "w", words, primaryHits);
+        collectDigraphHits(lower, "cl", "d", words, primaryHits);
+
+        if (primaryHits.size() == 1) {
+            return applyCasing(token, primaryHits.iterator().next());
+        }
+        if (primaryHits.size() > 1) return null;
+
+        // 3. Embedded digit confusions (only when token has >= 3 letters)
+        Set<String> digitHits = new LinkedHashSet<>();
+        for (int i = 0; i < lower.length(); i++) {
+            char c = lower.charAt(i);
+            if (c == '1') {
+                String c1 = lower.substring(0, i) + 'i' + lower.substring(i + 1);
+                String c2 = lower.substring(0, i) + 'l' + lower.substring(i + 1);
+                if (words.contains(c1)) digitHits.add(c1);
+                if (words.contains(c2)) digitHits.add(c2);
+            } else if (c == '0') {
+                String cand = lower.substring(0, i) + 'o' + lower.substring(i + 1);
+                if (words.contains(cand)) digitHits.add(cand);
+            } else if (c == '5') {
+                String cand = lower.substring(0, i) + 's' + lower.substring(i + 1);
+                if (words.contains(cand)) digitHits.add(cand);
+            }
+        }
+        if (digitHits.size() == 1) {
+            return applyCasing(token, digitHits.iterator().next());
+        }
+        return null;
+    }
+
+    private static void collectDigraphHits(String lower, String from, String to, Set<String> words, Set<String> hits) {
+        int idx = lower.indexOf(from);
+        while (idx >= 0) {
+            String cand = lower.substring(0, idx) + to + lower.substring(idx + from.length());
+            if (words.contains(cand)) hits.add(cand);
+            idx = lower.indexOf(from, idx + 1);
+        }
+    }
+
     /** Normalizes text for exact/fuzzy deduplication. */
     static String normalize(String text) {
         if (text == null) return "";
         return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "");
     }
 
-    /**
-     * Returns true when two OCR strings differ only by trivial flicker/noise
-     * (e.g., 1 character mismatch on a short line, or >=90% similarity on longer sentences).
-     */
     // Only accept known OCR confusions. Preserve quantities, signs and word boundaries.
     static boolean safeMatch(String a,String b) {
         if(a.equals(b)) return true;
@@ -256,7 +583,6 @@ final class GameTrOfflineText {
         if (maxLen - minLen > allowed) return false;
         return levenshtein(na, nb, allowed) <= allowed;
     }
-
 
     private static String replaceRun(Pattern pattern, String input, char ch) {
         Matcher m = pattern.matcher(input);

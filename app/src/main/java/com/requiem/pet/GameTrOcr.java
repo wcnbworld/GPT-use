@@ -66,6 +66,29 @@ final class GameTrOcr {
         return new Scan(Tasks.await(client().process(InputImage.fromBitmap(bitmap, 0)), 4, TimeUnit.SECONDS));
     }
 
+    // Horizontally squeeze wide-tracked pixel fonts with nearest-neighbor sampling to preserve sharp W/H strokes.
+    private static Scan pixelSqueeze(Bitmap source) throws Exception {
+        final float ratioX = 0.78f;
+        int w = source.getWidth(), h = source.getHeight();
+        int squeezedW = Math.max(1, Math.round(w * ratioX));
+        Bitmap squeezed = Bitmap.createScaledBitmap(source, squeezedW, h, false);
+        try {
+            Scan scan = read(squeezed);
+            float invX = (float) w / (float) squeezedW;
+            if (!scan.bounds.isEmpty()) {
+                scan.bounds.left = Math.max(0, Math.min(w, Math.round(scan.bounds.left * invX)));
+                scan.bounds.right = Math.max(scan.bounds.left + 1, Math.min(w, Math.round(scan.bounds.right * invX)));
+            }
+            for (Rect r : scan.lines) {
+                r.left = Math.max(0, Math.min(w, Math.round(r.left * invX)));
+                r.right = Math.max(r.left + 1, Math.min(w, Math.round(r.right * invX)));
+            }
+            return scan;
+        } finally {
+            if (squeezed != source) squeezed.recycle();
+        }
+    }
+
     // Retry only weak reads. Keep the colour source intact for artwork and highlighted options.
     private static Scan enhanced(Bitmap source) throws Exception {
         Bitmap gray = Bitmap.createBitmap(source.getWidth(), source.getHeight(), Bitmap.Config.ARGB_8888);
@@ -200,6 +223,14 @@ final class GameTrOcr {
                 Scan retry = stretched!=null ? read(target) : enhanced(target);
                 if (!retry.text.isEmpty() && (scan.text.isEmpty() || !retry.uncertain
                         && retry.text.length() >= scan.text.length() * .8)) scan = retry;
+            }
+            if (offline && !scan.text.isEmpty() && (scan.uncertain || GameTrOfflineText.needsPixelRetry(scan.text))) {
+                session.reads++;
+                Scan squeezed = pixelSqueeze(target);
+                if (!squeezed.text.isEmpty()
+                        && GameTrOfflineText.readabilityScore(squeezed.text) > GameTrOfflineText.readabilityScore(scan.text)) {
+                    scan = squeezed;
+                }
             }
             if (!offline && !"text".equals(mode) && ("quality".equals(mode) && allowProbe || scan.uncertain && !scan.text.isEmpty()) && !scan.bounds.isEmpty()) {
                 Rect area = new Rect(scan.bounds);
