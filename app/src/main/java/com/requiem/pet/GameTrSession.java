@@ -14,6 +14,8 @@ final class GameTrSession {
     private long firstSeen, nextProbe;
     private boolean pending;
     GameTrStore store;
+    final GameTrScene scene=new GameTrScene();
+    volatile int sceneSkips;
     final GameTrRegions regions = new GameTrRegions();
     volatile long delay = 400;
     volatile int checks, reads, hits, duplicates, visionCalls, textCalls, localCalls, responses;
@@ -30,7 +32,7 @@ final class GameTrSession {
     }
     String stats() {
         return "平均识别 "+(samples==0?"—":ocrMs/samples+" ms")+" · 本地检查 "+checks+" · OCR "+reads+" · 本地NMT "+localCalls+" · 视觉 "+visionCalls+" · 文本 "+textCalls+
-            "\n缓存命中 "+hits+" · 去重 "+duplicates+" · 平均请求 "+(responses==0?"—":latency/responses+" ms")+
+            "\n缓存命中 "+hits+" · 去重 "+duplicates+" · 同屏过滤 "+sceneSkips+" · 平均请求 "+(responses==0?"—":latency/responses+" ms")+
             " · Token "+(tokens==0?"未报告":tokens)+"\n"+regions.description;
     }
     void pace(boolean writing, boolean same, boolean empty) {
@@ -50,12 +52,13 @@ final class GameTrSession {
         return fresh.toString();
     }
     String regionKey(int w,int h) { return game.isEmpty() ? "" : "area:"+game+":"+Math.round(100f*w/h); }
-    boolean pending() { return pending; }
+    boolean pending() { return pending || scene.confirming(); }
 
 
     void select(String pkg) {
         if (game.equals(pkg)) return;
         game = pkg;
+        scene.clear();
         regions.reset();
         stable=0;
         lastText = "";
@@ -109,7 +112,7 @@ final class GameTrSession {
         remember(text,text,translation);
     }
     void remember(String text,String part,String translation) {
-        lastText = text;
+        if(!text.isEmpty()) lastText = text;
         if (!game.isEmpty() && !text.isEmpty() && !translation.isEmpty()) {
             String key=game+"\n"+part;
             translations.put(key, translation);

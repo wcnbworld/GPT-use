@@ -694,15 +694,16 @@ public final class AiController {
             String translated = "";
             String error = "";
             boolean waiting = false;
-            boolean accepted = false;
+            boolean accepted = false, usedVision = false;
             String english = "", part = "";
             long retryAt=0;
             session.checks++;
             try {
-                session.select(pkg.isEmpty() ? "" : engine+"|"+pkg);
+                session.select(pkg.isEmpty() ? "" : engine+"|latin|"+pkg);
                 if(smart && session.store==null) session.store=new GameTrStore(context.getNoBackupFilesDir());
+                session.scene.observe(sig);
                 boolean vision = false;
-                boolean probe = forced || session.canProbe(now);
+                boolean probe = forced || (session.canProbe(now) && session.scene.allowEmptyProbe());
                 String image = imageBase64;
                 if (!vision) {
                     long scanStarted=SystemClock.uptimeMillis();
@@ -718,7 +719,10 @@ public final class AiController {
                             vision = forced || (english.isEmpty() ? probe : !session.unchanged(english));
                             if (scan.crop != null && !forced) image = scan.crop;
                         }
-                        waiting = session.waitForText(english, now, forced);
+                        boolean repeated=!forced && (session.unchangedOrNear(english) || session.scene.repeated(english));
+                        boolean reliable=session.scene.confirmWeak(english,!forced && !repeated && scan.uncertain
+                            && GameTrOfflineText.lookupUiTerm(english)==null);
+                        waiting=session.waitForText(english,now,forced || repeated) || !reliable;
                         session.pace(waiting,session.unchanged(english),english.isEmpty());
                     }
                 }
@@ -726,7 +730,10 @@ public final class AiController {
                     part = smart && !vision && !forced ? session.delta(english) : english;
                     String uiHit=GameTrOfflineText.lookupUiTerm(part);
                     String cached=forced ? null : session.cachedOrNear(part);
-                    if (!forced && (session.unchangedOrNear(english) || !english.isEmpty() && part.isEmpty())) {
+                    boolean duplicate=!forced && (session.unchangedOrNear(english) || session.scene.repeated(english)
+                        || !english.isEmpty() && (part.isEmpty() || session.scene.repeated(part)));
+                    if (duplicate) {
+                        session.sceneSkips++;
                         session.duplicates++;
                         translated = "";
                     } else if (uiHit!=null && (localOpus || !forced)) {
@@ -767,9 +774,9 @@ public final class AiController {
                             JSONObject usage=gameTrClient.usage();
                             session.tokens+=usage.optLong("total_tokens",usage.optLong("prompt_tokens")+usage.optLong("completion_tokens"));
                         }
-                        if (smart && vision) session.probed(now);
+                        if (smart && vision) { session.probed(now); usedVision=true; }
                     }
-                    accepted = !waiting && (vision || !english.isEmpty());
+                    accepted = !duplicate && !waiting && (vision || !english.isEmpty());
                 }
             } catch (Exception ex) {
                 session.regions.reset();
@@ -782,8 +789,12 @@ public final class AiController {
                 checked = false;
             }
             final boolean currentGame = checked;
-            if (accepted && currentGame) session.remember(english, part, translated);
+            if (accepted && currentGame) {
+                session.scene.accept(english,usedVision);
+                session.remember(english, part, translated);
+            }
             final long resume=retryAt;
+            final String finalSource=part;
             final String finalTranslated = translated;
             final boolean defer = waiting;
             final String finalErr = error;
@@ -826,7 +837,8 @@ public final class AiController {
                 }
                 gameTrPolicy.rememberTranslation(finalTranslated);
                 gameTrReplyPackage = pkg;
-                latestGameTrReply = finalTranslated;
+                latestGameTrReply = gameTr.showSource() && !finalSource.isEmpty()
+                    ? finalTranslated+"\n原文 · "+finalSource : finalTranslated;
                 latestGameTrAt = System.currentTimeMillis();
                 gameTrStatus = "GAME TR 已翻译，等待下一句英文";
                 PetService.showGameTrBubble();

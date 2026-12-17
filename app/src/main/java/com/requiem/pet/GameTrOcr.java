@@ -5,7 +5,7 @@ import android.util.Base64;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.*;
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import java.util.concurrent.TimeUnit;
 
 /** Offline ML Kit OCR helper for GAME TR standard mode (zero API cost when no English is present). */
@@ -14,7 +14,7 @@ final class GameTrOcr {
 
     private static synchronized TextRecognizer client() {
         if (recognizer == null) {
-            recognizer = TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
+            recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         }
         return recognizer;
     }
@@ -46,9 +46,9 @@ final class GameTrOcr {
                     bounds.union(box);
                     if (!GameTrPolicy.extractEnglishLines(rawLine).isEmpty()) {
                         lines.add(new Rect(box));
+                        float confidence = line.getConfidence();
+                        if (confidence > 0 && confidence < .68f) uncertain = true;
                     }
-                    float confidence = line.getConfidence();
-                    if (confidence > 0 && confidence < .68f) uncertain = true;
                 }
                 if (!blockLines.isEmpty()) blocks.add(blockLines);
             }
@@ -190,9 +190,9 @@ final class GameTrOcr {
             }
             session.reads++;
             Scan scan = read(stretched != null ? stretched : target);
-            if (smart && (scan.uncertain || scan.text.isEmpty() && allowProbe)) {
+            if (smart && (scan.uncertain || scan.text.isEmpty() && (allowProbe || offline))) {
                 session.reads++;
-                Scan retry = enhanced(target);
+                Scan retry = stretched!=null ? read(target) : enhanced(target);
                 if (!retry.text.isEmpty() && (scan.text.isEmpty() || !retry.uncertain
                         && retry.text.length() >= scan.text.length() * .8)) scan = retry;
             }

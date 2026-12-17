@@ -30,11 +30,12 @@ window.renderGameTr=(value,apps)=>{
  if($('game-tr-opus-status'))$('game-tr-opus-status').textContent=nativeMode?(v.opusStatus||'未下载 OPUS-MT INT8 离线模型（约 113 MB）'):'离线模型仅支持安卓安装版';
  if($('game-tr-opus-download')){$('game-tr-opus-download').hidden=v.opusReady===true;$('game-tr-opus-download').disabled=!nativeMode||v.opusDownloading===true;$('game-tr-opus-download').textContent=v.opusDownloading?'正在下载 OPUS-MT INT8…':'下载 OPUS-MT INT8（约 113 MB）';}
  if($('game-tr-opus-remove')){$('game-tr-opus-remove').hidden=v.opusReady!==true;$('game-tr-opus-remove').disabled=!nativeMode||v.opusDownloading===true;}
- const options=JSON.stringify(apps||[]),signature=JSON.stringify([v.enabled,v.engine,v.intervalSeconds,v.leaveSeconds,v.endSharingOnExit===true,[...(v.packages||[])].sort()]);
+ const options=JSON.stringify(apps||[]),signature=JSON.stringify([v.enabled,v.engine,v.showSource,v.intervalSeconds,v.leaveSeconds,v.endSharingOnExit===true,[...(v.packages||[])].sort()]);
  let changed=false;
  if(signature!==gameTrSignature){
   $('game-tr-enabled').checked=v.enabled===true;
   $('game-tr-engine').value=v.engine==='opus'?'opus':'smart';
+  $('game-tr-source').checked=v.showSource===true;
   $('game-tr-interval').value=String(v.intervalSeconds||2);
   $('game-tr-leave').value=String(v.leaveSeconds||15);
   $('game-tr-end-sharing').checked=v.endSharingOnExit===true;
@@ -50,6 +51,7 @@ $('game-tr-search').addEventListener('keydown',event=>{if(event.key==='Enter')ev
 $('game-tr-selected-only').addEventListener('change',renderGameTrApps);
 $('game-tr-enabled').addEventListener('change',gameTrDirty);
 $('game-tr-engine').addEventListener('change',gameTrDirty);
+$('game-tr-source').addEventListener('change',gameTrDirty);
 $('game-tr-interval').addEventListener('input',gameTrDirty);
 $('game-tr-leave').addEventListener('input',gameTrDirty);
 $('game-tr-end-sharing').addEventListener('change',gameTrDirty);
@@ -66,7 +68,7 @@ $('game-tr-now').addEventListener('click',()=>{
 });
 $('game-tr-form').addEventListener('submit',event=>{
  event.preventDefault();
- const v={enabled:$('game-tr-enabled').checked,engine:$('game-tr-engine').value,intervalSeconds:Number($('game-tr-interval').value),leaveSeconds:Number($('game-tr-leave').value),packages:[...gameTrSelected],endSharingOnExit:$('game-tr-end-sharing').checked};
+ const v={showSource:$('game-tr-source').checked,enabled:$('game-tr-enabled').checked,engine:$('game-tr-engine').value,intervalSeconds:Number($('game-tr-interval').value),leaveSeconds:Number($('game-tr-leave').value),packages:[...gameTrSelected],endSharingOnExit:$('game-tr-end-sharing').checked};
  if(!Number.isInteger(v.intervalSeconds)||v.intervalSeconds<1||v.intervalSeconds>30){gameTrSaveError('检测间隔需要 1–30 秒');return;}
  if(!Number.isInteger(v.leaveSeconds)||v.leaveSeconds<1||v.leaveSeconds>600){gameTrSaveError('离开后停止时间需要 1–600 秒');return;}
  if(v.packages.length>50||v.enabled&&!v.packages.length){gameTrSaveError('开启自动触发时请选择 1–50 个应用');return;}

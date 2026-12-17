@@ -192,6 +192,13 @@ final class GameTrPolicy {
         for (String line : lines) {
             String trimmed = line.trim().replaceAll("\\s+", " ");
             if (trimmed.length() < 2) continue;
+            if (trimmed.matches("(?i)(no|go|ok|hi|hey|wait|what|why|who|how|stop|look|here|there|sorry|hello|right|left|stay|come|sure|fine|hurry|ready|jump|move|hide|leave|enter|kill|hit|block|dodge|rest|read|give|find|key|door|gold|quest|skill|magic|clear|again|hold|press|agree|deny|allow|done|great|nice|wow|huh|oh|bye)[.!?…]*")) {
+                if(out.length()>0) out.append('\n');
+                out.append(trimmed);
+                totalWords+=2;
+                if(out.length()>1400) break;
+                continue;
+            }
             if (HUD_NOISE.matcher(trimmed.replace(" ", "")).matches()) continue;
             Matcher m = WORD_PATTERN.matcher(trimmed);
             int words = 0, letters = 0;

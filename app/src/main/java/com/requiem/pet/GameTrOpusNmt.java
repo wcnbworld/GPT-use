@@ -219,7 +219,8 @@ final class GameTrOpusNmt {
 
     synchronized String translate(String english, java.util.function.BooleanSupplier cancelled) throws Exception {
         if (english == null || english.trim().isEmpty()) return "";
-        String merged = GameTrOfflineText.fixOcrNoise(GameTrTextLayout.mergePlainText(english));
+        // OCR has already joined wrapped lines using their coordinates. Keep distinct blocks separate.
+        String merged = english.trim();
         String instantAll = GameTrOfflineText.lookupUiTerm(merged);
         if (instantAll != null) return instantAll;
         if (cancelled != null && cancelled.getAsBoolean()) return "";
