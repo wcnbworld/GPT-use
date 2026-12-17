@@ -33,18 +33,27 @@ final class GameTrOcr {
         }
 
         Scan(Text result) {
-            text = GameTrPolicy.extractEnglishLines(result.getText());
+            java.util.List<java.util.List<GameTrTextLayout.Line>> blocks = new java.util.ArrayList<>();
             for (Text.TextBlock block : result.getTextBlocks()) {
+                java.util.List<GameTrTextLayout.Line> blockLines = new java.util.ArrayList<>();
                 for (Text.Line line : block.getLines()) {
-                    if (!line.getText().matches(".*[A-Za-z]{2,}.*")) continue;
-                    if (line.getBoundingBox() == null) continue;
-                    bounds.union(line.getBoundingBox());
-                    if(!GameTrPolicy.extractEnglishLines(line.getText()).isEmpty())
-                        lines.add(new Rect(line.getBoundingBox()));
+                    String rawLine = line.getText();
+                    if (rawLine == null || !rawLine.matches(".*[A-Za-z].*")) continue;
+                    Rect box = line.getBoundingBox();
+                    if (box == null) continue;
+                    blockLines.add(new GameTrTextLayout.Line(rawLine, box.left, box.top, box.right, box.bottom));
+                    if (!rawLine.matches(".*[A-Za-z]{2,}.*")) continue;
+                    bounds.union(box);
+                    if (!GameTrPolicy.extractEnglishLines(rawLine).isEmpty()) {
+                        lines.add(new Rect(box));
+                    }
                     float confidence = line.getConfidence();
                     if (confidence > 0 && confidence < .68f) uncertain = true;
                 }
+                if (!blockLines.isEmpty()) blocks.add(blockLines);
             }
+            String merged = blocks.isEmpty() ? GameTrTextLayout.mergePlainText(result.getText()) : GameTrTextLayout.mergeBlocks(blocks);
+            text = GameTrPolicy.extractEnglishLines(merged);
         }
     }
 
@@ -88,6 +97,11 @@ final class GameTrOcr {
 
     static Scan scan(String jpeg, boolean smart, boolean allowProbe, GameTrSession session,
                      long now, boolean forced, android.util.DisplayMetrics display) throws Exception {
+        return scan(jpeg, smart, false, allowProbe, session, now, forced, display);
+    }
+
+    static Scan scan(String jpeg, boolean smart, boolean offline, boolean allowProbe, GameTrSession session,
+                     long now, boolean forced, android.util.DisplayMetrics display) throws Exception {
         byte[] bytes=Base64.decode(jpeg,Base64.DEFAULT);
         BitmapFactory.Options opts=new BitmapFactory.Options();
         opts.inMutable=smart;
@@ -105,7 +119,7 @@ final class GameTrOcr {
                     if(!session.pending() && session.regions.stable(raw,area)) return null;
                     Bitmap local=Bitmap.createBitmap(raw,area.left,area.top,area.width(),area.height());
                     try {
-                        Scan result=recognize(local,smart,allowProbe,session,area);
+                        Scan result=recognize(local,smart,offline,allowProbe,session,area);
                         if(!result.text.isEmpty() && !session.regions.missing(result.lines,area)) {
                             session.regions.update(session,result.lines,now,false);
                             return result;
@@ -113,20 +127,69 @@ final class GameTrOcr {
                     } finally { local.recycle(); }
                 }
             }
-            Scan result=recognize(raw,smart,allowProbe,session,new Rect(0,0,raw.getWidth(),raw.getHeight()));
+            Scan result=recognize(raw,smart,offline,allowProbe,session,new Rect(0,0,raw.getWidth(),raw.getHeight()));
             if(smart) session.regions.update(session,result.lines,now,true);
             return result;
         } finally { raw.recycle(); }
     }
 
-    private static Scan recognize(Bitmap raw,boolean smart,boolean allowProbe,GameTrSession session,Rect box) throws Exception {
+    private static boolean isLowContrast(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int stepX = Math.max(1, w / 24), stepY = Math.max(1, h / 16);
+        int minL = 255, maxL = 0;
+        for (int y = 0; y < h; y += stepY) {
+            for (int x = 0; x < w; x += stepX) {
+                int c = b.getPixel(x, y);
+                int l = (3 * Color.red(c) + 6 * Color.green(c) + Color.blue(c)) / 10;
+                if (l < minL) minL = l;
+                if (l > maxL) maxL = l;
+            }
+        }
+        return (maxL - minL) < 96;
+    }
+
+    private static Bitmap stretchContrast(Bitmap source) {
+        int w = source.getWidth(), h = source.getHeight();
+        int[] pixels = new int[w * h];
+        source.getPixels(pixels, 0, w, 0, 0, w, h);
+        int minL = 255, maxL = 0;
+        int step = Math.max(1, pixels.length / 4096);
+        for (int i = 0; i < pixels.length; i += step) {
+            int c = pixels[i];
+            int l = (3 * Color.red(c) + 6 * Color.green(c) + Color.blue(c)) / 10;
+            if (l < minL) minL = l;
+            if (l > maxL) maxL = l;
+        }
+        int span = Math.max(1, maxL - minL);
+        if (span >= 180) return null;
+        for (int i = 0; i < pixels.length; i++) {
+            int c = pixels[i];
+            int l = (3 * Color.red(c) + 6 * Color.green(c) + Color.blue(c)) / 10;
+            int v = Math.max(0, Math.min(255, ((l - minL) * 255) / span));
+            pixels[i] = Color.rgb(v, v, v);
+        }
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        out.setPixels(pixels, 0, w, 0, 0, w, h);
+        return out;
+    }
+
+    private static Scan recognize(Bitmap raw,boolean smart,boolean offline,boolean allowProbe,GameTrSession session,Rect box) throws Exception {
         Bitmap target=raw;
+        Bitmap stretched=null;
+        boolean smallRegion = raw.getWidth() < 480 || raw.getHeight() < 120;
         int scale=raw.getWidth()<550?3:raw.getWidth()<1100?2:1;
         while(scale>1 && (long)raw.getWidth()*raw.getHeight()*scale*scale>3500000) scale--;
         try {
-            if(scale>1) target=Bitmap.createScaledBitmap(raw,raw.getWidth()*scale,raw.getHeight()*scale,true);
+            if(scale>1) {
+                // Use sharp nearest-neighbor scaling for small/pixel offline regions to preserve crisp glyphs.
+                boolean smooth = !(offline && smallRegion);
+                target=Bitmap.createScaledBitmap(raw,raw.getWidth()*scale,raw.getHeight()*scale,smooth);
+            }
+            if (offline && (smallRegion || isLowContrast(target))) {
+                stretched = stretchContrast(target);
+            }
             session.reads++;
-            Scan scan = read(target);
+            Scan scan = read(stretched != null ? stretched : target);
             if (smart && (scan.uncertain || scan.text.isEmpty() && allowProbe)) {
                 session.reads++;
                 Scan retry = enhanced(target);
@@ -152,6 +215,7 @@ final class GameTrOcr {
             scan.map(box,scale);
             return scan;
         } finally {
+            if (stretched != null) stretched.recycle();
             if (target != raw) target.recycle();
         }
     }

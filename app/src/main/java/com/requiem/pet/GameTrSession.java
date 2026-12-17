@@ -5,9 +5,9 @@ import java.util.Map;
 
 /** Worker-owned, bounded. Never reuse a result across games. */
 final class GameTrSession {
-    private final Map<String, String> translations = new LinkedHashMap<String, String>(64, .75f, true) {
+    private final Map<String, String> translations = new LinkedHashMap<String, String>(128, .75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, String> entry) {
-            return size() > 64;
+            return size() > 128;
         }
     };
     private String game = "", candidate = "", lastText = "";
@@ -74,11 +74,28 @@ final class GameTrSession {
     boolean canProbe(long now) { return now >= nextProbe; }
     void probed(long now) { nextProbe = now + 15000; }
     boolean unchanged(String text) { return !text.isEmpty() && text.equals(lastText); }
+    boolean unchangedOrNear(String text) {
+        if (text.isEmpty()) return false;
+        return text.equals(lastText) || (!lastText.isEmpty() && GameTrOfflineText.isNearDuplicate(text, lastText));
+    }
     String cached(String text) {
         if(game.isEmpty() || text.isEmpty()) return null;
         String key=game+"\n"+text;
         String found=translations.get(key);
         return found!=null || store==null ? found : store.get(key);
+    }
+    String cachedOrNear(String text) {
+        String exact = cached(text);
+        if (exact != null || game.isEmpty() || text.isEmpty()) return exact;
+        String prefix = game + "\n";
+        for (Map.Entry<String, String> entry : translations.entrySet()) {
+            String k = entry.getKey();
+            if (!k.startsWith(prefix)) continue;
+            if (GameTrOfflineText.isNearDuplicate(text, k.substring(prefix.length()))) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
     void remember(String text, String translation) {
         remember(text,text,translation);

@@ -7,8 +7,6 @@ import java.util.*;
 /** Persistent settings for GAME TR (full-screen game English auto-translation mode). */
 final class GameTrSettings {
     static final String ENGINE_SMART = "smart";
-    static final String ENGINE_VISION = "vision";
-    static final String ENGINE_OCR = "ocr";
     static final String ENGINE_LOCAL_OPUS = "opus";
     private final SharedPreferences prefs;
     private final String own;
@@ -20,7 +18,8 @@ final class GameTrSettings {
 
     boolean enabled() { return prefs.getBoolean("enabled", false); }
     private static String engineValue(String value) {
-        if (ENGINE_OCR.equals(value) || ENGINE_VISION.equals(value) || ENGINE_LOCAL_OPUS.equals(value)) return value;
+        if (ENGINE_LOCAL_OPUS.equals(value)) return ENGINE_LOCAL_OPUS;
+        // Map legacy "vision" and "ocr" values cleanly to "smart".
         return ENGINE_SMART;
     }
     String engine() { return engineValue(prefs.getString("engine", ENGINE_SMART)); }

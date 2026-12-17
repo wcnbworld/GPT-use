@@ -25,6 +25,8 @@ final class GameTrOpusNmt {
     };
     private static final Set<String> ENCODER_OUT = Collections.singleton("last_hidden_state");
     private static final Set<String> DECODER_OUT = Collections.singleton("logits");
+    private static final int MAX_NEW_TOKENS = 64;
+    private static final long MAX_DECODE_MS = 3500L;
 
     private final File dir;
     private final ExecutorService downloadExecutor = Executors.newSingleThreadExecutor();
@@ -212,14 +214,24 @@ final class GameTrOpusNmt {
     }
 
     synchronized String translate(String english) throws Exception {
+        return translate(english, () -> false);
+    }
+
+    synchronized String translate(String english, java.util.function.BooleanSupplier cancelled) throws Exception {
         if (english == null || english.trim().isEmpty()) return "";
+        String merged = GameTrOfflineText.fixOcrNoise(GameTrTextLayout.mergePlainText(english));
+        String instantAll = GameTrOfflineText.lookupUiTerm(merged);
+        if (instantAll != null) return instantAll;
+        if (cancelled != null && cancelled.getAsBoolean()) return "";
         ensureLoaded();
-        String[] lines = english.split("\n");
+        String[] lines = merged.split("\n");
         StringBuilder out = new StringBuilder();
         for (String line : lines) {
+            if (cancelled != null && cancelled.getAsBoolean()) return "";
             String trimmed = line.trim();
             if (trimmed.isEmpty()) continue;
-            String zh = translateSentence(trimmed);
+            String instant = GameTrOfflineText.lookupUiTerm(trimmed);
+            String zh = instant != null ? instant : translateSentence(trimmed, cancelled);
             if (!zh.isEmpty()) {
                 if (out.length() > 0) out.append('\n');
                 out.append(zh);
@@ -228,7 +240,7 @@ final class GameTrOpusNmt {
         return out.toString().trim();
     }
 
-    private String translateSentence(String sentence) throws Exception {
+    private String translateSentence(String sentence, java.util.function.BooleanSupplier cancelled) throws Exception {
         long[] inIds = tokenizer.encode(sentence);
         if (inIds.length <= 1) return "";
         long[] attn = new long[inIds.length];
@@ -252,7 +264,8 @@ final class GameTrOpusNmt {
             }
         }
 
-        int maxSteps = Math.min(96, inIds.length * 3 + 16);
+        int maxSteps = Math.min(MAX_NEW_TOKENS, inIds.length * 2 + 12);
+        long deadline = android.os.SystemClock.uptimeMillis() + MAX_DECODE_MS;
         int vocabSize = tokenizer.vocabSize();
         long[] generated = new long[maxSteps + 1];
         generated[0] = GameTrOpusTokenizer.DECODER_START_ID;
@@ -263,6 +276,8 @@ final class GameTrOpusNmt {
         try (OnnxTensor encHiddenTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(encHidden), encHiddenShape);
              OnnxTensor encAttnTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(attn), encShape)) {
             for (int step = 0; step < maxSteps; step++) {
+                if (cancelled != null && cancelled.getAsBoolean()) return "";
+                if (android.os.SystemClock.uptimeMillis() > deadline) break;
                 long[] curIds = Arrays.copyOf(generated, decLen);
                 long[] decShape = new long[] { 1L, decLen };
                 long nextId;

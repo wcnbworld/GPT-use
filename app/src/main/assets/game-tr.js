@@ -34,7 +34,7 @@ window.renderGameTr=(value,apps)=>{
  let changed=false;
  if(signature!==gameTrSignature){
   $('game-tr-enabled').checked=v.enabled===true;
-  $('game-tr-engine').value=['ocr','vision','opus'].includes(v.engine)?v.engine:'smart';
+  $('game-tr-engine').value=v.engine==='opus'?'opus':'smart';
   $('game-tr-interval').value=String(v.intervalSeconds||2);
   $('game-tr-leave').value=String(v.leaveSeconds||15);
   $('game-tr-end-sharing').checked=v.endSharingOnExit===true;

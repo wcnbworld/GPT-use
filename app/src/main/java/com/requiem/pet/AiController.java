@@ -75,6 +75,13 @@ public final class AiController {
     private final AutoWatchPolicy gameTrAutoPolicy = new AutoWatchPolicy();
     private final AiHttpClient gameTrClient = new AiHttpClient();
     private final java.util.concurrent.ExecutorService gameTrExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService gameTrOpusExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "game-tr-opus");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
+    private final java.util.concurrent.atomic.AtomicInteger gameTrOpusTicket = new java.util.concurrent.atomic.AtomicInteger();
     private final WatchCapturePolicy gameTrScreenshotPolicy = new WatchCapturePolicy();
     private volatile boolean gameTrActive, automaticGameTr, gameTrBusy, gameTrForcePending;
     private volatile int gameTrGeneration;
@@ -369,7 +376,7 @@ public final class AiController {
         return null;
     }
     String gameTrStats() { return gameTrSession.stats(); }
-    long gameTrDelay() { return (GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) || GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine())) ? gameTrSession.delay : 500L; }
+    long gameTrDelay() { return gameTrSession.delay; }
     String downloadGameTrOpus(Runnable onUpdate) {
         return gameTrOpus.startDownload(onUpdate);
     }
@@ -410,11 +417,10 @@ public final class AiController {
     private String startGameTr(boolean automatic) {
         if (gameTrActive) { if (!automatic) automaticGameTr = false; return ""; }
         boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
-        boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
         if (localOpus) {
             if (!gameTrOpus.ready()) return "请先在 GAME TR 设置中下载 OPUS-MT INT8 离线模型（约 113 MB）";
-        } else if (gameTrApi(needVision) == null) {
-            return needVision ? "请先配置支持图片输入的 AI 接口（一起看接口或日常接口）" : "请先配置 AI 接口并保存 API Key";
+        } else if (gameTrApi(false) == null) {
+            return "请先配置 AI 接口并保存 API Key";
         }
         if (!gameTrCaptureReady()) {
             ScreenShareActivity.launchForGameTr(context, "");
@@ -431,7 +437,7 @@ public final class AiController {
         gameTrPolicy.reset();
         gameTrScreenshotPolicy.reset();
         gameTrScreenshotFrame = null;
-        gameTrStatus = "GAME TR 已开启（" + (localOpus ? "本地OPUS-MT" : needVision ? "视觉增强" : GameTrSettings.ENGINE_SMART.equals(gameTr.engine()) ? "智能识别" : "标准OCR") + "），等待英文画面";
+        gameTrStatus = "GAME TR 已开启（" + (localOpus ? "本地离线" : "在线智能") + "），等待英文画面";
         ScreenService.modeChanged();
         if (ScreenService.active) ScreenService.flushGameTrFrame();
         main.removeCallbacks(gameTrWake);
@@ -482,6 +488,7 @@ public final class AiController {
         gameTrPolicy.reset();
         main.removeCallbacks(gameTrWake);
         main.removeCallbacks(gameTrRefresh);
+        gameTrOpusTicket.incrementAndGet();
         gameTrClient.cancel();
         gameTrOpus.closeSessions();
         gameTrStatus = "GAME TR 已停止";
@@ -508,8 +515,7 @@ public final class AiController {
             if (pm == null || !pm.isInteractive()) return;
             ForegroundContext.Info app = PhoneControlService.foreground(context);
             boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
-            boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
-            boolean ready = localOpus ? gameTrOpus.ready() : (gameTrApi(needVision) != null);
+            boolean ready = localOpus ? gameTrOpus.ready() : (gameTrApi(false) != null);
             AutoWatchPolicy.Action action = gameTrAutoPolicy.step(
                 gameTr.enabled(), gameTr.packages(), app, gameTrActive, automaticGameTr, ready, chatOpen,
                 SystemClock.elapsedRealtime(), gameTr.leaveSeconds());
@@ -592,8 +598,7 @@ public final class AiController {
     private void gameTrPulse(boolean screenOn) {
         if (!gameTrActive || !screenOn || cloudAuthUi || OutsideCameraActivity.isActive() || chatOpen || pet.quiet()) return;
         boolean localOpus = GameTrSettings.ENGINE_LOCAL_OPUS.equals(gameTr.engine());
-        boolean needVision = GameTrSettings.ENGINE_VISION.equals(gameTr.engine());
-        AiSettings api = localOpus ? null : gameTrApi(needVision);
+        AiSettings api = localOpus ? null : gameTrApi(false);
         if (localOpus) {
             if (!gameTrOpus.ready()) { gameTrStatus = "GAME TR 暂停：未下载 OPUS-MT INT8 离线模型"; return; }
         } else if (api == null) { gameTrStatus = "GAME TR 暂停：接口未配置"; return; }
@@ -644,10 +649,13 @@ public final class AiController {
         gameTrRequestPackage = pkg;
         final long version = PhoneControlService.foregroundIdentityVersion();
         final GameTrSession session = gameTrSession;
-        final boolean smart = GameTrSettings.ENGINE_SMART.equals(engine) || localOpus;
+        final boolean smart = true;
         if(!smart) gameTrPolicy.attempted(now, interval);
         gameTrStatus = "GAME TR 正在识别英文…";
-        gameTrExecutor.execute(() -> {
+        final int opusTicket = localOpus ? gameTrOpusTicket.incrementAndGet() : -1;
+        java.util.concurrent.ExecutorService trExec = localOpus ? gameTrOpusExecutor : gameTrExecutor;
+        trExec.execute(() -> {
+            if (localOpus && opusTicket != gameTrOpusTicket.get()) return;
             String translated = "";
             String error = "";
             boolean waiting = false;
@@ -658,11 +666,11 @@ public final class AiController {
             try {
                 session.select(pkg);
                 if(smart && session.store==null) session.store=new GameTrStore(context.getNoBackupFilesDir());
-                boolean vision = GameTrSettings.ENGINE_VISION.equals(engine);
+                boolean vision = false;
                 boolean probe = forced || session.canProbe(now);
                 String image = imageBase64;
                 if (!vision) {
-                    GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, probe,session,now,forced,context.getResources().getDisplayMetrics());
+                    GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, localOpus, probe,session,now,forced,context.getResources().getDisplayMetrics());
                     if(scan==null) {
                         session.duplicates++;
                         session.pace(false,true,false);
@@ -678,8 +686,8 @@ public final class AiController {
                 }
                 if (!waiting && gameTrStillCurrent(ticket, pkg, version)) {
                     part = smart && !vision && !forced ? session.delta(english) : english;
-                    String cached = forced ? null : session.cached(part);
-                    if (!forced && (session.unchanged(english) || !english.isEmpty() && part.isEmpty())) {
+                    String cached = forced ? null : (localOpus ? session.cachedOrNear(part) : session.cached(part));
+                    if (!forced && ((localOpus ? session.unchangedOrNear(english) : session.unchanged(english)) || !english.isEmpty() && part.isEmpty())) {
                         session.duplicates++;
                         translated = "";
                     } else if (cached != null) {
@@ -690,13 +698,19 @@ public final class AiController {
                         retryAt=session.nextModel;
                         session.regions.reset();
                     } else if (localOpus && !part.isEmpty()) {
-                        long start = SystemClock.uptimeMillis();
-                        session.localCalls++;
-                        try {
-                            translated = GameTrPolicy.cleanTranslation(gameTrOpus.translate(part));
-                        } finally {
-                            session.responses++;
-                            session.latency += SystemClock.uptimeMillis() - start;
+                        String uiHit = GameTrOfflineText.lookupUiTerm(GameTrOfflineText.fixOcrNoise(part));
+                        if (uiHit != null) {
+                            session.hits++;
+                            translated = uiHit;
+                        } else {
+                            long start = SystemClock.uptimeMillis();
+                            session.localCalls++;
+                            try {
+                                translated = GameTrPolicy.cleanTranslation(gameTrOpus.translate(part, () -> opusTicket != gameTrOpusTicket.get()));
+                            } finally {
+                                session.responses++;
+                                session.latency += SystemClock.uptimeMillis() - start;
+                            }
                         }
                     } else if (vision || !part.isEmpty()) {
                         AiSettings selected = vision ? gameTrApi(true) : api;
