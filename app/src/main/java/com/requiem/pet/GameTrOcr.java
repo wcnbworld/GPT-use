@@ -97,10 +97,10 @@ final class GameTrOcr {
 
     static Scan scan(String jpeg, boolean smart, boolean allowProbe, GameTrSession session,
                      long now, boolean forced, android.util.DisplayMetrics display) throws Exception {
-        return scan(jpeg, smart, false, allowProbe, session, now, forced, display);
+        return scan(jpeg, smart, false, allowProbe, "smart", session, now, forced, display);
     }
 
-    static Scan scan(String jpeg, boolean smart, boolean offline, boolean allowProbe, GameTrSession session,
+    static Scan scan(String jpeg, boolean smart, boolean offline, boolean allowProbe, String mode, GameTrSession session,
                      long now, boolean forced, android.util.DisplayMetrics display) throws Exception {
         byte[] bytes=Base64.decode(jpeg,Base64.DEFAULT);
         BitmapFactory.Options opts=new BitmapFactory.Options();
@@ -119,7 +119,7 @@ final class GameTrOcr {
                     if(!session.pending() && session.regions.stable(raw,area)) return null;
                     Bitmap local=Bitmap.createBitmap(raw,area.left,area.top,area.width(),area.height());
                     try {
-                        Scan result=recognize(local,smart,offline,allowProbe,session,area);
+                        Scan result=recognize(local,smart,offline,allowProbe,mode,session,area);
                         if(!result.text.isEmpty() && !session.regions.missing(result.lines,area)) {
                             session.regions.update(session,result.lines,now,false);
                             return result;
@@ -127,7 +127,7 @@ final class GameTrOcr {
                     } finally { local.recycle(); }
                 }
             }
-            Scan result=recognize(raw,smart,offline,allowProbe,session,new Rect(0,0,raw.getWidth(),raw.getHeight()));
+            Scan result=recognize(raw,smart,offline,allowProbe,mode,session,new Rect(0,0,raw.getWidth(),raw.getHeight()));
             if(smart) session.regions.update(session,result.lines,now,true);
             return result;
         } finally { raw.recycle(); }
@@ -173,7 +173,7 @@ final class GameTrOcr {
         return out;
     }
 
-    private static Scan recognize(Bitmap raw,boolean smart,boolean offline,boolean allowProbe,GameTrSession session,Rect box) throws Exception {
+    private static Scan recognize(Bitmap raw,boolean smart,boolean offline,boolean allowProbe,String mode,GameTrSession session,Rect box) throws Exception {
         Bitmap target=raw;
         Bitmap stretched=null;
         boolean smallRegion = raw.getWidth() < 480 || raw.getHeight() < 120;
@@ -196,7 +196,7 @@ final class GameTrOcr {
                 if (!retry.text.isEmpty() && (scan.text.isEmpty() || !retry.uncertain
                         && retry.text.length() >= scan.text.length() * .8)) scan = retry;
             }
-            if (!offline && smart && (scan.text.isEmpty() ? allowProbe : scan.uncertain) && !scan.bounds.isEmpty()) {
+            if (!offline && !"text".equals(mode) && ("quality".equals(mode) && allowProbe || scan.uncertain && !scan.text.isEmpty()) && !scan.bounds.isEmpty()) {
                 Rect area = new Rect(scan.bounds);
                 area.inset(-32, -24);
                 if (area.intersect(0, 0, target.getWidth(), target.getHeight())

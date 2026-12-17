@@ -16,6 +16,7 @@ final class GameTrSettings {
         own = context.getPackageName();
     }
 
+    String onlineMode() { return GameTrPolicy.onlineMode(prefs.getString("onlineMode","smart")); }
     boolean showSource() { return prefs.getBoolean("showSource",false); }
     boolean enabled() { return prefs.getBoolean("enabled", false); }
     private static String engineValue(String value) {
@@ -31,6 +32,7 @@ final class GameTrSettings {
 
     JSONObject snapshot(String status, boolean active, boolean automatic, boolean captureReady, boolean screenShared, boolean screenshotReady) {
         return JsonData.object(
+            "onlineMode",onlineMode(),
             "showSource",showSource(),
             "enabled", enabled(),
             "active", active,
@@ -66,6 +68,7 @@ final class GameTrSettings {
         if (enabled && selected.isEmpty()) throw new IllegalArgumentException("开启自动触发时请至少选择一个应用");
         boolean endSharing = value.has("endSharingOnExit") ? value.optBoolean("endSharingOnExit") : endSharing();
         if (!prefs.edit()
+            .putString("onlineMode",GameTrPolicy.onlineMode(value.optString("onlineMode",onlineMode())))
             .putBoolean("showSource",value.optBoolean("showSource",showSource()))
             .putBoolean("enabled", enabled)
             .putString("engine", engine)

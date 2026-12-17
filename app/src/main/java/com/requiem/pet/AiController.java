@@ -395,12 +395,12 @@ public final class AiController {
         return result;
     }
     public void configureGameTr(JSONObject value) throws Exception {
-        String oldEngine = gameTr.engine();
+        String oldEngine = gameTr.engine(), oldMode=gameTr.onlineMode();
         gameTr.configure(value);
         main.post(() -> {
             gameTrAutoPolicy.reset();
             if (!gameTr.enabled() && automaticGameTr) stopGameTrInternal();
-            else if (gameTrActive && !oldEngine.equals(gameTr.engine())) {
+            else if (gameTrActive && (!oldEngine.equals(gameTr.engine()) || !oldMode.equals(gameTr.onlineMode()))) {
                 boolean auto = automaticGameTr;
                 stopGameTrInternal(false);
                 startGameTr(auto,gameTrFallback);
@@ -679,7 +679,7 @@ public final class AiController {
         final String imageBase64 = frame.image;
         final ScreenChangePolicy.Signature sig = frame.signature;
         final String engine = gameTr.engine();
-        final String prevTr = gameTrPolicy.lastTranslation();
+        final String onlineMode=gameTr.onlineMode();
         final String pkg = frame.app.packageName;
         gameTrRequestPackage = pkg;
         final long version = PhoneControlService.foregroundIdentityVersion();
@@ -703,11 +703,11 @@ public final class AiController {
                 if(smart && session.store==null) session.store=new GameTrStore(context.getNoBackupFilesDir());
                 session.scene.observe(sig);
                 boolean vision = false;
-                boolean probe = forced || (session.canProbe(now) && session.scene.allowEmptyProbe());
+                boolean probe = session.canProbe(now);
                 String image = imageBase64;
                 if (!vision) {
                     long scanStarted=SystemClock.uptimeMillis();
-                    GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, localOpus, probe,session,now,forced,context.getResources().getDisplayMetrics());
+                    GameTrOcr.Scan scan = GameTrOcr.scan(image, smart, localOpus, forced || probe,onlineMode,session,now,forced,context.getResources().getDisplayMetrics());
                     session.ocrMs+=SystemClock.uptimeMillis()-scanStarted;
                     session.samples++;
                     if(scan==null) {
@@ -715,10 +715,10 @@ public final class AiController {
                         session.pace(false,true,false);
                     } else {
                         english = GameTrOfflineText.fixOcrNoise(scan.text);
-                        if (!localOpus && smart && (english.isEmpty() || scan.uncertain) && gameTrApi(true) != null) {
-                            vision = forced || (english.isEmpty() ? probe : !session.unchanged(english));
-                            if (scan.crop != null && !forced) image = scan.crop;
-                        }
+                        vision=!localOpus && GameTrPolicy.useVision(onlineMode,forced,english.isEmpty(),
+                            scan.uncertain,scan.crop!=null,probe && (!english.isEmpty() || session.scene.allowEmptyProbe()))
+                            && gameTrApi(true)!=null;
+                        if(vision && scan.crop!=null) image=scan.crop;
                         boolean repeated=!forced && (session.unchangedOrNear(english) || session.scene.repeated(english));
                         boolean reliable=session.scene.confirmWeak(english,!forced && !repeated && scan.uncertain
                             && GameTrOfflineText.lookupUiTerm(english)==null);
@@ -727,9 +727,12 @@ public final class AiController {
                     }
                 }
                 if (!waiting && gameTrStillCurrent(ticket, pkg, version)) {
-                    part = smart && !vision && !forced ? session.delta(english) : english;
+                    part = !forced ? session.delta(english) : english;
+                    // A crop contains old rows too. Send only the delta for scrolling text.
+                    if(!part.equals(english)) vision=false;
                     String uiHit=GameTrOfflineText.lookupUiTerm(part);
                     String cached=forced ? null : session.cachedOrNear(part);
+                    if(!localOpus && !forced && cached==null && uiHit==null) cached=session.knownRows(part);
                     boolean duplicate=!forced && (session.unchangedOrNear(english) || session.scene.repeated(english)
                         || !english.isEmpty() && (part.isEmpty() || session.scene.repeated(part)));
                     if (duplicate) {
@@ -758,10 +761,12 @@ public final class AiController {
                     } else if (vision || !part.isEmpty()) {
                         AiSettings selected = vision ? gameTrApi(true) : api;
                         if (selected == null) throw new IllegalStateException("请配置支持图片的接口");
+                        if (vision && (!onlineMode.equals(gameTr.onlineMode()) || ticket!=gameTrGeneration))
+                            throw new IllegalStateException("翻译设置已更改");
                         String endpoint = selected.endpoint(), model = selected.model();
                         JSONObject req = vision
-                            ? GameTrPolicy.visionRequest(model, image, forced ? "" : prevTr)
-                            : GameTrPolicy.ocrTextRequest(model, part, forced ? "" : prevTr);
+                            ? GameTrPolicy.visionRequest(model, image)
+                            : GameTrPolicy.ocrTextRequest(model, part);
                         if ("doubao".equals(AiProvider.identify(endpoint))) AiThinking.apply(req, endpoint, "disabled");
                         long start=SystemClock.uptimeMillis();
                         session.nextModel=start+(!vision && interval==2 && GameTrSession.complete(part) ? 750L : 1000L*Math.max(1,interval));

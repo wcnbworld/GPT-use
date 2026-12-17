@@ -93,8 +93,21 @@ final class GameTrSession {
         if(game.isEmpty() || text.isEmpty()) return null;
         String key=game+"\n"+text;
         String found=translations.get(key);
-        return found!=null || store==null ? found : store.get(key);
+        return found!=null || store==null ? found : store.translation(key);
     }
+    String knownRows(String text) {
+        if(!text.contains("\n")) return null;
+        StringBuilder result=new StringBuilder();
+        for(String line:text.split("\n")) {
+            String zh=GameTrOfflineText.lookupUiTerm(line);
+            if(zh==null) zh=cached(line);
+            if(zh==null) return null;
+            if(result.length()>0) result.append('\n');
+            result.append(zh);
+        }
+        return result.toString();
+    }
+
     String cachedOrNear(String text) {
         String exact = cached(text);
         if (exact != null || game.isEmpty() || text.isEmpty()) return exact;
@@ -116,7 +129,7 @@ final class GameTrSession {
         if (!game.isEmpty() && !text.isEmpty() && !translation.isEmpty()) {
             String key=game+"\n"+part;
             translations.put(key, translation);
-            if(store!=null && !part.isEmpty()) store.put(key,translation);
+            if(store!=null && !part.isEmpty() && !translation.equals(store.translation(key))) store.saveTranslation(game,key,translation);
         }
     }
 
