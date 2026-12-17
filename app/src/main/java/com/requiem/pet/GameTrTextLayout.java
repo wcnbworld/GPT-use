@@ -37,51 +37,130 @@ final class GameTrTextLayout {
 
     private GameTrTextLayout() {}
 
-    static String mergeBlocks(List<List<Line>> blocks) {
-        if (blocks == null || blocks.isEmpty()) return "";
-        StringBuilder out = new StringBuilder();
-        for (List<Line> rawBlock : blocks) {
-            if (rawBlock == null || rawBlock.isEmpty()) continue;
-            List<Line> lines = new ArrayList<>();
-            for (Line line : rawBlock) {
-                if (line != null && !line.text.isEmpty() && HAS_ALPHA.matcher(line.text).matches()) {
-                    lines.add(line);
-                }
-            }
-            if (lines.isEmpty()) continue;
-            lines.sort(Comparator.comparingInt((Line l) -> l.top).thenComparingInt(l -> l.left));
-            List<Line> ordered = sortReadingOrder(lines);
+    private static final Pattern HUD = Pattern.compile(
+        "(?i)^(?:(?:hp|mp|xp|exp|fps|ping|lv|gold|coins?)\\s*[:.]?\\s*[\\d.,/%]+\\s*(?:ms)?\\s*)+$");
+    private static final Pattern OPTION = Pattern.compile("^(?:[-•*·>→▶◆+]\\s*|[0-9]+[.)]\\s*).*");
+    private static final Pattern CONTROL = Pattern.compile("(?i)^(?:press|tap|hold|swipe|click)\\b.*");
+    private static final Pattern CONTINUES = Pattern.compile(
+        "(?i).*\\b(?:a|an|the|to|of|for|and|but|or|that|with|from|your|my|our|in|on|at|must|can|will|would|could|should|is|are|was|were|have|has|had|not)$");
+    private static final Pattern GLUED = Pattern.compile(
+        "(?i)\\b(Ican't|Ican|Idon't|Iwon't|Iwill|Iwant|Ineed|youcan|youmust|wecan)(believe|understand|remember|see|find|take|open|leave|help|stop|save|go|do)(it|you|me|them)?\\b");
 
-            StringBuilder para = new StringBuilder();
-            Line prev = null;
-            String prevText = "";
-            for (Line curr : ordered) {
-                if (prev == null) {
-                    para.append(curr.text);
-                    prev = curr;
-                    prevText = curr.text;
-                    continue;
-                }
-                JoinMode mode = decideJoin(prev, prevText, curr);
-                if (mode == JoinMode.HYPHEN) {
-                    para.setLength(para.length() - 1);
-                    para.append(curr.text);
-                    prevText = curr.text;
-                } else if (mode == JoinMode.SPACE) {
-                    para.append(' ').append(curr.text);
-                    prevText = curr.text;
-                } else {
-                    para.append('\n').append(curr.text);
-                    prevText = curr.text;
-                }
-                prev = curr;
-            }
-            if (para.length() > 0) {
-                if (out.length() > 0) out.append('\n');
-                out.append(para);
-            }
+    static boolean hud(String text) { return HUD.matcher(text.trim()).matches(); }
+
+    private static String repair(String value) {
+        java.util.regex.Matcher m=GLUED.matcher(value);
+        StringBuffer out=new StringBuffer();
+        while(m.find()) {
+            String prefix=m.group(1);
+            int split=prefix.regionMatches(true,0,"you",0,3)?3:prefix.regionMatches(true,0,"we",0,2)?2:1;
+            String fixed=prefix.substring(0,split)+" "+prefix.substring(split)+" "+m.group(2);
+            if(m.group(3)!=null) fixed+=" "+m.group(3);
+            m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(fixed));
         }
-        return out.toString().trim();
+        m.appendTail(out);
+        return out.toString().replaceAll(" +([,.;!?])","$1").replaceAll("(?i)\\b([a-z]+) +(['’](?:s|t|ve|re|ll|d|m))\\b","$1$2");
+    }
+
+    private static boolean menu(String text) {
+        return OPTION.matcher(text).matches() || GameTrOfflineText.lookupUiTerm(text)!=null;
+    }
+
+    private static boolean sameRow(Line a,Line b) {
+        return Math.abs(a.centerY()-b.centerY())<=Math.min(a.height(),b.height())*.42f;
+    }
+
+    private static boolean speaker(Line a,Line b) {
+        return a.text.matches("[A-Z][a-z]{2,15}:?") && !menu(a.text)
+            && !a.text.matches("The|This|When|That|There|Here|What|How|Please|Hello|Wait|Sorry|Maybe|New|Your|Our|You|They|She")
+            && b.text.matches("(?i)^(?:I|I'm|I've|we|you|why|what|where|how|would|can|do|don't|let|please|wait|it's)\\b.*");
+    }
+
+    private static final class Paragraph {
+        final StringBuilder body;
+        Line tail;
+        Paragraph(Line line) { tail=line; body=new StringBuilder(line.text); }
+        void append(Line next) {
+            if(shouldDeHyphenate(tail.text,next.text)) body.setLength(body.length()-1);
+            else if(speaker(tail,next)) body.append(tail.text.endsWith(":")?" ":": ");
+            else body.append(' ');
+            body.append(next.text);
+            tail=next;
+        }
+    }
+
+    static String mergeBlocks(List<List<Line>> blocks) {
+        if(blocks==null) return "";
+        List<Line> all=new ArrayList<>();
+        for(List<Line> block:blocks) if(block!=null) for(Line line:block)
+            if(line!=null && HAS_ALPHA.matcher(line.text).matches() && !hud(line.text)) all.add(line);
+        // Use a total ordering first. Pairwise overlap is not a transitive sort comparator.
+        all.sort(Comparator.comparingInt(Line::centerY).thenComparingInt(l->l.left));
+        List<Paragraph> paragraphs=new ArrayList<>();
+        for(int i=0;i<all.size();) {
+            Line anchor=all.get(i);
+            int end=i+1;
+            while(end<all.size() && sameRow(anchor,all.get(end))) end++;
+            List<Line> row=all.subList(i,end);
+            row.sort(Comparator.comparingInt(l->l.left));
+            Line run=null;
+            for(Line next:row) {
+                if(run!=null && horizontal(run,next)) {
+                    run=new Line(run.text+" "+next.text,run.left,Math.min(run.top,next.top),
+                        Math.max(run.right,next.right),Math.max(run.bottom,next.bottom));
+                } else {
+                    if(run!=null) place(paragraphs,run);
+                    run=next;
+                }
+            }
+            if(run!=null) place(paragraphs,run);
+            i=end;
+        }
+        StringBuilder result=new StringBuilder();
+        for(Paragraph para:paragraphs) {
+            if(result.length()>0) result.append('\n');
+            result.append(repair(para.body.toString()).replaceFirst("^[→▶◆>•]\\s*",""));
+        }
+        return result.toString();
+    }
+
+    private static boolean horizontal(Line a,Line b) {
+        int h=Math.min(a.height(),b.height()), gap=b.left-a.right;
+        if(gap < -h*.25f || gap>h*1.3f || h<Math.max(a.height(),b.height())*.65f) return false;
+        if(OPTION.matcher(b.text).matches() || menu(a.text) && menu(b.text)) return false;
+        if(menu(a.text) && isStandaloneButton(b.text) && GameTrOfflineText.lookupUiTerm(a.text+" "+b.text)==null) return false;
+        if(END_PUNCT.matcher(a.text).find() && !a.text.endsWith(":")) return false;
+        return gap<=h*.7f || STARTS_LETTER.matcher(b.text).matches() || CONTINUES.matcher(a.text).matches();
+    }
+
+    private static void place(List<Paragraph> paragraphs,Line b) {
+        Paragraph best=null;
+        int score=Integer.MAX_VALUE;
+        for(int i=paragraphs.size()-1;i>=0 && i>=paragraphs.size()-24;i--) {
+            Paragraph p=paragraphs.get(i);
+            Line a=p.tail;
+            int h=Math.max(a.height(),b.height()), gap=b.top-a.bottom;
+            if(sameRow(a,b) || gap < -h*.25f || gap>h*.85f || Math.min(a.height(),b.height())<h*.62f) continue;
+            int offset=Math.min(Math.abs(a.left-b.left),Math.abs(a.left+a.right-b.left-b.right)/2);
+            if(offset>h*1.5f || Math.min(a.right,b.right)<=Math.max(a.left,b.left)) continue;
+            if(!vertical(a,b)) continue;
+            int weight=offset+Math.abs(gap);
+            if(weight<score){best=p;score=weight;}
+        }
+        if(best==null) paragraphs.add(new Paragraph(b));
+        else best.append(b);
+    }
+
+    private static boolean vertical(Line a,Line b) {
+        String prev=a.text, next=b.text;
+        if(LIST_OR_SPEAKER.matcher(next).matches() || OPTION.matcher(next).matches() || CONTROL.matcher(next).matches()) return false;
+        if(OPTION.matcher(prev).matches()) return false;
+        if(shouldDeHyphenate(prev,next) || speaker(a,b)) return true;
+        if(END_PUNCT.matcher(prev).find()) return false;
+        if(CONTINUES.matcher(prev).matches()) return true;
+        if(menu(prev) || menu(next) && !STARTS_LETTER.matcher(next).matches()) return false;
+        return STARTS_LETTER.matcher(next).matches() || prev.endsWith(",") ||
+            (!isStandaloneButton(prev) && !isStandaloneButton(next) && wordCount(prev)>=3);
     }
 
     /** Fallback line merger when bounding boxes are unavailable (e.g. plain multi-line OCR text). */
@@ -112,64 +191,7 @@ final class GameTrTextLayout {
             }
             prev = curr;
         }
-        return out.toString().trim();
-    }
-
-    private enum JoinMode { NEWLINE, SPACE, HYPHEN }
-
-    private static List<Line> sortReadingOrder(List<Line> lines) {
-        List<Line> result = new ArrayList<>(lines);
-        result.sort((a, b) -> {
-            int minH = Math.max(1, Math.min(a.height(), b.height()));
-            int overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-            if (overlap >= minH * 0.5f || Math.abs(a.centerY() - b.centerY()) <= minH * 0.4f) {
-                return Integer.compare(a.left, b.left);
-            }
-            return Integer.compare(a.top, b.top);
-        });
-        return result;
-    }
-
-    private static JoinMode decideJoin(Line prev, String prevText, Line curr) {
-        int minH = Math.max(1, Math.min(prev.height(), curr.height()));
-        int maxH = Math.max(1, Math.max(prev.height(), curr.height()));
-        float sizeRatio = (float) minH / maxH;
-        if (sizeRatio < 0.60f) return JoinMode.NEWLINE;
-
-        int vOverlap = Math.min(prev.bottom, curr.bottom) - Math.max(prev.top, curr.top);
-        boolean sameRow = vOverlap >= minH * 0.5f || Math.abs(prev.centerY() - curr.centerY()) <= minH * 0.4f;
-        if (sameRow) {
-            int hGap = curr.left - prev.right;
-            if (hGap >= -minH && hGap <= maxH * 2.5f) {
-                return shouldDeHyphenate(prevText, curr.text) ? JoinMode.HYPHEN : JoinMode.SPACE;
-            }
-            return JoinMode.NEWLINE;
-        }
-
-        int vGap = curr.top - prev.bottom;
-        if (vGap < -minH * 0.5f || vGap > maxH * 1.15f) return JoinMode.NEWLINE;
-
-        boolean hOverlaps = Math.min(prev.right, curr.right) > Math.max(prev.left, curr.left);
-        int leftDiff = Math.abs(curr.left - prev.left);
-        int centerDiff = Math.abs((curr.left + curr.right) / 2 - (prev.left + prev.right) / 2);
-        boolean aligned = hOverlaps || leftDiff <= maxH * 2.2f || centerDiff <= maxH * 2.2f;
-        if (!aligned) return JoinMode.NEWLINE;
-
-        if (LIST_OR_SPEAKER.matcher(curr.text).matches()) return JoinMode.NEWLINE;
-        if (shouldDeHyphenate(prevText, curr.text)) return JoinMode.HYPHEN;
-
-        boolean prevEndsSentence = END_PUNCT.matcher(prevText).find();
-        if (prevEndsSentence) {
-            int prevWords = wordCount(prevText);
-            if (prevWords <= 3 && !prevText.endsWith(".")) return JoinMode.NEWLINE;
-            if (vGap > maxH * 0.65f) return JoinMode.NEWLINE;
-            return JoinMode.SPACE;
-        }
-
-        if (isStandaloneButton(prevText) && isStandaloneButton(curr.text)) {
-            return JoinMode.NEWLINE;
-        }
-        return JoinMode.SPACE;
+        return repair(out.toString().trim());
     }
 
     private static boolean shouldDeHyphenate(String prev, String curr) {

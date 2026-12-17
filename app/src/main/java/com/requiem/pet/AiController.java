@@ -721,8 +721,8 @@ public final class AiController {
                         if(vision && scan.crop!=null) image=scan.crop;
                         boolean repeated=!forced && (session.unchangedOrNear(english) || session.scene.repeated(english));
                         boolean reliable=session.scene.confirmWeak(english,!forced && !repeated && scan.uncertain
-                            && GameTrOfflineText.lookupUiTerm(english)==null);
-                        waiting=session.waitForText(english,now,forced || repeated) || !reliable;
+                            && GameTrOfflineText.lookupUiTerm(english)==null,scan.centerX,scan.centerY,scan.tolerance,now);
+                        waiting=session.waitForText(english,now,forced || repeated || (scan.uncertain && reliable)) || !reliable;
                         session.pace(waiting,session.unchanged(english),english.isEmpty());
                     }
                 }

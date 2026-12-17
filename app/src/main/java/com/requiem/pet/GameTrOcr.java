@@ -23,9 +23,13 @@ final class GameTrOcr {
         final String text;
         final Rect bounds = new Rect();
         boolean uncertain;
+        int centerX, centerY, tolerance;
         String crop;
         final java.util.List<Rect> lines=new java.util.ArrayList<>();
         void map(Rect area,int scale) {
+            centerX=area.left+bounds.centerX()/scale;
+            centerY=area.top+bounds.centerY()/scale;
+            tolerance=Math.max(12,Math.min(48,bounds.height()/scale/2));
             for(Rect r:lines) {
                 r.set(area.left+r.left/scale,area.top+r.top/scale,
                     area.left+(r.right+scale-1)/scale,area.top+(r.bottom+scale-1)/scale);
@@ -39,6 +43,7 @@ final class GameTrOcr {
                 for (Text.Line line : block.getLines()) {
                     String rawLine = line.getText();
                     if (rawLine == null || !rawLine.matches(".*[A-Za-z].*")) continue;
+                    if(GameTrTextLayout.hud(rawLine)) continue;
                     Rect box = line.getBoundingBox();
                     if (box == null) continue;
                     blockLines.add(new GameTrTextLayout.Line(rawLine, box.left, box.top, box.right, box.bottom));
@@ -52,7 +57,7 @@ final class GameTrOcr {
                 }
                 if (!blockLines.isEmpty()) blocks.add(blockLines);
             }
-            String merged = blocks.isEmpty() ? GameTrTextLayout.mergePlainText(result.getText()) : GameTrTextLayout.mergeBlocks(blocks);
+            String merged = result.getTextBlocks().isEmpty() ? GameTrTextLayout.mergePlainText(result.getText()) : GameTrTextLayout.mergeBlocks(blocks);
             text = GameTrPolicy.extractEnglishLines(merged);
         }
     }

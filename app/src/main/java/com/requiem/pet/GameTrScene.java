@@ -8,7 +8,9 @@ final class GameTrScene {
     private final ArrayDeque<String> seen = new ArrayDeque<>();
     private ScreenChangePolicy.Signature anchor;
     private boolean visual;
-    private String weak = "";
+    private String weak = "", older = "";
+    private int lastX, lastY;
+    private long lastTime;
 
     boolean confirming() { return !weak.isEmpty(); }
 
@@ -16,7 +18,7 @@ final class GameTrScene {
         seen.clear();
         anchor=null;
         visual=false;
-        weak="";
+        weak=older="";
     }
 
     void observe(ScreenChangePolicy.Signature frame) {
@@ -56,19 +58,33 @@ final class GameTrScene {
 
     // Low-confidence OCR can alternate on consecutive reads even with sentence punctuation.
     boolean confirmWeak(String source, boolean uncertain) {
+        return confirmWeak(source,uncertain,0,0,0,0);
+    }
+
+    boolean confirmWeak(String source,boolean uncertain,int x,int y,int tolerance,long now) {
         if(!uncertain || source.isEmpty() || repeated(source)) {
-            weak="";
+            weak=older="";
             return true;
         }
+        if(now-lastTime>1500 || Math.abs(x-lastX)>tolerance || Math.abs(y-lastY)>tolerance) {
+            weak=older="";
+        }
         String next=key(source);
-        boolean confirmed=weak.equals(next);
+        // Require the current frame to agree with one of the previous two.
+        // Do not vote across changes to amounts or sign, or substitute an older subtitle.
+        boolean confirmed=next.equals(weak) || next.equals(older) &&
+            weak.replaceAll("[^0-9+%.-]","").equals(next.replaceAll("[^0-9+%.-]",""));
+        older=weak;
         weak=next;
+        lastX=x;
+        lastY=y;
+        lastTime=now;
         return confirmed;
     }
 
     void accept(String source, boolean usedVision) {
         visual |= usedVision;
-        weak="";
+        weak=older="";
         if(source.isEmpty()) return;
         add(key(source));
         for(String row:source.split("\\n")) add(key(row));
