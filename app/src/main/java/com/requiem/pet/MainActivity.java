@@ -1053,6 +1053,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void screenShare(boolean show) {
             runOnUiThread(() -> { if (show) shareScreen(); else { ai.cancel(); stopService(new Intent(MainActivity.this, ScreenService.class)); } push(); });
         }
+        @JavascriptInterface public String storyFullManuscript(){try{return ai.storyFullManuscript().toString();}catch(RuntimeException failed){return JsonData.object("error","角色故事全稿暂不可读，原记录保留").toString();}}
         @JavascriptInterface public String storySnapshot(long before){try{return ai.storySnapshot(before).toString();}catch(RuntimeException failed){return JsonData.object("error","角色故事暂不可读，原记录保留").toString();}}
         @JavascriptInterface public String storyCommand(String value){try{ai.storyCommand(new JSONObject(value));return "";}catch(Exception failed){return failed.getMessage()==null?"故事操作失败，原记录保留":failed.getMessage();}}
         @JavascriptInterface public void storyExport(){runOnUiThread(()->{try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/markdown").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"角色故事-"+java.time.LocalDate.now()+".md"),49);}catch(RuntimeException unavailable){report("文件保存页面不可用");}});}

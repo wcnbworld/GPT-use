@@ -19,6 +19,21 @@ final class StoryStore {
         }
         return b.noteText(chapters);
     }
+    synchronized JSONObject fullManuscript(){
+        StoryBook b=read();
+        JSONObject result=new JSONObject();
+        AutomationState.put(result,"seed",b.root.optString("seed"));
+        AutomationState.put(result,"current",b.root.optString("current"));
+        AutomationState.put(result,"summary",b.root.optString("summary"));
+        AutomationState.put(result,"sequence",b.root.optLong("sequence"));
+        AutomationState.put(result,"lastAt",b.root.optLong("lastAt"));
+        JSONArray chapters=new JSONArray();
+        try(Cursor c=archive.getReadableDatabase().rawQuery("SELECT body FROM role_story_chapters ORDER BY id ASC",null)){
+            while(c.moveToNext())try{chapters.put(new JSONObject(c.getString(0)));}catch(JSONException bad){throw new IllegalArgumentException("章节记录无法读取，原记录保留",bad);}
+        }
+        AutomationState.put(result,"chapters",chapters);
+        return result;
+    }
     synchronized JSONObject snapshot(long before){StoryBook b=read();JSONObject result=AutomationState.copy(b.root);result.remove("recent");JSONArray chapters=new JSONArray();boolean older=false;
         try(Cursor c=archive.getReadableDatabase().rawQuery("SELECT body FROM role_story_chapters WHERE id<? ORDER BY id DESC LIMIT 21",new String[]{Long.toString(before>0?before:Long.MAX_VALUE)})){
             while(c.moveToNext()){if(chapters.length()==20){older=true;break;}try{chapters.put(new JSONObject(c.getString(0)));}catch(JSONException bad){throw new IllegalArgumentException("章节记录无法读取，原记录保留",bad);}}

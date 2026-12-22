@@ -21,8 +21,8 @@ android {
         applicationId 'com.requiem.pet'
         minSdk 26
         targetSdk 35
-        versionCode 319
-        versionName '0.2.317'
+        versionCode 320
+        versionName '0.2.318'
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {

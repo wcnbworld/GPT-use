@@ -67,4 +67,101 @@
   const previousNoteBack=window.handleNoteBack;
   window.handleNoteBack=()=>{if(dialog.open){dialog.close();return true;}return previousNoteBack?.()||false;};
   window.addEventListener('focus',()=>{if(dialog.open)load();});
+
+  const fullDialog=$('full-dialog');
+  let fullData=null,fullDesc=false,fullMarkdown='';
+  function buildFullMarkdown(data,desc){
+    const lines=['# 角色故事（虚构）'];
+    if(data.seed?.trim())lines.push('','## 故事底稿','',data.seed.trim());
+    if(data.current?.trim())lines.push('','## 当前剧情','',data.current.trim());
+    const rows=[...(data.chapters||[])].sort((a,b)=>desc?b.id-a.id:a.id-b.id);
+    for(const row of rows){
+      lines.push('','## 第'+row.id+'章 · '+(row.title||''),stamp(row.at),'',(row.content||'').trim());
+    }
+    return lines.join('\n');
+  }
+  function renderFull(){
+    if(!fullData||!fullDialog)return;
+    const rows=[...(fullData.chapters||[])].sort((a,b)=>fullDesc?b.id-a.id:a.id-b.id);
+    const totalChars=rows.reduce((sum,row)=>sum+(row.content||'').replace(/\s+/g,'').length,0);
+    $('full-meta').textContent='共 '+rows.length+' 章 · 约 '+totalChars+' 字 · 更新：'+stamp(fullData.lastAt);
+    $('full-order').textContent=fullDesc?'倒序（最新章起）':'正序（第1章起）';
+    fullMarkdown=buildFullMarkdown(fullData,fullDesc);
+    const jump=$('full-jump');
+    jump.replaceChildren();
+    const defOpt=document.createElement('option');defOpt.value='';defOpt.textContent='跳转章节…';jump.append(defOpt);
+    for(const row of rows){
+      const opt=document.createElement('option');opt.value=String(row.id);opt.textContent='第'+row.id+'章 · '+(row.title||'');jump.append(opt);
+    }
+    const body=$('full-body');
+    body.replaceChildren();
+    if(fullData.seed?.trim()){
+      const sec=document.createElement('details');sec.className='role-story-full-aside';
+      const sum=document.createElement('summary');sum.textContent='故事底稿（固定设定）';
+      const p=document.createElement('p');p.textContent=fullData.seed.trim();
+      sec.append(sum,p);body.append(sec);
+    }
+    if(fullData.current?.trim()){
+      const sec=document.createElement('section');sec.className='role-story-full-current';
+      const h=document.createElement('h3');h.textContent='当前剧情';
+      const p=document.createElement('p');p.textContent=fullData.current.trim();
+      sec.append(h,p);body.append(sec);
+    }
+    if(!rows.length){
+      const p=document.createElement('p');p.className='role-story-full-empty';p.textContent='还没有已生成的章节。';body.append(p);
+      return;
+    }
+    for(const row of rows){
+      const sec=document.createElement('section');sec.className='role-story-full-chapter';sec.id='role-story-full-ch-'+row.id;
+      const h=document.createElement('h3');h.textContent='第'+row.id+'章 · '+(row.title||'');
+      const time=document.createElement('p');time.className='role-story-chapter-date';time.textContent=stamp(row.at);
+      sec.append(h,time);
+      const paras=(row.content||'').trim().split(/\n\s*\n+/);
+      for(const para of paras){
+        const text=para.trim();if(!text)continue;
+        const p=document.createElement('p');p.textContent=text;sec.append(p);
+      }
+      body.append(sec);
+    }
+  }
+  function openFull(){
+    if(!fullDialog)return;
+    const tip=$('full-tip');tip.hidden=true;tip.textContent='';
+    try{
+      if(native?.storyFullManuscript){
+        const parsed=JSON.parse(native.storyFullManuscript());
+        if(parsed.error)throw new Error(parsed.error);
+        fullData=parsed;
+      }else{
+        fullData={seed:$('seed').value,current:$('current').value,lastAt:0,chapters:[...chapters.values()]};
+      }
+      if(!fullDialog.open)fullDialog.showModal();
+      renderFull();
+      fullDialog.scrollTop=0;
+    }catch(error){
+      if(!fullDialog.open)fullDialog.showModal();
+      tip.hidden=false;tip.textContent=error.message||String(error);
+    }
+  }
+  $('full-open')?.addEventListener('click',openFull);
+  $('full-close')?.addEventListener('click',()=>fullDialog?.close());
+  $('full-order')?.addEventListener('click',()=>{fullDesc=!fullDesc;renderFull();fullDialog.scrollTop=0;});
+  $('full-top')?.addEventListener('click',()=>{if(fullDialog)fullDialog.scrollTop=0;});
+  $('full-bottom')?.addEventListener('click',()=>{if(fullDialog)fullDialog.scrollTop=fullDialog.scrollHeight;});
+  $('full-jump')?.addEventListener('change',event=>{
+    const id=event.target.value;if(!id)return;
+    const el=document.getElementById('role-story-full-ch-'+id);
+    if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  $('full-export')?.addEventListener('click',()=>{if(!native?.storyExport){const tip=$('full-tip');tip.hidden=false;tip.textContent='请在安卓版本中导出';return;}native.storyExport();});
+  $('full-copy')?.addEventListener('click',async()=>{
+    const tip=$('full-tip');tip.hidden=false;
+    try{
+      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(fullMarkdown);}
+      else{const ta=document.createElement('textarea');ta.value=fullMarkdown;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();document.execCommand('copy');ta.remove();}
+      tip.textContent='已复制全稿（约 '+fullMarkdown.length+' 字符）';
+    }catch(err){tip.textContent='复制失败，可使用「导出 .md」';}
+  });
+  const previousStoryBack=window.handleNoteBack;
+  window.handleNoteBack=()=>{if(fullDialog?.open){fullDialog.close();return true;}return previousStoryBack?.()||false;};
 })();
