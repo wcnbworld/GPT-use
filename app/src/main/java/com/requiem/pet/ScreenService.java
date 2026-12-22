@@ -366,7 +366,6 @@ public final class ScreenService extends Service {
     }
     @Override public void onDestroy() {
         main.removeCallbacks(closeQuickCapture);quickExpiry.cancel();
-        if(running) ai.gameShareEnded();
         running = false; active = false; if(!ai.watchScreenshot())ai.stopTogether();clearFrames();
         if (current == this) current = null;
         if (capture != null) capture.post(this::releaseCaptureResources);
