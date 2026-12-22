@@ -29,6 +29,32 @@ final class TaskBook {
         if(raw!=null)for(String value:raw.split("[,，\\n]")){String tag=value.trim();if(tag.isEmpty())continue;if(tag.length()>20)throw new IllegalArgumentException("每个标签最多20字");values.add(tag);}
         if(values.size()>8)throw new IllegalArgumentException("每条内容最多8个标签");return new JSONArray(values);
     }
+    JSONObject upsertPinnedNote(String id,String text,String rawTags,String folder,long now){
+        String cleanText=content(text,"note");
+        JSONArray cleanTags=tags(rawTags);
+        String cleanFolder=NoteProtocol.folder(folder);
+        JSONObject item=find(id);
+        if(item==null){
+            int notes=0;for(int i=0;i<items.length();i++)if("note".equals(items.optJSONObject(i).optString("kind")))notes++;
+            if(notes>=NoteProtocol.MAX_NOTES)throw new IllegalArgumentException("最多保存500篇笔记");
+            item=JsonData.object("id",id,"text",cleanText,"kind","note","tags",cleanTags,"folder",cleanFolder,"pinned",true,"due",0L,"created",now,"done",false,"delivered",false);
+            NoteProtocol.touch(item,device,now);
+            items.put(item);
+            return item;
+        }
+        if(!"note".equals(item.optString("kind")))throw new IllegalArgumentException("置顶故事笔记标识冲突");
+        try{
+            boolean changed=!cleanText.equals(item.optString("text"))
+                ||!cleanFolder.equals(item.optString("folder"))
+                ||!cleanTags.toString().equals(item.optJSONArray("tags")==null?"[]":item.optJSONArray("tags").toString())
+                ||!item.optBoolean("pinned");
+            if(changed){
+                item.put("text",cleanText).put("tags",cleanTags).put("folder",cleanFolder).put("pinned",true);
+                NoteProtocol.touch(item,device,now);
+            }
+        }catch(JSONException e){throw new IllegalStateException(e);}
+        return item;
+    }
     void edit(String id,String text,String rawTags){
         JSONObject item=find(id);if(item==null)throw new IllegalArgumentException("该内容已不存在，请刷新");
         String value=content(text,item.optString("kind","todo"));JSONArray labels=tags(rawTags);

@@ -41,4 +41,25 @@ public class StoryBookTest {
     @Test public void explicitSearchStillWorksAndReadingPlansAreNotMistakenForRoleFiction(){
         assertFalse(StoryBook.searchAllowed("你的故事发展到哪里了"));assertTrue(StoryBook.searchAllowed("搜索角色故事里提到的真实港口"));assertFalse(StoryBook.storyPrompt("我明天准备阅读下一章"));assertTrue(StoryBook.storyPrompt("继续写下一章"));
     }
+    @Test public void cutSentenceAndNoteTextKeepCleanChineseBoundaries(){
+        String text="港口起了薄雾。小雅把信折好放进口袋里，顺手拉紧了外套领口。远处的灯塔慢慢亮了起来。";
+        String cut=StoryBook.cutSentence(text,30);
+        assertTrue(cut.endsWith("。")||cut.endsWith("，"));
+        assertTrue(cut.length()<=30);
+        StoryBook b=book();
+        b.apply(chapter("港口起了薄雾，小雅站在石阶边等船。"),now+1,false);
+        String note=b.noteText(b.root.optJSONArray("recent"));
+        assertTrue(note.contains("角色故事（自动置顶）"));
+        assertTrue(note.contains("第1章 · 港口来信"));
+    }
+    @Test public void upsertPinnedNoteReusesIdAndStaysPinned(){
+        TaskBook tb=new TaskBook("[]","dev-1");
+        tb.upsertPinnedNote(StoryBook.PINNED_NOTE_ID,"第一版故事","角色故事","角色故事",now);
+        tb.upsertPinnedNote(StoryBook.PINNED_NOTE_ID,"第二版故事","角色故事","角色故事",now+1);
+        assertEquals(1,tb.items().length());
+        JSONObject row=tb.find(StoryBook.PINNED_NOTE_ID);
+        assertNotNull(row);
+        assertTrue(row.optBoolean("pinned"));
+        assertEquals("第二版故事",row.optString("text"));
+    }
 }

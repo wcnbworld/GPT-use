@@ -46,4 +46,11 @@ public class VoiceTextTest {
         String text=sentence+"字".repeat(20)+"，"+"字".repeat(40);
         assertEquals(sentence.length(),VoiceText.naturalSpeechEnd(text,0,108));
     }
+    @Test public void streamingAndNaturalKeepClosingQuotesAndEllipsesTogether(){
+        String q="她说：“你好呀。”下一句";
+        assertEquals("她说：“你好呀。”".length(),VoiceText.stableSpeechEnd(q,0));
+        assertEquals(0,VoiceText.stableSpeechEnd("等等... 还没说完",0));
+        String ell="字".repeat(60)+"..."+"字".repeat(60);
+        assertEquals(63,VoiceText.naturalSpeechEnd(ell,0,108));
+    }
 }

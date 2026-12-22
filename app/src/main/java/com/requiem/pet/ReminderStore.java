@@ -67,6 +67,15 @@ final class ReminderStore {
         try{save(c,book);}catch(RuntimeException failure){if(target!=null)target.delete();throw failure;}
         return "已保存到笔记 → 随手记："+LifeMemory.cut(text.split("\\n",2)[0],70)+(target!=null?"。原始截图保存在本机。":"");
     }
+    static synchronized void syncRoleStoryNote(Context c,String text){
+        if(c==null||text==null||text.trim().isEmpty())return;
+        try{
+            Context app=c.getApplicationContext();
+            TaskBook book=load(app);
+            book.upsertPinnedNote(StoryBook.PINNED_NOTE_ID,text,"角色故事","角色故事",System.currentTimeMillis());
+            save(app,book);
+        }catch(RuntimeException ignored){/* Never break story saving if note storage is full or unavailable. */}
+    }
     static synchronized JSONObject saveNote(Context c,String id,String text,String tags,String folder){
         folder=NoteProtocol.folder(folder);TaskBook book=load(c);JSONObject row;
         if(id==null||id.isEmpty())row=book.add(new TaskCommand(text,0,"note",tags),System.currentTimeMillis());

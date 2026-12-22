@@ -126,4 +126,14 @@ public class ExperienceTest {
         cadence.reset();assertTrue(cadence.due(68002));assertEquals(0,cadence.delayMs(68002));
     }
     @Test public void newsSurvivesUnansweredIdleChatButHonorsLockAndNight(){ProactiveStatus.Input in=ready();in.news=true;in.newsAt=20000;in.waitingReply=true;assertEquals(20000,ProactiveStatus.evaluate(in).nextAt);in.casual=false;in.watching=true;in.frameReady=false;assertEquals(20000,ProactiveStatus.evaluate(in).nextAt);in.now=20000;assertEquals("ready",ProactiveStatus.evaluate(in).state);in.unlocked=false;assertEquals("locked",ProactiveStatus.evaluate(in).state);in.unlocked=true;in.hour=23;assertEquals("night",ProactiveStatus.evaluate(in).state);}
+    @Test public void bubblePagesKeepClosingQuotesAndFallbackToClauses() {
+        String quoted = "字".repeat(48) + "他说：“没关系。”" + "字".repeat(60);
+        List<String> pages = BubblePages.split(quoted, 100);
+        assertEquals(quoted, String.join("", pages));
+        assertTrue(pages.get(0).endsWith("。”"));
+        String clauseOnly = "字".repeat(55) + "，" + "字".repeat(65);
+        List<String> clausePages = BubblePages.split(clauseOnly, 100);
+        assertEquals(clauseOnly, String.join("", clausePages));
+        assertTrue(clausePages.get(0).endsWith("，"));
+    }
 }

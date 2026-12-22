@@ -10,6 +10,15 @@ final class StoryStore {
     StoryStore(CloudArchive archive){this.archive=archive;archive.getWritableDatabase().execSQL("CREATE TABLE IF NOT EXISTS role_story_chapters(id INTEGER PRIMARY KEY,at INTEGER NOT NULL,hash TEXT UNIQUE NOT NULL,body TEXT NOT NULL)");StoryBook recovered=read();if(recovered.root.optBoolean("inFlight")||recovered.root.optString("status").equals("正在续写角色故事")){recovered.failure(System.currentTimeMillis());save(recovered);}}
     synchronized StoryBook read(){return new StoryBook(archive.storyState());}
     synchronized void save(StoryBook book){archive.storyState(book.serialize());}
+    synchronized String pinnedNoteText(){
+        StoryBook b=read();
+        if(b.root.optString("seed").isBlank()&&b.root.optLong("sequence")==0)return "";
+        JSONArray chapters=new JSONArray();
+        try(Cursor c=archive.getReadableDatabase().rawQuery("SELECT body FROM role_story_chapters ORDER BY id DESC LIMIT 20",null)){
+            while(c.moveToNext())try{chapters.put(new JSONObject(c.getString(0)));}catch(JSONException ignored){}
+        }
+        return b.noteText(chapters);
+    }
     synchronized JSONObject snapshot(long before){StoryBook b=read();JSONObject result=AutomationState.copy(b.root);result.remove("recent");JSONArray chapters=new JSONArray();boolean older=false;
         try(Cursor c=archive.getReadableDatabase().rawQuery("SELECT body FROM role_story_chapters WHERE id<? ORDER BY id DESC LIMIT 21",new String[]{Long.toString(before>0?before:Long.MAX_VALUE)})){
             while(c.moveToNext()){if(chapters.length()==20){older=true;break;}try{chapters.put(new JSONObject(c.getString(0)));}catch(JSONException bad){throw new IllegalArgumentException("章节记录无法读取，原记录保留",bad);}}

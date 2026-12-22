@@ -83,7 +83,6 @@ public final class ScreenService extends Service {
     private Image latestRaw;
     private long rawSession;
     private ScreenChangePolicy.Signature lastSignature;
-    private byte[] lastGameTrGrid;
     private long lastForegroundIdentity=-1;
     private volatile long sampledFrames,stableFrameSkips,encodedFrames;
     private final CaptureCadence cadence = new CaptureCadence();
@@ -106,7 +105,7 @@ public final class ScreenService extends Service {
     static void endAfterQuickCapture(){ScreenService service=current;if(service==null)return;service.main.post(()->{
         if(current!=service||!service.running||!active)return;
         service.main.removeCallbacks(service.closeQuickCapture);
-        if(service.ai.togetherActive()||service.ai.gameTrActive()){service.quickExpiry.cancel();return;}
+        if(service.ai.togetherActive()){service.quickExpiry.cancel();return;}
         service.quickExpiry.arm(service.quickOwner,SystemClock.uptimeMillis());
         service.main.postDelayed(service.closeQuickCapture,QuickCaptureExpiry.DELAY_MS);modeChanged();
     });}
@@ -125,36 +124,7 @@ public final class ScreenService extends Service {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         manager.createNotificationChannel(new NotificationChannel("screen", "画面共享状态", NotificationManager.IMPORTANCE_LOW));
     }
-    private volatile boolean gameVisible=true;
-    private volatile boolean gameOwned;
-    static boolean gameContentVisible() {
-        ScreenService service=current;
-        return service==null || !service.gameOwned || service.gameVisible;
-    }
-    private int startingGame;
-    static void endGameShare(Context context) {
-        ScreenService service=current;
-        if(service!=null) service.main.post(()->{
-            if(current==service && service.gameOwned && !service.ai.gameTrActive() && !service.ai.togetherActive())
-                endAfterAutomaticWatch(context);
-        });
-    }
-    static void flushGameTrFrame() { processGameFrame(true); }
-    static void processLatestGameFrame() { processGameFrame(false); }
-    private static void processGameFrame(boolean reset) {
-        ScreenService service = current;
-        if (service == null || !active || !unlocked) return;
-        Handler cap = service.capture;
-        if (cap == null) return;
-        cap.post(() -> {
-            if(current!=service || !service.ai.gameTrActive()) return;
-            cap.removeCallbacks(service.processPending);
-            service.processingScheduled=false;
-            if(reset) service.lastGameTrGrid = null;
-            service.processPending.run();
-        });
-    }
-    static void modeChanged(){ScreenService service=current;if(service!=null)service.main.post(()->{if(current==service&&service.running&&active)try{if(service.ai.togetherActive()||service.ai.gameTrActive()){service.quickExpiry.cancel();service.main.removeCallbacks(service.closeQuickCapture);}service.getSystemService(NotificationManager.class).notify(9,service.captureNotification());}catch(RuntimeException ignored){}});}
+    static void modeChanged(){ScreenService service=current;if(service!=null)service.main.post(()->{if(current==service&&service.running&&active)try{if(service.ai.togetherActive()){service.quickExpiry.cancel();service.main.removeCallbacks(service.closeQuickCapture);}service.getSystemService(NotificationManager.class).notify(9,service.captureNotification());}catch(RuntimeException ignored){}});}
     static void endAfterAutomaticWatch(Context context){active=false;clearFrames();status="自动一起看已结束，屏幕共享已停止";ScreenService service=current;if(service!=null)service.stopSelf();else context.stopService(new Intent(context,ScreenService.class));}
     private Notification captureNotification(){
         boolean gamePaused=ai.gameQuietActive()&&ai.gameQuietBlocksWatch();
@@ -162,7 +132,7 @@ public final class ScreenService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class).putExtra("openChat", true), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stopTogether=PendingIntent.getService(this,3,new Intent(this,ScreenService.class).setAction(STOP_TOGETHER),PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, "screen").setSmallIcon(R.drawable.ic_pet)
-            .setContentTitle(ai.gameTrActive()?"桌宠 · GAME TR 运行中":gamePaused?"桌宠 · 游戏免打扰，共享保留":ai.togetherActive()?"桌宠 · 一起看运行中":quickExpiry.armed()?"桌宠 · 单次取图完成":"桌宠 · 一起看未运行，屏幕共享保留").setContentText(ai.gameTrActive()?"正在识别游戏字幕，停止共享将结束翻译":gamePaused?"自动画面处理已暂停，手动附图仍可使用":ai.togetherActive()?"正在按设置评价共享画面，可随时停止":quickExpiry.armed()?"约3秒后结束共享，当前截图继续用于本次点评":"仅保留屏幕共享会话；停止共享后，下次需要重新授权")
+            .setContentTitle(gamePaused?"桌宠 · 游戏免打扰，共享保留":ai.togetherActive()?"桌宠 · 一起看运行中":quickExpiry.armed()?"桌宠 · 单次取图完成":"桌宠 · 一起看未运行，屏幕共享保留").setContentText(gamePaused?"自动画面处理已暂停，手动附图仍可使用":ai.togetherActive()?"正在按设置评价共享画面，可随时停止":quickExpiry.armed()?"约3秒后结束共享，当前截图继续用于本次点评":"仅保留屏幕共享会话；停止共享后，下次需要重新授权")
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open);
         if(ai.togetherActive())builder.addAction(new Notification.Action.Builder(null,"停止一起看",stopTogether).build());
         return builder.addAction(new Notification.Action.Builder(null,"停止共享",stop).build()).build();
@@ -179,10 +149,6 @@ public final class ScreenService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if(intent!=null&&STOP_TOGETHER.equals(intent.getAction())){ai.stopTogether();return START_NOT_STICKY;}
         if (intent == null || STOP.equals(intent.getAction())) { ensureForegroundBeforeStop(); stopSelf(); return START_NOT_STICKY; }
-        int token=intent.getIntExtra("gameTrToken",0);
-        if(projection!=null && token!=0){ai.beginSharedGame(token,intent.getStringExtra("gameTrPackage"));return START_NOT_STICKY;}
-        startingGame=token;
-        if(token!=0 && !ai.pendingGameShare(token)){ensureForegroundBeforeStop();stopSelf();return START_NOT_STICKY;}
         if (projection != null) {if(intent.getBooleanExtra("together",false))ai.startTogether();return START_NOT_STICKY;}
         Intent result = Build.VERSION.SDK_INT >= 33 ? intent.getParcelableExtra("permission", Intent.class) : intent.getParcelableExtra("permission");
         if (result == null) { ensureForegroundBeforeStop(); stopSelf(); return START_NOT_STICKY; }
@@ -206,12 +172,10 @@ public final class ScreenService extends Service {
                     active = false; clearFrames(); status = "系统已停止共享，请重新授权"; stopSelf();
                 }
                 @Override public void onCapturedContentVisibilityChanged(boolean visible) {
-                    if(!running || !gameOwned) return;
-                    gameVisible=visible;
                     if(!visible) {
                         clearFrames();
                         capture.post(ScreenService.this::releaseRaw);
-                    } else flushGameTrFrame();
+                    }
                 }
                 @Override public void onCapturedContentResize(int width, int height) { queueResize(width, height); }
             }, main);
@@ -240,11 +204,6 @@ public final class ScreenService extends Service {
             if(togetherOwned){
                 String error=ai.startTogether();if(!error.isEmpty()){android.widget.Toast.makeText(this,error,android.widget.Toast.LENGTH_LONG).show();stopSelf();}
             }
-            if(token!=0) {
-                gameOwned=true;
-                startingGame=0;
-                if(!ai.beginSharedGame(token,intent.getStringExtra("gameTrPackage"))){stopSelf();return START_NOT_STICKY;}
-            }
             main.post(pulse);
         } catch (RuntimeException failure) { status = "画面共享启动失败，请重新授权"; stopSelf(); }
         return START_NOT_STICKY;
@@ -267,7 +226,6 @@ public final class ScreenService extends Service {
         int oldWidth = captureWidth, oldHeight = captureHeight;
         try {
             replacement = ImageReader.newInstance(size.width, size.height, PixelFormat.RGBA_8888, 3);
-            lastGameTrGrid = null;
         releaseRaw(); clearFrames();
             // Resize the existing display only once per actual size change; never restart projection or toggle its surface on a timer.
             display.resize(size.width, size.height, captureDensity);
@@ -289,25 +247,23 @@ public final class ScreenService extends Service {
             DisplayMetrics metrics = displayMetrics(); queueResize(metrics.widthPixels, metrics.heightPixels);
         }
     }
-    private long lastTrCheck;
     private void imageAvailable(ImageReader source) {
         if (source != reader) return;
         try {
             Image image = source.acquireLatestImage();
             if (image == null) return;
-            if (!running || !active || !unlocked || !gameVisible || OutsideCameraActivity.isActive()) { image.close(); releaseRaw(); return; }
+            if (!running || !active || !unlocked || OutsideCameraActivity.isActive()) { image.close(); releaseRaw(); return; }
             if (latestRaw != null) latestRaw.close();
             latestRaw = image; rawSession = currentSession();
-            if(ai.gameQuietActive()&&ai.gameQuietBlocksWatch()&&!ai.gameTrActive()){
+            if(ai.gameQuietActive()&&ai.gameQuietBlocksWatch()){
                 if(processingScheduled){capture.removeCallbacks(processPending);processingScheduled=false;}
                 cadence.reset();status="游戏免打扰 · 暂停自动画面处理 · 手动提问即时取图";return;
             }
-            cadence.together(ai.togetherActive()||ai.gameTrActive());
+            cadence.together(ai.togetherActive());
             cadence.purchase(ai.purchaseCapturePriority());
             long now=SystemClock.uptimeMillis();
-            long delay=ai.gameTrActive() && !ai.togetherActive() && !ai.purchaseCapturePriority()
-                ? lastTrCheck+ai.gameTrDelay()-now : cadence.delayMs(now);
-            if (delay<=0 || !ai.gameTrActive() && cadence.due(now)) {
+            long delay=cadence.delayMs(now);
+            if (delay<=0 || cadence.due(now)) {
                 capture.removeCallbacks(processPending); processingScheduled = false; processRaw(false);
             } else if (!processingScheduled) {
                 processingScheduled = true;
@@ -351,9 +307,7 @@ public final class ScreenService extends Service {
         if(capture==null||!capture.post(read)){main.removeCallbacks(timeout);timeout.run();}
     }
     private Frame processRaw(boolean forced) {
-        if(!forced&&ai.gameQuietActive()&&ai.gameQuietBlocksWatch()&&!ai.gameTrActive())return null;
-        if(ai.gameTrActive()) lastTrCheck=SystemClock.uptimeMillis();
-        if(!forced&&ai.gameTrActive()&&ai.gameTrBusy())return latestFrame;
+        if(!forced&&ai.gameQuietActive()&&ai.gameQuietBlocksWatch())return null;
         if (latestRaw == null || !running || !active || !unlocked || rawSession != currentSession() || ai.cloudAuthUi() || OutsideCameraActivity.isActive()) return null;
         long captureSession = rawSession;
         Bitmap padded = null, frame = null;
@@ -363,10 +317,7 @@ public final class ScreenService extends Service {
             DisplayMetrics metrics=displayMetrics();
             ScreenChangePolicy.Signature signature=FrameSignature.read(buffer,latestRaw.getWidth(),latestRaw.getHeight(),plane.getRowStride(),plane.getPixelStride(),metrics.widthPixels,metrics.heightPixels,PetService.captureMasks());
             sampledFrames++;long identityVersion=PhoneControlService.foregroundIdentityVersion();
-            boolean trMode = ai.gameTrActive();
-            byte[] fineGrid = trMode ? GameTrPolicy.readFineGrid(buffer, latestRaw.getWidth(), latestRaw.getHeight(), plane.getRowStride(), plane.getPixelStride(), metrics.widthPixels, metrics.heightPixels, PetService.captureMasks()) : null;
-            boolean fineChanged = trMode && GameTrPolicy.fineGridChanged(lastGameTrGrid, fineGrid);
-            if(!forced&&!fineChanged&&!ScreenChangePolicy.different(lastSignature,signature)&&identityVersion==lastForegroundIdentity){
+            if(!forced&&!ScreenChangePolicy.different(lastSignature,signature)&&identityVersion==lastForegroundIdentity){
                 synchronized(ScreenService.class){if(latestFrame!=null&&latestFrame.session==captureSession&&running&&active&&unlocked){stableFrameSkips++;if(!latestFrame.blank)status="画面已就绪 · 稳定画面轻量检测";cadence.processed(SystemClock.uptimeMillis(),false);return latestFrame;}}
             }
             // Only changed/explicitly requested frames allocate bitmaps and verify application identity.
@@ -382,7 +333,7 @@ public final class ScreenService extends Service {
             identityVersion=PhoneControlService.confirmedForegroundVersion(app);
             boolean appChanged;
             synchronized(ScreenService.class){appChanged=latestFrame!=null&&!latestFrame.app.key().equals(app.key());if(appChanged)changes.reset();}
-            boolean changed = appChanged||fineChanged||ScreenChangePolicy.different(lastSignature, signature);
+            boolean changed = appChanged||ScreenChangePolicy.different(lastSignature, signature);
             if(!forced&&!changed){
                 synchronized(ScreenService.class){if(latestFrame!=null&&latestFrame.session==captureSession){lastForegroundIdentity=identityVersion;cadence.processed(SystemClock.uptimeMillis(),false);return latestFrame;}}
             }
@@ -390,9 +341,8 @@ public final class ScreenService extends Service {
             synchronized (ScreenService.class) {
                 if (!running || !active || !unlocked || captureSession != session) return null;
                 latestFrame = new Frame(Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP), signature, captureSession,app);
-                lastSignature = signature;lastGameTrGrid = fineGrid;lastForegroundIdentity=identityVersion;encodedFrames++;cadence.processed(SystemClock.uptimeMillis(), forced || changed);
+                lastSignature = signature;lastForegroundIdentity=identityVersion;encodedFrames++;cadence.processed(SystemClock.uptimeMillis(), forced || changed);
                 status = latestFrame.blank ? "共享画面近乎黑屏 · 可用文字闲聊，游戏画面可能不可录制" : cadence.intervalMs() > 2000 ? "画面已就绪 · 空闲低频读取 · 提问即时取图" : "画面已就绪 · 画面变化后才主动点评";
-                if (ai.gameTrActive()) ai.onGameTrFrameReady();
                 return latestFrame;
             }
         } finally {
@@ -404,7 +354,7 @@ public final class ScreenService extends Service {
         @Override public void run() {
             if (!active) return;
             if (!PetRepository.get(ScreenService.this).overlayActive) ai.proactive(unlocked);
-            main.postDelayed(this, (ai.togetherActive()||ai.gameTrActive())?600:5000);
+            main.postDelayed(this, ai.togetherActive()?600:5000);
         }
     };
     private void releaseCaptureResources(){
@@ -416,7 +366,6 @@ public final class ScreenService extends Service {
     }
     @Override public void onDestroy() {
         main.removeCallbacks(closeQuickCapture);quickExpiry.cancel();
-        if(startingGame!=0) ai.cancelGameShare(startingGame);
         if(running) ai.gameShareEnded();
         running = false; active = false; if(!ai.watchScreenshot())ai.stopTogether();clearFrames();
         if (current == this) current = null;
