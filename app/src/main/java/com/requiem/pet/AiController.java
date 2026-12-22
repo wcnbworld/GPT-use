@@ -63,7 +63,7 @@ public final class AiController {
     public boolean gameQuietBlocksWatch(){return gameQuiet.active()&&!(gameWatchAllowed&&together&&!automaticTogether);}
     public synchronized boolean automaticReply(long at){return at>0&&at==latestAutomaticContentAt;}
     public synchronized boolean automaticReplyAllowed(long at){return !gameQuiet.active()||gameWatchAllowed&&at==latestWatchContentAt;}
-    public void gameQuietChanged(boolean active){gameWatchAllowed=false;if(active){if(automaticWork&&busy())cancel();NotificationForwarder.pauseForGame(context);}ScreenService.modeChanged();}
+    public void gameQuietChanged(boolean active){gameWatchAllowed=false;if(active){if(automaticWork&&busy())cancel();NotificationForwarder.pauseForGame(context);}ScreenService.modeChanged();PetService.gameQuietModeChanged();}
     JSONObject gameQuietSettingsSnapshot(){return gameQuiet.snapshot();}
     public void configureGameQuiet(JSONObject value)throws Exception{gameQuiet.configure(value);}
     private final AutoWatchSettings autoWatch;
@@ -464,6 +464,7 @@ public final class AiController {
     }
     @SuppressWarnings("deprecation")
     boolean postProactiveNotification(String categoryKey, String categoryOrTitle, String body, boolean ignoreSwitch) {
+        if (gameQuiet.active()) return false;
         if ((!ignoreSwitch && !settings.proactiveNotifyAllowed(categoryKey)) || body == null || body.trim().isEmpty()) return false;
         try {
             android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
