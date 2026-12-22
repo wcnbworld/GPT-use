@@ -60,6 +60,13 @@
   $('from-persona').addEventListener('click',()=>{try{if(!native?.personaSnapshot)throw new Error('请在安卓版本中使用');const persona=JSON.parse(native.personaSnapshot());if(!persona.sections?.base)throw new Error('当前没有可填入的角色设定');if($('seed').value.trim()&&!confirm('用现有人设替换尚未保存的底稿内容？'))return;$('seed').value=persona.sections.base;editState();}catch(error){$('status').textContent=error.message;}});
   $('write').addEventListener('click',()=>{if(dirty){$('status').textContent='请先保存故事设置，再续写';return;}try{command({operation:'write'});load();}catch(error){$('status').textContent=error.message;}});
   $('cancel-queued').addEventListener('click',()=>{try{command({operation:'cancelQueued'});load();}catch(error){$('status').textContent=error.message;}});
+  $('import')?.addEventListener('click',()=>{if(!native?.storyImport){$('status').textContent='请在安卓版本中导入';return;}if(!confirm('导入 .md / .json 全稿会覆盖当前本机全部章节，建议先导出备份。确定继续？'))return;native.storyImport();});
+  $('cloud-replace')?.addEventListener('click',()=>{if(!native?.cloudAction){$('status').textContent='请在安卓版本中操作';return;}if(!confirm('用 Google Drive 上最新的故事文件覆盖本机全部章节、底稿和当前剧情？'))return;$('status').textContent='正在从 Google Drive 覆盖本机故事…';native.cloudAction('story-replace','');});
+  $('reset')?.addEventListener('click',()=>{
+    if(!confirm('确定清空全部章节、当前剧情和梗概并重新开始？\n（点击“确定”会保留当前故事底稿，并同步清空置顶笔记）'))return;
+    try{command({operation:'reset',keepSeed:true});chapters.clear();chapterNodes.clear();$('chapters').replaceChildren();dirty=false;loaded=false;historyDirty=true;load();}
+    catch(error){$('status').textContent=error.message||String(error);}
+  });
   $('export').addEventListener('click',()=>{if(!native?.storyExport){$('status').textContent='请在安卓版本中导出';return;}native.storyExport();});
   $('cloud-sync')?.addEventListener('click',()=>{if(!native?.cloudAction){$('status').textContent='请在安卓版本中同步角色故事';return;}if(dirty){$('status').textContent='请先保存故事设置，再同步到云端';return;}$('status').textContent='正在同步角色故事到 Google Drive…';native.cloudAction('story','');});
   $('older').addEventListener('click',()=>{if(nextBefore)load(nextBefore);});

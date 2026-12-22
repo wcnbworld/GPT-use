@@ -93,11 +93,11 @@ final class CloudController {
         if(action.equals("notes-folder-unlink")){if(busy){notice("请完成或取消当前操作后再断开文件夹");return;}clearFolder();notesStatus="已断开文件夹，云端文件保留；下次手动同步使用原隐藏应用数据区";notice(notesStatus);return;}
         if(busy){notice("正在处理，请等待完成或取消");return;}
         if(action.equals("preview")){boolean listed=false;for(int i=0;i<files.length();i++)if(file.equals(files.optJSONObject(i).optString("id")))listed=true;if(!listed){notice("请从当前账号的云端列表选择备份");return;}}
-        if(!Arrays.asList("list","backup","preview","notes","notes-folder-pick","story").contains(action)){notice("不支持的云端操作");return;}
+        if(!Arrays.asList("list","backup","preview","notes","notes-folder-pick","story","story-replace").contains(action)){notice("不支持的云端操作");return;}
         if(email().isEmpty()){if(action.equals("notes"))notesStatus="请先登录Google账号";notice("请先登录Google账号");return;}if(!available()){if(action.equals("notes")){notesStatus=status;notice(status);}return;}
         pendingFolder=action.equals("notes")?noteFolder().optString("id"):"";
         try{if(!pendingFolder.isEmpty())NoteFolder.id(pendingFolder);}catch(IllegalArgumentException invalid){notice("文件夹连接无效，请重新选择文件夹；未开始同步");return;}
-        int ticket=begin(action.equals("notes-folder-pick")?"选择笔记云端文件夹":action.equals("notes")?"双向同步笔记":action.equals("list")?"读取最近20份云端备份":action.equals("story")?"同步角色故事":action.equals("backup")?"备份到Google Drive":"下载并预览备份");if(ticket<0)return;
+        int ticket=begin(action.equals("notes-folder-pick")?"选择笔记云端文件夹":action.equals("notes")?"双向同步笔记":action.equals("list")?"读取最近20份云端备份":action.equals("story")?"同步角色故事":action.equals("story-replace")?"从云端覆盖角色故事":action.equals("backup")?"备份到Google Drive":"下载并预览备份");if(ticket<0)return;
         pendingAction=action+":"+file;authorize(ticket);
     }
     private void authorize(int ticket){
@@ -130,6 +130,7 @@ final class CloudController {
             Object answer;
             if(action.startsWith("notes:")){synchronizeNotes(ticket,account,token,folderId);return;}
             if(action.startsWith("story:")){synchronizeStory(ticket,account,token);return;}
+            if(action.startsWith("story-replace:")){replaceStoryFromCloud(ticket,account,token);return;}
             if(action.startsWith("notes-folder-pick:"))answer=drive.noteFolder(token,pickedId);
             else
             if(action.startsWith("list:"))answer=drive.list(token);
@@ -145,7 +146,16 @@ final class CloudController {
                 else{JSONObject bundle=(JSONObject)answer;remote=bundle.optJSONObject("remote");JSONObject info=bundle.optJSONObject("preview");previewId=CloudProtocol.id();previewFingerprint=bundle.optString("fingerprint");
                     JSONObject cloudSettings=remote.optJSONObject("settings");preview=JsonData.object("id",previewId,"created_at",info.optString("created_at"),"device",info.optString("device"),"added",info.optInt("added"),"total",info.optInt("total"),"pins",info.optInt("pins"),"persona",cloudSettings.optString("persona"),"proactive_enabled",cloudSettings.optBoolean("proactive_enabled"),"idle_seconds",cloudSettings.optLong("idle_seconds"),"cooldown_seconds",cloudSettings.optLong("cooldown_seconds"),"summary",remote.optJSONObject("memory").optString("summary"));done("预览完成；确认后才合并，不覆盖本地已有消息");}
             });
-        }catch(Exception|OutOfMemoryError failure){main.post(()->{if(!current(ticket)||!account.equals(email()))return;if(failure instanceof DriveApi.Failure&&((DriveApi.Failure)failure).expired)clearToken();if(action.startsWith("notes:"))notesStatus="笔记同步未完成："+error(failure)+"；已保存的本机笔记不受影响";if(action.startsWith("story:"))storyStatus="角色故事云同步未完成："+error(failure);done(error(failure));});}});
+        }catch(Exception|OutOfMemoryError failure){main.post(()->{if(!current(ticket)||!account.equals(email()))return;if(failure instanceof DriveApi.Failure&&((DriveApi.Failure)failure).expired)clearToken();if(action.startsWith("notes:"))notesStatus="笔记同步未完成："+error(failure)+"；已保存的本机笔记不受影响";if(action.startsWith("story:")||action.startsWith("story-replace:"))storyStatus="角色故事云同步未完成："+error(failure);done(error(failure));});}});
+    }
+    private void replaceStoryFromCloud(int ticket,String account,String token)throws Exception{
+        JSONArray snapshots=drive.listStories(token);
+        if(snapshots.length()==0)throw new IllegalArgumentException("Google Drive 上还没有角色故事文件");
+        if(!current(ticket))return;
+        JSONObject remoteDoc=drive.downloadStory(token,snapshots.getJSONObject(0).getString("id"));
+        JSONObject replaceResult=ai.storyCloudReplace(remoteDoc);
+        final int totalCount=replaceResult.optInt("total",0);
+        main.post(()->{if(!current(ticket)||!account.equals(email()))return;storyStatus="已从 Google Drive 覆盖本机故事（共"+totalCount+"章）";done(storyStatus);});
     }
     private void synchronizeStory(int ticket,String account,String token)throws Exception{
         JSONArray snapshots=drive.listStories(token);int added=0;

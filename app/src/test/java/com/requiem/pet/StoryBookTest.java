@@ -62,4 +62,31 @@ public class StoryBookTest {
         assertTrue(row.optBoolean("pinned"));
         assertEquals("第二版故事",row.optString("text"));
     }
+    @Test public void resetClearsChaptersStateAndOptionallyKeepsSeed(){
+        StoryBook b=book();
+        b.apply(chapter("第一章正文内容。"),now+1,false);
+        long rev=b.revision();
+        b.reset(true,now+2);
+        assertEquals(0L,b.root.optLong("sequence"));
+        assertEquals("",b.root.optString("current"));
+        assertEquals("",b.root.optString("summary"));
+        assertFalse(b.root.optString("seed").isEmpty());
+        assertEquals(rev+1,b.revision());
+        b.reset(false,now+3);
+        assertEquals("",b.root.optString("seed"));
+    }
+    @Test public void parseMarkdownManuscriptReadsSeedCurrentAndChapters(){
+        String md="# 角色故事（虚构）\n\n## 故事底稿\n\n住在海边小镇的角色。\n\n## 当前剧情\n\n刚收到一封旧信。\n\n## 第1章 · 港口来信\n\n2026-12-22 10:30\n\n清晨有雾。\n\n## 第2章 · 旧码头\n\n风把木牌吹响了。";
+        JSONObject parsed=StoryBook.parseMarkdownManuscript(md,now);
+        assertEquals("住在海边小镇的角色。",parsed.optString("seed"));
+        assertEquals("刚收到一封旧信。",parsed.optString("current"));
+        JSONArray ch=parsed.optJSONArray("chapters");
+        assertEquals(2,ch.length());
+        assertEquals(1L,ch.optJSONObject(0).optLong("id"));
+        assertEquals("港口来信",ch.optJSONObject(0).optString("title"));
+        assertEquals("清晨有雾。",ch.optJSONObject(0).optString("content"));
+        assertEquals(2L,ch.optJSONObject(1).optLong("id"));
+        assertEquals("旧码头",ch.optJSONObject(1).optString("title"));
+        assertEquals("风把木牌吹响了。",ch.optJSONObject(1).optString("content"));
+    }
 }

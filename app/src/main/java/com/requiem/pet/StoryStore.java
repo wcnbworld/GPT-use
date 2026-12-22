@@ -72,6 +72,87 @@ final class StoryStore {
         }
         return JsonData.object("format",DriveApi.STORY_FORMAT,"updatedAt",System.currentTimeMillis(),"state",state,"chapters",chapters);
     }
+    synchronized void reset(boolean keepSeed,long now){
+        SQLiteDatabase db=archive.getWritableDatabase();db.beginTransaction();
+        try{
+            db.delete("role_story_chapters",null,null);
+            StoryBook local=read();
+            local.reset(keepSeed,now);
+            archive.storyStateInside(db,local.serialize());
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    synchronized JSONObject replaceFromText(String raw,long now)throws Exception{
+        if(raw==null||raw.trim().isEmpty())throw new IllegalArgumentException("导入文件为空，原故事未改动");
+        String trimmed=raw.trim();
+        if(trimmed.startsWith("{")){
+            JSONObject doc=new JSONObject(trimmed);
+            if(!DriveApi.STORY_FORMAT.equals(doc.optString("format")))throw new IllegalArgumentException("JSON 格式不是角色故事导出文件（"+DriveApi.STORY_FORMAT+"）");
+            return replaceSyncDocument(doc,now);
+        }
+        JSONObject parsed=StoryBook.parseMarkdownManuscript(trimmed,now);
+        StoryBook local=read();
+        JSONObject state=AutomationState.copy(local.root);
+        String pSeed=parsed.optString("seed"),pCur=parsed.optString("current"),pSum=parsed.optString("summary");
+        if(!pSeed.isEmpty())state.put("seed",pSeed);
+        state.put("current",pCur);
+        if(!pSum.isEmpty())state.put("summary",pSum);
+        return replaceSyncDocument(JsonData.object("format",DriveApi.STORY_FORMAT,"state",state,"chapters",parsed.getJSONArray("chapters")),now);
+    }
+    synchronized JSONObject replaceSyncDocument(JSONObject remote,long now)throws Exception{
+        if(remote==null||!DriveApi.STORY_FORMAT.equals(remote.optString("format")))throw new IllegalArgumentException("云端角色故事格式不符，原记录保留");
+        StoryBook local=read();
+        JSONObject rState=remote.optJSONObject("state");
+        JSONArray rChapters=remote.optJSONArray("chapters");
+        SQLiteDatabase db=archive.getWritableDatabase();db.beginTransaction();
+        try{
+            db.delete("role_story_chapters",null,null);
+            java.util.Set<String> hashes=new java.util.HashSet<>();
+            java.util.Set<Long> usedIds=new java.util.HashSet<>();
+            long maxId=0;int total=0;
+            if(rChapters!=null){
+                for(int i=0;i<rChapters.length();i++){
+                    JSONObject item=rChapters.optJSONObject(i);if(item==null)continue;
+                    String content=item.optString("content").trim();
+                    if(content.isEmpty())continue;
+                    String hash=item.optString("hash");
+                    if(hash.isEmpty())hash=AutomationState.hash(content.replaceAll("\\s+",""));
+                    if(hash.isEmpty()||hashes.contains(hash))continue;
+                    long id=item.optLong("id",0);
+                    if(id<=0||usedIds.contains(id))id=++maxId;
+                    else if(id>maxId)maxId=id;
+                    long at=item.optLong("at",now);
+                    JSONObject body=AutomationState.copy(item);body.remove("hash");body.put("id",id);body.put("at",at);body.put("content",content);
+                    ContentValues row=new ContentValues();row.put("id",id);row.put("at",at);row.put("hash",hash);row.put("body",body.toString());
+                    if(db.insertOrThrow("role_story_chapters",null,row)>=0){hashes.add(hash);usedIds.add(id);total++;}
+                }
+            }
+            if(rState!=null){
+                local.root.put("seed",rState.optString("seed"));
+                local.root.put("current",rState.optString("current"));
+                local.root.put("summary",rState.optString("summary"));
+                local.root.put("enabled",rState.optBoolean("enabled",local.root.optBoolean("enabled",true)));
+                if(rState.optInt("intervalHours",0)>0)local.root.put("intervalHours",rState.optInt("intervalHours"));
+            }
+            local.root.put("sequence",maxId);
+            local.root.put("lastAt",total>0?now:0L);
+            local.root.put("queued",false);
+            local.root.put("inFlight",false);
+            local.root.put("revision",local.revision()+1);
+            local.root.put("status","已覆盖导入（共 "+total+" 章）");
+            JSONArray recent=new JSONArray();
+            try(Cursor c=db.rawQuery("SELECT body FROM role_story_chapters ORDER BY id DESC LIMIT 6",null)){
+                java.util.ArrayList<JSONObject> tail=new java.util.ArrayList<>();
+                while(c.moveToNext())tail.add(new JSONObject(c.getString(0)));
+                java.util.Collections.reverse(tail);
+                for(JSONObject item:tail)recent.put(item);
+            }
+            local.root.put("recent",recent);
+            archive.storyStateInside(db,local.serialize());
+            db.setTransactionSuccessful();
+            return JsonData.object("total",total);
+        }finally{db.endTransaction();}
+    }
     synchronized JSONObject mergeSyncDocument(JSONObject remote)throws Exception{
         if(remote==null||!DriveApi.STORY_FORMAT.equals(remote.optString("format")))throw new IllegalArgumentException("云端角色故事格式不符，原记录保留");
         StoryBook local=read();
