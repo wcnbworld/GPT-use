@@ -87,8 +87,51 @@ window.notebookClosed=()=>{
   }
   renderNotebook();
 };
-window.fitNoteDocument=()=>{cancelAnimationFrame(noteFitFrame);noteFitFrame=requestAnimationFrame(()=>{if(!document.body.classList.contains('note-document-open')||$('task-text').hidden)return;const input=$('task-text');input.style.height='0px';input.style.height=input.scrollHeight+'px';$('note-editor-heading').textContent=noteTitle({text:input.value})||'新笔记';});};
 window.handleNoteBack=()=>{if(currentTab!=='note-detail'||$('tasks-form').hidden)return false;if(saveNoteDraft())closeTaskEditor();return true;};
+// Measure offscreen so a long document never collapses underneath the keyboard.
+let noteMeasure;
+function measureNote(input){
+  if(!noteMeasure){
+    noteMeasure=document.createElement('div');
+    noteMeasure.setAttribute('aria-hidden','true');
+    noteMeasure.style.cssText='position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;box-sizing:border-box;overflow:hidden';
+    document.body.appendChild(noteMeasure);
+  }
+  const mirror=noteMeasure, style=getComputedStyle(input);
+  for(const key of ['fontFamily','fontSize','fontStyle','fontWeight','lineHeight','letterSpacing','wordSpacing','wordBreak','tabSize','padding','textIndent','direction','textAlign'])mirror.style[key]=style[key];
+  mirror.style.width=input.clientWidth+'px';
+  const value=input.value,pos=input.selectionEnd;
+  const marker=document.createElement('span');
+  marker.textContent='\u200b';
+  mirror.replaceChildren(value.slice(0,pos),marker,value.slice(pos),'\u200b');
+  const result={height:mirror.scrollHeight,top:marker.offsetTop,line:parseFloat(style.lineHeight)};
+  mirror.textContent='';
+  return result;
+}
+window.fitNoteDocument=()=>{
+  cancelAnimationFrame(noteFitFrame);
+  noteFitFrame=requestAnimationFrame(()=>{
+    const input=$('task-text');
+    if(!document.body.classList.contains('note-document-open')||input.hidden||!input.clientWidth)return;
+    const caret=measureNote(input);
+    input.style.height=caret.height+'px';
+    if(input.scrollHeight>input.clientHeight)input.style.height=input.scrollHeight+'px';
+    input.scrollTop=0;
+    $('note-editor-heading').textContent=noteTitle({text:input.value})||'新笔记';
+    if(document.activeElement!==input||input.selectionStart!==input.selectionEnd)return;
+    const viewport=window.visualViewport;
+    const offset=viewport?.offsetTop||0;
+    const bottom=offset+(viewport?.height||innerHeight)-16;
+    const top=Math.max(offset,$('tasks-form').querySelector('.note-editor-header').getBoundingClientRect().bottom)+8;
+    const y=input.getBoundingClientRect().top+caret.top;
+    const delta=y+caret.line>bottom?y+caret.line-bottom:y<top?y-top:0;
+    if(delta)window.scrollBy(0,Math.round(delta));
+  });
+};
+$('task-text').addEventListener('keyup',event=>{
+  if(/^(Arrow|Home|End|Page)/.test(event.key))window.fitNoteDocument();
+});
+$('task-text').addEventListener('compositionend',()=>window.fitNoteDocument());
 window.addEventListener('resize',()=>window.fitNoteDocument());
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>window.fitNoteDocument());
 window.updateInlineTags=()=>{

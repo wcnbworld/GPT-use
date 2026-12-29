@@ -463,7 +463,7 @@ public final class PetService extends Service {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
-            bodySize(dp(repository.size()),dp(repository.bodyHeight()));pet.cameraAngle(cameraBodyAngle);
+            bodySize(dp(repository.size()),dp(repository.chibiLive2dOverlay()?repository.size():repository.bodyHeight()));pet.cameraAngle(cameraBodyAngle);
             physicalLayout(params);
             params.x = repository.x(); params.y = repository.y();
             int savedSide = repository.dockSide();
@@ -553,6 +553,7 @@ public final class PetService extends Service {
                     moving = true; pet.dragging = true;
                     if(starting){settleDockGesture();repository.cancelActionForDrag();lastDragDx=0f;}
                     if (repository.chibiLive2dOverlay() && pet != null) {
+                        if(starting) pet.chibiRenderer().beginDrag(docked,dockSide);
                         pet.chibiRenderer().onDragMove(dx - lastDragDx);
                         lastDragDx = dx;
                     }
@@ -581,7 +582,9 @@ public final class PetService extends Service {
                     handler.post(PetService.this::update);
                 }
                 @Override public void onDragCancel() {
+                    PetLiveEffects.clearActivePointer();
                     repository.position(params.x, params.y); moving = false;
+                    if (pet != null && repository.chibiLive2dOverlay()) pet.chibiRenderer().onDragReleased();
                     if (pet != null) pet.dragging = false; repository.clearPassive();
                     handler.post(PetService.this::update);
                 }
@@ -596,7 +599,7 @@ public final class PetService extends Service {
             // Cross-app pass-through is controlled by the window region, not a false View return.
             // Keep a missed pixel from falling through to this clickable View's default handler.
             if(!accepted[0])return true;
-            if (event.getPointerCount() > 1) { gestures.cancel(); accepted[0]=false; return true; }
+            if (event.getPointerCount() > 1) { PetLiveEffects.clearActivePointer(); gestures.cancel(); accepted[0]=false; return true; }
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         lastTapNormY = pet.getHeight() > 0 ? Math.max(0f, Math.min(1f, event.getY() / pet.getHeight())) : 0.5f;
@@ -618,7 +621,7 @@ public final class PetService extends Service {
                         if(!gestures.active())settleDockGesture();
                         accepted[0]=false;break;
                     case MotionEvent.ACTION_CANCEL:
-                        gestures.cancel(); accepted[0]=false; break;
+                        PetLiveEffects.clearActivePointer(); gestures.cancel(); accepted[0]=false; break;
                 }
             return true;
         });
@@ -796,7 +799,7 @@ public final class PetService extends Service {
         OverlayTrace.record("dockStage","from",previousMode,"to",pet.dockWindowMode(),"side",dockSide,
             "x",params.x,"y",params.y,"width",params.width,"height",params.height,
             "oldWidth",oldWidth,"oldHeight",oldHeight);
-        if(cameraBodyAngle==0&&"head".equals(previousMode)&&"half".equals(pet.dockWindowMode()))
+        if(!repository.chibiLive2dOverlay()&&cameraBodyAngle==0&&"head".equals(previousMode)&&"half".equals(pet.dockWindowMode()))
             pet.startDockReveal(previousY-params.y,oldWidth,oldHeight);
     }
     private void dockGeometry() {
@@ -877,7 +880,7 @@ public final class PetService extends Service {
     private void expandDock(boolean publishWindow) {
         if (!docked) return;
         int beforeHeight = params.height;
-        docked = false;dockStage="head";peekY=-1;repository.dockStage("full"); bodySize(dp(repository.size()),dp(repository.bodyHeight()));
+        docked = false;dockStage="head";peekY=-1;repository.dockStage("full"); bodySize(dp(repository.size()),dp(repository.chibiLive2dOverlay()?repository.size():repository.bodyHeight()));
         params.x = EdgeDock.x(dockSide, params.width, screenSize().x);
         params.y -= Math.max(0, (params.height - beforeHeight) / 2);
         pet.dockMode("full", dockSide); constrain();

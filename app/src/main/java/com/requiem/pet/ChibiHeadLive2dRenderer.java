@@ -271,6 +271,22 @@ final class ChibiHeadLive2dRenderer {
         sleepy = false;
     }
 
+    void beginDrag(boolean fromDock,int side) {
+        // A drag can also end before the next draw. Reset here, not in the frame loop.
+        dragVelX=dragTiltDeg=0f;
+        if(fromDock || wasDocked || currEdgeBlend>0.005f ||
+                MOTION_POP_OUT_LEFT.equals(activeMotion) || MOTION_POP_OUT_RIGHT.equals(activeMotion)) {
+            activeMotion=null;
+            currEdgeBlend=edgeSlide=0f;
+            wasDocked=false;
+            idleFacing=side==0?FACING_RIGHT:FACING_LEFT;
+            currRightBlend=side==0?1f:0f;
+            currLeftBlend=side==1?1f:0f;
+            sideFacingSinceMs=SystemClock.uptimeMillis();
+            nextReturnFrontAtMs=sideFacingSinceMs+16000L;
+        }
+    }
+
     void onDragMove(float dxPx) {
         long now = SystemClock.uptimeMillis();
         noteInteraction(now);
