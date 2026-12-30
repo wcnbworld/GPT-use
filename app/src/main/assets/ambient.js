@@ -17,9 +17,9 @@ function renderQuietApps(){
 window.renderAmbient=(game,battery,phone)=>{
  const g=game||(nativeMode?null:{enabled:true,automatic:true,dock:true,packages:[]}),b=battery||(nativeMode?null:{enabled:true,plug:true,full:true,low:true,threshold:20});
  if(g&&typeof g.enabled==='boolean')gameQuietLoaded=true;
- const signature=g?JSON.stringify([g.enabled,g.automatic,g.dock,[...(g.packages||[])].sort()]):gameQuietSignature;
+ const signature=g?JSON.stringify([g.enabled,g.automatic,[...(g.packages||[])].sort()]):gameQuietSignature;
  let changed=false;
- if(g&&signature!==gameQuietSignature){gameQuietSignature=signature;for(const key of ['enabled','automatic','dock'])$(`game-quiet-${key}`).checked=g[key]!==false;quietSelected=new Set(g.packages||[]);changed=true;}
+ if(g&&signature!==gameQuietSignature){gameQuietSignature=signature;for(const key of ['enabled','automatic'])$(`game-quiet-${key}`).checked=g[key]!==false;quietSelected=new Set(g.packages||[]);changed=true;}
  const apps=phone?.apps||[],options=JSON.stringify(apps);if(options!==quietOptionsSignature){quietOptionsSignature=options;quietApps=apps;changed=true;}
  if(changed)renderQuietApps();
  if(g)$('game-quiet-status').textContent=nativeMode?(g.status||'等待确认前台游戏'):'游戏免打扰需使用安卓安装版';
@@ -28,9 +28,9 @@ window.renderAmbient=(game,battery,phone)=>{
  $('accessibility-connection-status').textContent=nativeMode?((phone?.status||'等待服务连接状态')+(phone?.oneShotScreenshot?'；单次截屏可用':'')):'后台运行设置请在安卓安装版使用';
 };
 $('game-quiet-search').addEventListener('input',renderQuietApps);
-for(const id of ['game-quiet-enabled','game-quiet-automatic','game-quiet-dock'])$(id).addEventListener('change',()=>{$('game-quiet-save-status').textContent='有修改，尚未保存';});
+for(const id of ['game-quiet-enabled','game-quiet-automatic'])$(id).addEventListener('change',()=>{$('game-quiet-save-status').textContent='有修改，尚未保存';});
 $('game-quiet-form').addEventListener('submit',event=>{
- event.preventDefault();if(nativeMode&&!gameQuietLoaded){$('game-quiet-save-status').textContent='设置尚未读取，请稍后再保存';return;}const config={enabled:$('game-quiet-enabled').checked,automatic:$('game-quiet-automatic').checked,dock:$('game-quiet-dock').checked,packages:[...quietSelected]};
+ event.preventDefault();if(nativeMode&&!gameQuietLoaded){$('game-quiet-save-status').textContent='设置尚未读取，请稍后再保存';return;}const config={enabled:$('game-quiet-enabled').checked,automatic:$('game-quiet-automatic').checked,packages:[...quietSelected]};
  if(config.packages.length>50){$('game-quiet-save-status').textContent='最多选择50个游戏应用';return;}
  if(!nativeMode||typeof Native.gameQuietConfigure!=='function'){$('game-quiet-save-status').textContent='请在新版安卓安装包中保存';return;}
  const error=Native.gameQuietConfigure(JSON.stringify(config));$('game-quiet-save-status').textContent=error||'已保存游戏免打扰设置';if(!error)refresh();

@@ -6,6 +6,8 @@ final class GameQuietPolicy {
     private String candidate="";
     private long entered=-1,left=-1,unknown=-1;
     boolean active(){return active;}
+    // Hide immediately on verified entry, without starting the other DND effects early.
+    boolean hideCharacter(){return active || entered>=0;}
     void reset(){active=false;candidate="";entered=left=unknown=-1;}
     boolean step(long now,boolean enabled,boolean connected,boolean unlocked,ForegroundContext.Info app,boolean game){
         if(!enabled||!connected||!unlocked){reset();return false;}

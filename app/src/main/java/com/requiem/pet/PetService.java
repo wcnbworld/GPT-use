@@ -38,8 +38,7 @@ public final class PetService extends Service {
     private PetView pet;private PetOverlayWindow petWindow;
     private PetRepository repository;
     private BatteryReminders battery;
-    private boolean lastGameQuiet,gameDockRestore,bubbleAutomatic,bubbleGameWatch;
-    private int gameOriginalX,gameOriginalY;
+    private boolean lastGameQuiet,bubbleAutomatic,bubbleGameWatch;
     static void batterySettingsChanged(){PetService service=current;if(service!=null)service.handler.post(()->{if(service.battery!=null)service.battery.settingsChanged();});}
     static boolean batteryNotice(String text){return quietBubbleNotice(text);}
     private static boolean quietBubbleNotice(String text){PetService service=current;if(service==null||Looper.myLooper()!=Looper.getMainLooper()||service.pet==null||!service.pet.isAttachedToWindow()||service.pet.getVisibility()!=View.VISIBLE||service.captureHidden||service.overlayWaiting||service.ai.gameQuietActive()||!service.screenOn||service.repository.quiet()||service.ai.busy()||service.chatWindow.isShowing()||service.bubble!=null||service.getSystemService(KeyguardManager.class).isKeyguardLocked())return false;service.showSpeechBubble(text,"");service.bubbleAutomatic=true;return service.bubbleAdded;}
@@ -48,17 +47,15 @@ public final class PetService extends Service {
         if(service!=null)service.handler.post(()->{if(current==service)service.gameQuietPresentation();});
     }
     private void gameQuietPresentation(){
-        boolean active=ai.gameQuietActive();
-        if(active!=lastGameQuiet){
-            lastGameQuiet=active;
-            if(active){
-                stopWander();
-                if(bubble!=null&&!bubbleGameWatch&&!chatWindow.isShowing())removeBubble();
-                if(ai.gameQuietDock()&&!docked&&!moving&&!gestures.active()&&!chatWindow.isShowing()&&repository.snap()&&!"full".equals(repository.edgeMode())){
-                    gameOriginalX=params.x;gameOriginalY=params.y;gameDockRestore=true;docked=true;dockStage="head";dockSide=EdgeDock.side(params.x,params.width,screenSize().x);dockGeometry();params.x=EdgeDock.x(dockSide,params.width,screenSize().x);constrain();update();repository.dockSide(dockSide);repository.dockStage(dockStage);repository.position(params.x,params.y);
-                }
-            }else if(gameDockRestore){gameDockRestore=false;expandDock();params.x=gameOriginalX;params.y=gameOriginalY;constrain();update();repository.position(params.x,params.y);}
+        if(ai==null || pet==null) return;
+        boolean hidden=ai.gameQuietHidesCharacter();
+        if(hidden && !lastGameQuiet){
+            stopWander();
+            if(gestures!=null) gestures.cancel();
+            PetLiveEffects.clearActivePointer();
+            if(bubble!=null&&!bubbleGameWatch&&!chatWindow.isShowing())removeBubble();
         }
+        lastGameQuiet=hidden;
         updateCharacterVisibility();
     }
     private boolean moving, screenOn = true, overlayWaiting, togetherMenu;
@@ -432,13 +429,14 @@ public final class PetService extends Service {
         else startForeground(7, notification);
         screenReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
-                screenOn = Intent.ACTION_SCREEN_ON.equals(intent.getAction());
+                screenOn = !Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
+                ai.gameQuietWake();
                 if (!screenOn && pet != null) pet.setVisibility(View.GONE);
                 else updateCharacterVisibility();
                 if (!screenOn) { PhotoResultsWindow.closeAll(); removeBubble(); chatWindow.close(); if (gestures != null) gestures.cancel(); }
             }
         };
-        IntentFilter filter = new IntentFilter(); filter.addAction(Intent.ACTION_SCREEN_OFF); filter.addAction(Intent.ACTION_SCREEN_ON);
+        IntentFilter filter = new IntentFilter(); filter.addAction(Intent.ACTION_SCREEN_OFF); filter.addAction(Intent.ACTION_SCREEN_ON); filter.addAction(Intent.ACTION_USER_PRESENT);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(screenReceiver, filter);
         battery=new BatteryReminders(this);battery.start();
@@ -477,6 +475,7 @@ public final class PetService extends Service {
             pet.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> updateCaptureMasks());
             params.alpha=touchOpacity();pet.setAlpha(1f);
             setupTouch();
+            updateCharacterVisibility();
             try { petWindow=new PetOverlayWindow(windows,pet,params,this::windowFailure,this::updateCaptureMasks,()->!moving&&(gestures==null||!gestures.active()),maximumTouchOpacity);petWindow.sync();pet.post(this::updateCaptureMasks); }
             catch (RuntimeException error) { windowFailure(error);if(petWindow!=null)petWindow.dispose();petWindow=null;pet=null;repository.overlayActive=false;handler.postDelayed(retryAttach,3000);return START_STICKY; }
             // Avoid counting time spent while the app and overlay were not running.
@@ -594,7 +593,6 @@ public final class PetService extends Service {
             if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
                 accepted[0]=(docked&&gestures.continuesTap(event.getRawX(),event.getRawY(),event.getEventTime()))
                     ||pet.containsPet(event.getX(),event.getY());
-                if(accepted[0])gameDockRestore=false;
             }
             // Cross-app pass-through is controlled by the window region, not a false View return.
             // Keep a missed pixel from falling through to this clickable View's default handler.
@@ -628,7 +626,7 @@ public final class PetService extends Service {
     }
     private void updateCharacterVisibility(){
         if(pet==null||captureHidden)return;
-        boolean hideForGame=ai!=null&&ai.gameQuietActive()&&ai.gameQuietBlocksWatch()&&!chatWindow.isShowing()&&!togetherMenu;
+        boolean hideForGame=ai!=null&&ai.gameQuietHidesCharacter();
         boolean visible=!hideForGame&&OverlayRecovery.showCharacter(screenOn,overlayWaiting,gestureHiddenUntil,SystemClock.uptimeMillis());
         int visibility=visible?View.VISIBLE:View.GONE;
         if(pet.getVisibility()!=visibility){
@@ -684,7 +682,7 @@ public final class PetService extends Service {
             if (chatWindow.isShowing()||VoiceCaptureActivity.isActive()) ai.userActive(); else ai.proactive(unlocked);
             updateNotification();
             long idleNow=SystemClock.uptimeMillis();
-            if(!ai.gameQuietActive()&&unlocked && !docked && !moving && !gestures.active() && !chatWindow.isShowing() && !repository.focusRunning() && "idle".equals(repository.action()) && idleNow>=nextIdleAction) {
+            if(!ai.gameQuietHidesCharacter()&&unlocked && !docked && !moving && !gestures.active() && !chatWindow.isShowing() && !repository.focusRunning() && "idle".equals(repository.action()) && idleNow>=nextIdleAction) {
                 nextIdleAction=idleNow+15000;repository.trigger("idle",0);
             }
                         if (!togetherMenu && ai.latestAt() > seenReply) {
@@ -716,7 +714,7 @@ public final class PetService extends Service {
             if (repository.quiet() || !unlocked || bubbleIsAutomaticNews&&ai.newsPausedForGame()||ai.gameQuietActive()&&!bubbleGameWatch&&!chatWindow.isShowing()&&!togetherMenu) removeBubble();
             if (!unlocked) { PhotoResultsWindow.closeAll(); chatWindow.close(); gestures.cancel(); }
             long now = SystemClock.uptimeMillis();
-            if (!ai.gameQuietActive()&&screenOn && !docked && !moving && !gestures.active() && !chatWindow.isShowing() && repository.wander() && !repository.reduceMotion() && now >= nextWander && "idle".equals(repository.action())) {
+            if (!ai.gameQuietHidesCharacter()&&screenOn && !docked && !moving && !gestures.active() && !chatWindow.isShowing() && repository.wander() && !repository.reduceMotion() && now >= nextWander && "idle".equals(repository.action())) {
                 if (repository.chibiLive2dOverlay() && pet != null && !chibiJumping && !pet.chibiRenderer().isBusyWithMotion()) {
                     nextWander = now + 12_000L + (long) (Math.random() * 13_000.0);
                     startChibi2dJump(now);

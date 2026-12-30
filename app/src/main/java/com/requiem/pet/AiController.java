@@ -58,7 +58,7 @@ public final class AiController {
     private volatile boolean gameWatchAllowed;
     private long latestAutomaticContentAt,latestWatchContentAt;
     public boolean gameQuietActive(){return gameQuiet.active();}
-    public boolean gameQuietDock(){return gameQuiet.dock();}
+    public boolean gameQuietHidesCharacter(){return gameQuiet.hideCharacter();}
     public void gameQuietWake(){gameQuiet.wake();}
     public boolean gameQuietBlocksWatch(){return gameQuiet.active()&&!(gameWatchAllowed&&together&&!automaticTogether);}
     public synchronized boolean automaticReply(long at){return at>0&&at==latestAutomaticContentAt;}
